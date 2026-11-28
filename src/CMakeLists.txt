@@ -60,6 +60,10 @@ qt_add_qml_module(ex_agent_chat
         plugins/workbench_control/core_commands.cpp plugins/workbench_control/skill_commands.cpp
         plugins/workbench_control/automation_service.h plugins/workbench_control/automation_service.cpp
         plugins/supervision/supervised_tasks.cpp plugins/supervision/exchange.cpp plugins/supervision/supervised_exchange.cpp
+        plugins/task_links/remote/provider.h plugins/task_links/remote/provider.cpp
+        plugins/task_links/remote/github_provider.cpp plugins/task_links/remote/linear_provider.cpp plugins/task_links/remote/jira_provider.cpp
+        plugins/task_links/remote/task_remote.h plugins/task_links/remote/task_remote.cpp
+        plugins/task_links/remote/review_draft.h plugins/task_links/remote/review_draft.cpp
         plugins/task_links/task_provider.cpp plugins/task_links/task_provider.h
         plugins/task_links/task_status.cpp plugins/task_links/task_status.h plugins/task_links/workspace_task_links.cpp
         plugins/git_changes/git_changes.h plugins/git_changes/git_changes.cpp
@@ -164,7 +168,7 @@ target_link_libraries(ex_agent_chat PRIVATE yaml-cpp::yaml-cpp)
 target_link_libraries(ex_agent_chat PUBLIC ex_agent_domain ex_agent_ipc ex_agent_codex ex_agent_openai ex_agent_cli Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Concurrent Qt6::WebEngineQuick Qt6::Pdf Qt6::Svg)
 target_include_directories(ex_agent_chat PRIVATE plugins/global_navigation plugins/workspace_browser plugins/design_mode)
 target_include_directories(ex_agent_chat PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/table" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/notebook" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/pdf" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/git_changes" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_editor" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/terminal_settings" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/appearance" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/interactive_terminal" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/session_history" "${CMAKE_CURRENT_SOURCE_DIR}/application/agent" "${CMAKE_CURRENT_SOURCE_DIR}/application/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/code")
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plugins/task_links/remote" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/table" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/notebook" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/pdf" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/git_changes" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_editor" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/terminal_settings" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/appearance" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/interactive_terminal" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/session_history" "${CMAKE_CURRENT_SOURCE_DIR}/application/agent" "${CMAKE_CURRENT_SOURCE_DIR}/application/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/code")
 if(APPLE)
     find_path(VTERM_INCLUDE_DIR vterm.h REQUIRED)
     find_file(VTERM_ARCHIVE libvterm.a PATH_SUFFIXES lib REQUIRED)

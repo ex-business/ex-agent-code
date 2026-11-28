@@ -122,6 +122,18 @@ SyntaxHighlighter::Result SyntaxHighlighter::scan(QStringView line, const QStrin
         escaped.replace(' ', "&nbsp;");
         result.html += color.isEmpty() ? escaped : "<font color=\"" + color + "\">" + escaped + "</font>";
     };
+    // 补丁沿用虚拟代码块及原始复制内容；只按行前缀着色，不扫描源码词法。
+    if (language == "diff") {
+        const auto color = line.startsWith(u"+++") || line.startsWith(u"---")
+            || line.startsWith(u"diff ") || line.startsWith(u"index ") ? commentColor
+            : line.startsWith(u"@@") ? typeColor
+            : line.startsWith(u'+') ? stringColor
+            : line.startsWith(u'-') ? (dark ? QStringLiteral("#ff7b72") : QStringLiteral("#cf222e"))
+            : QString{};
+        append(0, line.size(), color);
+        result.endState = 0;
+        return result;
+    }
     if (!known) {
         append(0, line.size());
         return result;

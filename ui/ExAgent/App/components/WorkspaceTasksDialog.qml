@@ -30,6 +30,7 @@ Design.WorkbenchDialog {
         selectTask(first ? first.ws.workspace : "",first ? first.link.url : "")
     }
     TaskStatus { id: remote }
+    Design.TaskCenterDialog {id: taskCenter; chat: dialog.chat}
     parent: Overlay.overlay
     anchors.centerIn: parent
     title: Design.UiText.get("关联任务")
@@ -127,12 +128,18 @@ Design.WorkbenchDialog {
                 onClicked: remote.refresh(dialog.selectedUrl)
             }
             Design.DialogAction {
+                text: Design.UiText.get("在应用中查看")
+                onClicked: taskCenter.present(dialog.selectedUrl)
+            }
+            Design.DialogAction {
                 text: Design.UiText.get(dialog.selected && dialog.selected.link.kind === 1 ? "打开 PR 审查" : "打开工单")
                 onClicked: if (!remote.openSource(dialog.selectedUrl)) dialog.notice = Design.UiText.get("无法打开任务链接。")
             }
         }
     }
     footer: Design.WorkbenchDialogActions {
+        secondaryText: "任务中心"
+        onSecondaryRequested: taskCenter.present(dialog.selectedUrl)
         primaryText: Design.UiText.get("进入工作区")
         primaryEnabled: !!dialog.selected
         onPrimaryRequested: {
