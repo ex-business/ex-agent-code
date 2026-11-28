@@ -9,6 +9,8 @@ qt_add_qml_module(ex_agent_workbench
         components/SshWorkspaceDialog.qml
         components/DialogTextArea.qml components/BotManagerDialog.qml components/BotSessionBar.qml
         components/PluginManagerDialog.qml
+        components/CodePluginView.qml
+        components/PluginSourceDialog.qml
         components/SupervisionDialog.qml
         components/NetworkWorkersDialog.qml
         components/ProjectTaskDialog.qml components/WorktreeResourcesDialog.qml

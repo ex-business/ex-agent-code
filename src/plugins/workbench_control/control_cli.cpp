@@ -36,6 +36,8 @@ int runCli(QStringList args)
                   "  bots.list | bots.create | bots.get | bots.prepare | bots.update | bots.set | bots.open | bots.new-chat | bots.send\n"
                   "  plugins.list | plugins.inspect | plugins.install | plugins.upgrade | plugins.get\n"
                   "  plugins.approve | plugins.enable | plugins.rollback | plugins.invoke | plugins.panels | plugins.panel\n"
+                  "  plugins.request | plugins.workers | plugins.stop-worker | plugins.sources | plugins.add-source\n"
+                  "  plugins.browse | plugins.acquire | plugins.acquisition | plugins.cancel-acquisition\n"
                   "  --endpoint <file>  连接指定隔离实例的 control.json\n"
                   "  参数及返回值使用 JSON，对象 ID 由 list 命令获取。");
         return 0;

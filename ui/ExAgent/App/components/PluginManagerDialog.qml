@@ -10,6 +10,8 @@ WorkbenchDialog {
     id: root
     objectName: "pluginManager"
     required property ChatController controller
+    // 宿主以可替换的QObject服务暴露插件接口，QML不依赖具体插件实现类型。
+    readonly property var pluginService: controller.plugins
     title: "插件管理"
     anchors.centerIn: Overlay.overlay
     modal: true
@@ -19,7 +21,7 @@ WorkbenchDialog {
     property string cursor
     property string errorText
     function api(action, params) {
-        const response = controller.plugins.operate(action, params || {})
+        const response = root.pluginService.operate(action, params || {})
         errorText = response.ok ? "" : response.error
         return response.ok ? response.result : null
     }
@@ -49,7 +51,7 @@ WorkbenchDialog {
         if (api("approve", {id: id, hash: hash, grants: grants})) api("enable", {id: id, hash: hash, enabled: 1})
     }
     Connections {
-        target: root.controller.plugins
+        target: root.pluginService
         function onChanged() {
             root.refresh()
             const item = root.entries.find(e => e.id === panelView.pluginId)
@@ -57,6 +59,10 @@ WorkbenchDialog {
             const commandItem = root.entries.find(e => e.id === commandView.pluginId)
             if (commandView.visible && (!commandItem || commandItem.state !== 1 || commandItem.hash !== commandView.versionHash)) commandView.close()
         }
+    }
+    Item {
+        CodePluginView { id: codeView }
+        PluginSourceDialog { id: sources; controller: root.controller; isInstalled: root.installed; onInstalled: root.refresh() }
     }
     FolderDialog {
         id: folder
@@ -74,6 +80,28 @@ WorkbenchDialog {
         property string directory
         property var manifest: ({})
         property bool upgrading: false
+        property string pendingRequest
+        onOpened: pendingRequest = ""
+        onClosed: {
+            if (pendingRequest) {
+                const result = root.api("cancel-acquisition", {id: pendingRequest})
+                if (result && result.cancelled === 0 && result.state === 3)
+                    root.errorText = Design.UiText.get("安装已完成，插件仍保持待授权。")
+            }
+            pendingRequest = ""
+        }
+        Timer {
+            interval: 160; repeat: true; running: review.visible && !!review.pendingRequest
+            onTriggered: {
+                const result = root.api("acquisition", {id: review.pendingRequest})
+                if (!result) { review.pendingRequest = ""; return }
+                if (result.state >= 3) {
+                    review.pendingRequest = ""
+                    if (result.state === 3) review.close()
+                    else root.errorText = result.error || Design.UiText.get("插件安装失败")
+                }
+            }
+        }
         standardButtons: Dialog.Cancel
         contentItem: ScrollView {
             implicitHeight: Math.min(review.maximumBodyHeight, reviewBody.implicitHeight)
@@ -84,11 +112,19 @@ WorkbenchDialog {
             Label { text: (review.manifest.name || "") + " · " + (review.manifest.version || ""); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
             Label { text: review.manifest.description || ""; textFormat: Text.PlainText; visible: !!text; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { text: Design.UiText.get("声明的宿主能力"); color: Design.Theme.secondary }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary; text: Design.UiText.get("能力权限等同对应宿主方法；批准后仍沿用该方法原有的工作区权限与审批。") }
             Label { text: (review.manifest.capabilities || []).join("\n") || Design.UiText.get("静态数据贡献"); textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
             DialogAction {
                 text: Design.UiText.get(review.upgrading ? "保存新版本，稍后授权" : "安装，稍后授权")
                 primary: true
-                onClicked: if (root.api(review.upgrading ? "upgrade" : "install", {directory: review.directory})) review.close()
+                enabled: !review.pendingRequest
+                onClicked: {
+                    const result = root.api(review.upgrading ? "upgrade" : "install", {directory: review.directory})
+                    if (result) {
+                        if (result.request) review.pendingRequest = result.request
+                        else review.close()
+                    }
+                }
             }
             Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
@@ -134,6 +170,11 @@ WorkbenchDialog {
         property string versionHash
         property var commands: []
         property string resultText
+        property string pendingRequest
+        Timer {
+            interval: 160; repeat: true; running: commandView.visible && !!commandView.pendingRequest
+            onTriggered: { const result=root.api("request",{id:commandView.pendingRequest});if(!result){commandView.pendingRequest="";return}commandView.resultText=JSON.stringify(result,null,2);if(result.state>=3)commandView.pendingRequest="" }
+        }
         contentItem: ColumnLayout {
             DialogSelect {
                 id: command; Layout.fillWidth: true
@@ -147,7 +188,7 @@ WorkbenchDialog {
                 onClicked: {
                     try {
                         const result = root.api("invoke", {id: commandView.pluginId, hash: commandView.versionHash, command: command.currentText, params: JSON.parse(parameters.text)})
-                        if (result) commandView.resultText = JSON.stringify(result, null, 2)
+                        if (result) {commandView.resultText = JSON.stringify(result, null, 2);commandView.pendingRequest=result.request||""}
                     } catch (e) { root.errorText = Design.UiText.get("命令参数必须是 JSON 对象") }
                 }
             }
@@ -162,7 +203,8 @@ WorkbenchDialog {
     contentItem: ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
-            Label { text: Design.UiText.get("本地声明式插件"); color: Design.Theme.secondary; Layout.fillWidth: true }
+            Label { text: Design.UiText.get("声明式与隔离代码插件"); color: Design.Theme.secondary; Layout.fillWidth: true }
+            DialogAction { text: Design.UiText.get("Git／插件目录…"); onClicked: sources.begin() }
             DialogAction { text: Design.UiText.get("安装或升级…"); onClicked: folder.open() }
         }
         Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -188,7 +230,15 @@ WorkbenchDialog {
                             const result = root.api("panels", {id: row.modelData.id})
                             if (result?.items.length) {
                                 const panel = root.api("panel", {id: row.modelData.id, panel: result.items[0].id})
-                                if (panel) { panelView.pluginId = row.modelData.id; panelView.versionHash = row.modelData.hash; panelView.body = panel.text; panelView.panels = result.items; panelView.open() }
+                                if(panel?.entry) {
+                                    const session=root.pluginService.createView(row.modelData.id,row.modelData.hash,panel.id)
+                                    if(session) {
+                                        const id=row.modelData.id, hash=row.modelData.hash
+                                        codeView.begin(session,row.modelData.name,result.items,panelId=>root.pluginService.createView(id,hash,panelId));root.close()
+                                    }
+                                    else root.errorText=root.pluginService.viewError
+                                }
+                                else if (panel) { panelView.pluginId = row.modelData.id; panelView.versionHash = row.modelData.hash; panelView.body = panel.text; panelView.panels = result.items; panelView.open() }
                             } else root.errorText = Design.UiText.get("此插件没有静态面板")
                         }
                     }
@@ -198,7 +248,7 @@ WorkbenchDialog {
                             const result = root.api("get", {id: row.modelData.id})
                             if (result) {
                                 commandView.pluginId = result.id; commandView.versionHash = result.hash; commandView.commands = result.manifest.commands
-                                command.currentIndex = 0; parameters.text = JSON.stringify(commandView.commands[0]?.params || {}); commandView.resultText = ""; commandView.open()
+                                commandView.pendingRequest="";command.currentIndex = 0; parameters.text = JSON.stringify(commandView.commands[0]?.params || {}); commandView.resultText = ""; commandView.open()
                             }
                         }
                     }

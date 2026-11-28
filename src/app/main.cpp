@@ -1,3 +1,5 @@
+#include "plugins/code_plugins/ui_session.h"
+#include "plugins/code_plugins/script_worker.h"
 #include "plugins/automation/background.h"
 #include "plugins/network_workers/network_service.h"
 #include "application/chat/chat_controller.h"
@@ -31,6 +33,7 @@
 
 int main(int argc, char *argv[])
 {
+    if(argc>=2 && QByteArray(argv[1])=="--plugin-worker")return exagent::plugins::runPluginWorker(argc,argv);
     if(argc>=2 && (QByteArray(argv[1])=="--automation-supervisor" || QByteArray(argv[1])=="automation-background")){
         QCoreApplication cli(argc,argv);cli.setOrganizationName("EX Business");cli.setApplicationName("EX Agent Code");
         return QByteArray(argv[1])=="--automation-supervisor"?exagent::automation::runSupervisor():exagent::automation::backgroundCli(cli.arguments().mid(2));
@@ -63,6 +66,7 @@ int main(int argc, char *argv[])
         if (QByteArray(argv[index]) == "--render-loop-basic") qputenv("QSG_RENDER_LOOP", "basic");
     }
     exagent::registerWorkspaceWebScheme();
+    exagent::plugins::registerPluginScheme();
     QtWebEngineQuick::initialize();
     ProfiledApplication app(argc, argv);
     QCoreApplication::setOrganizationName("EX Business");

@@ -1,5 +1,8 @@
 #include "plugin_manager.h"
 #include "manifest.h"
+#include "plugins/code_plugins/acquisition.h"
+#include "plugins/code_plugins/package.h"
+#include "plugins/code_plugins/runtime.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -11,13 +14,7 @@
 #include <QVersionNumber>
 namespace exagent::plugins {
 namespace {
-QString hash(const QJsonObject &manifest) {
-  return QString::fromLatin1(
-      QCryptographicHash::hash(
-          QJsonDocument(manifest).toJson(QJsonDocument::Compact),
-          QCryptographicHash::Sha256)
-          .toHex());
-}
+QString hash(const QJsonObject &manifest) { return manifestHash(manifest); }
 QSet<QString> strings(const QJsonArray &array) {
   QSet<QString> out;
   for (const auto &v : array)
@@ -95,7 +92,13 @@ Manager::Manager(control::Host &host) : QObject(&host), m_host(host) {
       m_valid = false;
     ids.insert(row["id"].toString());
   }
+  m_runtime = std::make_unique<Runtime>(*this, this);
+  connect(m_runtime.get(), &Runtime::requestChanged, this,
+          &Manager::codeRequestChanged);
   const QList<QPair<QString, QSet<QString>>> methods{
+      {"request", {"id"}},
+      {"workers", {}},
+      {"stop-worker", {"id"}},
       {"list", {"limit", "after"}},
       {"inspect", {"directory"}},
       {"install", {"directory"}},
@@ -112,12 +115,13 @@ Manager::Manager(control::Host &host) : QObject(&host), m_host(host) {
              [this, name = method.first](const QJsonObject &p, QString *e) {
                return execute(name, p, e);
              });
+  m_acquisition = std::make_unique<Acquisition>(*this);
   host.chat.setPlugins(this);
 }
 QVariantMap Manager::operate(const QString &action, const QVariantMap &params) {
   QString error;
-  const auto result =
-      execute(action, QJsonObject::fromVariantMap(params), &error);
+  const auto result = m_host.invoke(
+      "plugins." + action, QJsonObject::fromVariantMap(params), &error);
   return error.isEmpty()
              ? QVariantMap{{"ok", true}, {"result", result.toVariantMap()}}
              : QVariantMap{{"ok", false}, {"error", error}};
@@ -169,6 +173,15 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
     *error = QStringLiteral("插件存储格式无效，已暂停加载和修改。");
     return {};
   }
+  if (action == "request")
+    return m_runtime->request(p["id"].toString(), error);
+  if (action == "workers")
+    return m_runtime->status();
+  if (action == "stop-worker") {
+    m_runtime->stopPlugin(p["id"].toString(),
+                          QStringLiteral("用户停止了插件worker，未自动重放。"));
+    return {{"stopped", 1}};
+  }
   if (action == "list") {
     QJsonArray rows;
     for (const auto &v : m_entries)
@@ -180,6 +193,17 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
   if (action == "install" || action == "upgrade") {
     const auto manifest = inspect(p["directory"].toString(), error);
     if (manifest.isEmpty())
+      return {};
+    const auto input = QUrl(p["directory"].toString());
+    if (manifest["execution"].toInt() == Code &&
+        !QFileInfo::exists(packageDirectory(hash(manifest))))
+      return m_acquisition->install(
+          action,
+          input.isLocalFile() ? input.toLocalFile() : p["directory"].toString(),
+          manifest, error);
+    if (!freezePackage(input.isLocalFile() ? input.toLocalFile()
+                                           : p["directory"].toString(),
+                       manifest, error))
       return {};
     const auto id = "local." + manifest["id"].toString();
     qsizetype index = -1;
@@ -256,6 +280,8 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
         *error = QStringLiteral("请明确确认当前版本所声明的全部能力。");
         return {};
       }
+      if (!packageAvailable(manifest, error))
+        return {};
       row.insert("approved", row["hash"]);
       row.insert("grants", p["grants"]);
       row.insert("state", Disabled);
@@ -271,6 +297,8 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
         *error = QStringLiteral("当前版本尚未授权，请先检查能力清单。");
         return {};
       }
+      if (p["enabled"].toInt() == 1 && !packageAvailable(manifest, error))
+        return {};
       row.insert("state", p["enabled"].toInt() == 1 ? Enabled : Disabled);
     } else if (action == "rollback") {
       QJsonObject release;
@@ -315,6 +343,10 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
         *error = QStringLiteral("命令参数须为 JSON 对象。");
         return {};
       }
+      if (manifest["execution"].toInt() == Code)
+        return m_runtime->submit(row["id"].toString(), row["hash"].toString(),
+                                 p["command"].toString(),
+                                 p["params"].toObject(), error);
       for (const auto &v : manifest["commands"].toArray()) {
         const auto command = v.toObject();
         if (command["id"] != p["command"])
@@ -344,5 +376,44 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
   }
   *error = QStringLiteral("插件不存在。");
   return {};
+}
+} // namespace exagent::plugins
+
+namespace exagent::plugins {
+Manager::~Manager() {
+  m_acquisition.reset();
+  m_runtime.reset();
+}
+QJsonObject Manager::authorized(const QString &id, const QString &digest,
+                                QString *error) const {
+  if (m_valid)
+    for (auto v : m_entries) {
+      auto row = v.toObject();
+      if (row["id"] != id)
+        continue;
+      const auto manifest = row["manifest"].toObject();
+      if (row["state"].toInt() == Enabled && row["hash"] == digest &&
+          row["approved"] == digest &&
+          strings(row["grants"].toArray()) ==
+              strings(manifest["capabilities"].toArray()))
+        return manifest;
+      break;
+    }
+  *error = QStringLiteral("插件当前版本未启用或授权已撤销。");
+  return {};
+}
+QJsonObject Manager::invokeCapability(const QString &id, const QString &digest,
+                                      const QString &method,
+                                      const QJsonObject &params,
+                                      QString *error) {
+  auto manifest = authorized(id, digest, error);
+  if (manifest.isEmpty())
+    return {};
+  if (!strings(manifest["capabilities"].toArray()).contains(method) ||
+      method.startsWith("plugins.")) {
+    *error = QStringLiteral("插件未获准使用此宿主方法。");
+    return {};
+  }
+  return m_host.invoke(method, params, error);
 }
 } // namespace exagent::plugins

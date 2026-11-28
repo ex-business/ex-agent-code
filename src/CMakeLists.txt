@@ -67,6 +67,14 @@ qt_add_qml_module(ex_agent_chat
         plugins/network_workers/agent_bridge.cpp
         plugins/ssh_workspace/ssh_service.h plugins/ssh_workspace/ssh_service.cpp
         plugins/local_bots/bot_service.h plugins/local_bots/bot_service.cpp
+        plugins/code_plugins/git_acquisition.h plugins/code_plugins/git_acquisition.cpp
+        plugins/code_plugins/acquisition.h plugins/code_plugins/acquisition.cpp
+        plugins/code_plugins/package.h plugins/code_plugins/package.cpp
+        plugins/code_plugins/script_worker.h plugins/code_plugins/script_worker.cpp
+        plugins/code_plugins/worker_session.h plugins/code_plugins/worker_session.cpp
+        plugins/code_plugins/ui_session.h plugins/code_plugins/ui_session.cpp
+        plugins/code_plugins/resource_budget.cpp
+        plugins/code_plugins/runtime.h plugins/code_plugins/runtime.cpp
         plugins/plugin_lifecycle/manifest.cpp plugins/plugin_lifecycle/plugin_manager.h plugins/plugin_lifecycle/plugin_manager.cpp
         plugins/workbench_control/core_commands.cpp plugins/workbench_control/skill_commands.cpp
         plugins/workbench_control/automation_service.h plugins/workbench_control/automation_service.cpp
@@ -225,3 +233,7 @@ qt_add_resources(ex_agent_chat viewer_assets PREFIX "/workspace-viewers" BASE pl
 target_include_directories(ex_agent_chat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/html)
 
 target_link_libraries(ex_agent_chat PRIVATE ical)
+
+if(WIN32)
+ target_link_libraries(ex_agent_chat PRIVATE psapi)
+endif()
