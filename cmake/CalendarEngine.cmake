@@ -1,0 +1,25 @@
+include(FetchContent)
+# 固定源码摘要并按本工程部署目标静态编译，避免系统预编译包提高最低macOS版本。
+set(LIBICAL_STATIC ON CACHE BOOL "" FORCE)
+set(LIBICAL_GOBJECT_INTROSPECTION OFF CACHE BOOL "" FORCE)
+set(LIBICAL_GLIB_VAPI OFF CACHE BOOL "" FORCE)
+set(LIBICAL_GLIB OFF CACHE BOOL "" FORCE)
+set(LIBICAL_CXX_BINDINGS OFF CACHE BOOL "" FORCE)
+set(LIBICAL_JAVA_BINDINGS OFF CACHE BOOL "" FORCE)
+set(LIBICAL_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(LIBICAL_GLIB_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(LIBICAL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(LIBICAL_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LIBICAL_BUILD_VZIC OFF CACHE BOOL "" FORCE)
+set(LIBICAL_DEVMODE OFF CACHE BOOL "" FORCE)
+block()
+    # 只用Gregorian RRULE；时区由Qt提供，不引入ICU/GLib或库外时区数据。
+    set(CMAKE_DISABLE_FIND_PACKAGE_ICU TRUE)
+    set(CMAKE_DISABLE_FIND_PACKAGE_BerkeleyDB TRUE)
+    FetchContent_Declare(ex_libical
+        URL https://github.com/libical/libical/releases/download/v4.0.8/libical-4.0.8.tar.gz
+        URL_HASH SHA256=cd486bb3ece8256c34f1a236e174992c66ecb46b592a65f3f55d24d49eb66a5d
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
+    FetchContent_MakeAvailable(ex_libical)
+endblock()
+FetchContent_GetProperties(ex_libical)

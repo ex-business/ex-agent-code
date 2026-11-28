@@ -64,6 +64,8 @@ public:
     bool fullAccess() const { return config().value("fullAccess").toBool(); }
     bool workspaceWrite() const;
     bool busy() const;
+    bool automationBusy() const;
+    QJsonObject automationRunAction(const QString &session,const QString &run,const QString &action,const QString &token,bool allow,QString *error);
     bool activeSession(const QString &id) const { return m_active.contains(id); }
     QVariantMap executionInfo(const QString &session, const QString &run) const;
     std::function<bool(const ChatSession &)> workspaceAvailable;

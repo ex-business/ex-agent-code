@@ -51,6 +51,7 @@ public:
     EditorDocument *document() const;
     Q_INVOKABLE EditorDocument *documentAt(int index) const { return index>=0 && index<m_files.size() ? m_files[index].document : nullptr; }
     bool hasUnsaved() const;
+    bool exitApproved() const { return m_exitApproved; }
     Q_INVOKABLE bool saveAll();
     Q_INVOKABLE bool flushDrafts();
     Q_INVOKABLE void approveExit() { m_exitApproved=true; }

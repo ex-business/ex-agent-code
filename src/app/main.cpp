@@ -1,3 +1,4 @@
+#include "plugins/automation/background.h"
 #include "plugins/network_workers/network_service.h"
 #include "application/chat/chat_controller.h"
 #include "plugins/computer_use/computer_cli.h"
@@ -30,6 +31,11 @@
 
 int main(int argc, char *argv[])
 {
+    if(argc>=2 && (QByteArray(argv[1])=="--automation-supervisor" || QByteArray(argv[1])=="automation-background")){
+        QCoreApplication cli(argc,argv);cli.setOrganizationName("EX Business");cli.setApplicationName("EX Agent Code");
+        return QByteArray(argv[1])=="--automation-supervisor"?exagent::automation::runSupervisor():exagent::automation::backgroundCli(cli.arguments().mid(2));
+    }
+    if(argc>=2 && QByteArray(argv[1])=="--automation-host")qputenv("QT_QPA_PLATFORM","offscreen");
     if (argc >= 2 && QByteArray(argv[1]) == "control") {
         QCoreApplication cli(argc, argv);
         cli.setOrganizationName("EX Business"); cli.setApplicationName("EX Agent Code");
@@ -73,9 +79,19 @@ int main(int argc, char *argv[])
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
 
+    const bool automationHost=app.arguments().contains("--automation-host");
+    app.setProperty("automationHost",automationHost);QString handoffError;
+    auto foregroundLease=automationHost?std::unique_ptr<QLockFile>{}:exagent::automation::foregroundLease(&handoffError);
+    if(!handoffError.isEmpty()){qCritical().noquote()<<handoffError;return 2;}
     exagent::ChatController controller;
     controller.projects()->registerTaskProvider(new exagent::GitWorktreeProvider);
     exagent::control::Host control(controller);
+    if(automationHost){
+        app.setQuitOnLastWindowClosed(false);
+        if(!control.ready())return 2;
+        QObject::connect(&app,&QCoreApplication::aboutToQuit,&controller,&exagent::ChatController::flush);
+        return app.exec();
+    }
     new exagent::mesh::Service(control);
     QQmlApplicationEngine engine;
     exagent::installWorkspaceViewers(engine);

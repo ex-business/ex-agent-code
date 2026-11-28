@@ -1,3 +1,4 @@
+include("${CMAKE_SOURCE_DIR}/cmake/CalendarEngine.cmake")
 add_library(ex_agent_domain INTERFACE)
 target_include_directories(ex_agent_domain INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ex_agent_domain INTERFACE Qt6::Core)
@@ -27,6 +28,10 @@ qt_add_library(ex_agent_worker STATIC services/local/service_worker.h services/l
 target_link_libraries(ex_agent_worker PUBLIC ex_agent_ipc ex_agent_runtime)
 
 qt_add_library(ex_agent_chat STATIC)
+file(GLOB calendar_vendor_licenses "${ex_libical_SOURCE_DIR}/LICENSES/*.txt")
+qt_add_resources(ex_agent_chat calendar_vendor_licenses PREFIX "/automation/licenses/vendor" BASE "${ex_libical_SOURCE_DIR}/LICENSES" FILES ${calendar_vendor_licenses})
+qt_add_resources(ex_agent_chat calendar_licenses PREFIX "/automation/licenses" BASE plugins/automation/licenses FILES plugins/automation/licenses/MPL-2.0.txt plugins/automation/licenses/libical-notice.txt)
+target_include_directories(ex_agent_chat PRIVATE "${ex_libical_BINARY_DIR}/src" "${ex_libical_BINARY_DIR}/src/libical" "${ex_libical_SOURCE_DIR}/src/libical")
 qt_add_resources(ex_agent_chat notebook_kernel PREFIX "/notebook" BASE plugins/workspace_viewers/notebook FILES plugins/workspace_viewers/notebook/kernel_bridge.py)
 qt_add_resources(ex_agent_chat mobile_client PREFIX "/mobile" BASE "${CMAKE_SOURCE_DIR}/ui/mobile" FILES "${CMAKE_SOURCE_DIR}/ui/mobile/index.html" "${CMAKE_SOURCE_DIR}/ui/mobile/client.js" "${CMAKE_SOURCE_DIR}/ui/mobile/style.css" "${CMAKE_SOURCE_DIR}/ui/mobile/appearance.js" "${CMAKE_SOURCE_DIR}/ui/mobile/feed.js" "${CMAKE_SOURCE_DIR}/ui/mobile/content.js")
 qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/ssh_workspace FILES plugins/ssh_workspace/bridge.py)
@@ -65,6 +70,9 @@ qt_add_qml_module(ex_agent_chat
         plugins/plugin_lifecycle/manifest.cpp plugins/plugin_lifecycle/plugin_manager.h plugins/plugin_lifecycle/plugin_manager.cpp
         plugins/workbench_control/core_commands.cpp plugins/workbench_control/skill_commands.cpp
         plugins/workbench_control/automation_service.h plugins/workbench_control/automation_service.cpp
+        plugins/automation/run_state.h plugins/automation/calendar.h plugins/automation/calendar.cpp
+        plugins/automation/background.h plugins/automation/background.cpp
+        plugins/automation/commands.cpp plugins/automation/agent_control.cpp
         plugins/supervision/supervised_tasks.cpp plugins/supervision/exchange.cpp plugins/supervision/supervised_exchange.cpp
         plugins/task_links/remote/provider.h plugins/task_links/remote/provider.cpp
         plugins/task_links/remote/github_provider.cpp plugins/task_links/remote/linear_provider.cpp plugins/task_links/remote/jira_provider.cpp
@@ -215,3 +223,5 @@ endif()
 qt_add_resources(ex_agent_chat viewer_assets PREFIX "/workspace-viewers" BASE plugins/workspace_viewers/mermaid/assets FILES plugins/workspace_viewers/mermaid/assets/mermaid.js plugins/workspace_viewers/mermaid/assets/mermaid.js.LEGAL.txt plugins/workspace_viewers/mermaid/assets/LICENSE.txt plugins/workspace_viewers/mermaid/assets/THIRD_PARTY_NOTICES.txt plugins/workspace_viewers/mermaid/assets/provenance.json)
 
 target_include_directories(ex_agent_chat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/html)
+
+target_link_libraries(ex_agent_chat PRIVATE ical)
