@@ -4,6 +4,8 @@
 #include <QQuickImageProvider>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
+#include <atomic>
+#include <memory>
 namespace exagent {
 class ViewerTableModel final : public QAbstractTableModel {
     Q_OBJECT
@@ -61,5 +63,6 @@ public:
     static QVariantMap registerPdf(const QByteArray &bytes);
     static void release(const QString &token);
     static QString text(const QString &token,int page);
+    static QVariantMap search(const QString &token,const QString &query,bool matchCase,const std::shared_ptr<std::atomic_bool> &cancel);
 };
 }

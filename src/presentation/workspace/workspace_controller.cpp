@@ -195,25 +195,36 @@ void WorkspaceController::open(const QString &path)
     const auto viewer=WorkspaceViewerRegistry::instance().resolve(canonical);
     const bool image=viewer.storage==ViewerDescriptor::Image;
     const bool text=viewer.storage==ViewerDescriptor::Text;
+    const bool structured=(viewer.id=="table" || viewer.id=="notebook") && QFileInfo(canonical).size()<=8*1024*1024;
+    const bool sourceDocument=text || structured;
     if (QFileInfo(canonical).size()>viewer.maximumBytes) { fail(QStringLiteral("文件超过此查看器的大小限制。")); return; }
     QVariantMap imageData;
     if (image) { QString error; imageData=WorkspaceImageProvider::registerFile(canonical,m_root,&error); if (imageData.isEmpty()) { fail(error); return; } }
     QByteArray bytes;
-    if (text && QFileInfo::exists(canonical)) {
+    if (sourceDocument && QFileInfo::exists(canonical)) {
         QFile file(canonical);
         if (file.size()>8*1024*1024 || !file.open(QIODevice::ReadOnly)) { fail(QStringLiteral("文件无法读取或超过 8 MiB 文本限制。")); return; }
         bytes=file.read(8*1024*1024+1);
         if (bytes.size()>8*1024*1024 || bytes.contains('\0')) { fail(QStringLiteral("此文件不支持文本预览。")); return; }
-    } else if (text && !EditorDocument::hasDraft(canonical)) { fail(QStringLiteral("文件不存在。")); return; }
+    } else if (sourceDocument && !EditorDocument::hasDraft(canonical)) { fail(QStringLiteral("文件不存在。")); return; }
     if (m_files.size() >= 8) {
         int clean=-1;
-        for (int i=0;i<m_files.size();++i) if (!m_files[i].document || m_files[i].document->state()==EditorDocument::Clean) { clean=i; break; }
+        for (int i=0;i<m_files.size();++i) if ((!m_files[i].document || m_files[i].document->state()==EditorDocument::Clean) && (!m_files[i].notebookEditor || !m_files[i].notebookEditor->kernel()->active())) { clean=i; break; }
         if (clean<0) { WorkspaceImageProvider::release(imageData.value("url").toUrl()); fail(QStringLiteral("八个页签均有未处理修改，请先保存或关闭文件。")); return; }
         closeTab(clean);
     }
-    EditorDocument *doc=text ? new EditorDocument(canonical,bytes,m_preview,this) : nullptr;
+    EditorDocument *doc=sourceDocument ? new EditorDocument(canonical,bytes,m_preview,this) : nullptr;
+    WorkspaceTableDocument *tableEditor=nullptr;WorkspaceNotebookDocument *notebookEditor=nullptr;WorkspacePdfAnnotations *pdfNotes=nullptr;
+    if(doc && viewer.id=="table")tableEditor=new WorkspaceTableDocument(doc);
+    if(doc && viewer.id=="notebook")notebookEditor=new WorkspaceNotebookDocument(doc);
+    if(viewer.id=="pdf"){
+        const auto notesPath=canonical+".ex-annotations.json";QFile notes(notesPath);const bool exists=QFileInfo::exists(notesPath);
+        const bool safe=!QFileInfo(notesPath).isSymLink() && (!exists || (QFileInfo(notesPath).canonicalFilePath()==notesPath && notes.size()<=2*1024*1024 && notes.open(QIODevice::ReadOnly)));
+        if(safe)doc=new EditorDocument(notesPath,exists?notes.readAll():QByteArray{},m_preview,this,!exists);
+        pdfNotes=new WorkspacePdfAnnotations(canonical,m_root,doc,doc?static_cast<QObject*>(doc):this);
+    }
     if (doc) {
-        if(!m_preview){
+        if(!m_preview && text){
             auto *hub=m_languageHubs.value(m_root);
             if(!hub){
                 hub=new LanguageWorkspace(m_root,this);m_languageHubs.insert(m_root,hub);
@@ -237,7 +248,7 @@ void WorkspaceController::open(const QString &path)
         connect(doc,&EditorDocument::stateChanged,this,[this]{ emit previewChanged(); });
         connect(doc,&EditorDocument::contentChanged,this,[this,doc]{ if (document()==doc) emit contentChanged(); });
     }
-    m_files.append({relative,suffix,doc,imageData,viewer.map()});
+    m_files.append({relative,suffix,doc,imageData,viewer.map(),tableEditor,notebookEditor,pdfNotes});
     m_active = m_files.size() - 1;
     fail({}); emit previewChanged(); emit contentChanged(); if (!m_restoring) emit fileActivated();
 }
@@ -245,10 +256,12 @@ void WorkspaceController::selectTab(int index) { if (index < 0 || index >= m_fil
 void WorkspaceController::closeTab(int index, bool discard)
 {
     if (index < 0 || index >= m_files.size()) return;
+    if(m_files[index].notebookEditor && m_files[index].notebookEditor->kernel()->active()){fail(QStringLiteral("Notebook内核正在启动、运行或停止，请先停止内核再关闭。"));return;}
     auto *doc=m_files[index].document;
     if (doc && doc->editable() && doc->state()!=EditorDocument::Clean && !discard) { emit closeRequested(index); return; }
     if (doc && discard && doc->state()!=EditorDocument::Clean && !doc->discardDraft()) { fail(doc->error()); return; }
     m_documents.remove(doc);
+    if(!doc && m_files[index].pdfNotes)m_files[index].pdfNotes->deleteLater();
     WorkspaceImageProvider::release(m_files[index].image.value("url").toUrl());
     m_files.removeAt(index);
     if (doc) doc->deleteLater();

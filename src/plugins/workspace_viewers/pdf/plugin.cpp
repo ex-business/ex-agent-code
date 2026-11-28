@@ -1,7 +1,12 @@
 #include "../viewer_registry.h"
 #include "../viewer_data.h"
+#ifdef Q_OS_MACOS
+#include "pdf_native.h"
+#endif
 #include <QPdfDocument>
 #include <QPdfSelection>
+#include <QPdfDocumentRenderOptions>
+#include <QCryptographicHash>
 #include <QBuffer>
 #include <QMutex>
 #include <QMutexLocker>
@@ -25,7 +30,7 @@ QVariantMap WorkspacePdfProvider::registerPdf(const QByteArray &bytes) {
     for(int i=0;i<document.pageCount();++i) {auto size=document.pagePointSize(i);pages.append(QVariantMap{{"width",size.width()},{"height",size.height()}});}
     const auto token=QUuid::createUuid().toString(QUuid::Id128);
     {QMutexLocker lock(&mutex);documents.insert(token,bytes);}
-    return {{"token",token},{"pages",pages},{"pageCount",document.pageCount()}};
+    return {{"token",token},{"pages",pages},{"pageCount",document.pageCount()},{"sha256",QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex())}};
 }
 void WorkspacePdfProvider::release(const QString &token) {if(!token.isEmpty()) {QMutexLocker lock(&mutex);documents.remove(token);}}
 QString WorkspacePdfProvider::text(const QString &token,int page) {
@@ -46,6 +51,25 @@ QImage WorkspacePdfProvider::requestImage(const QString &id,QSize *size,const QS
     if(qint64(target.width())*target.height()>8*1024*1024) target=target.scaled(QSize(2800,2800),Qt::KeepAspectRatio);
     // 首次布局可能暂时只有一像素，保持长宽有效，避免把布局过渡误报为解码失败。
     target.setWidth(qMax(1,target.width()));target.setHeight(qMax(1,target.height()));
-    return document.render(page,target);
+    QPdfDocumentRenderOptions options;options.setRenderFlags(QPdfDocumentRenderOptions::RenderFlag::Annotations);return document.render(page,target,options);
 }
+QVariantMap WorkspacePdfProvider::search(const QString &token,const QString &query,bool matchCase,const std::shared_ptr<std::atomic_bool> &cancel){
+    const auto bytes=snapshot(token);if(bytes.isEmpty())return {{"error",QStringLiteral("PDF资源已关闭，请重新打开文件。")}};
+    #ifdef Q_OS_MACOS
+    return searchNativePdf(bytes,query,matchCase,cancel);
+    #endif
+    QBuffer buffer;buffer.setData(bytes);buffer.open(QIODevice::ReadOnly);QPdfDocument document;document.load(&buffer);QVariantList results;qsizetype scanned=0;bool truncated=false;int pages=0;
+    for(int page=0;page<document.pageCount() && !cancel->load();++page){
+        const auto size=document.pagePointSize(page);auto text=document.getAllText(page).text();if(text.size()>1024*1024){text.truncate(1024*1024);truncated=true;}
+        scanned+=text.size();if(scanned>32*1024*1024){truncated=true;break;}++pages;
+        qsizetype at=0;while(!cancel->load() && (at=text.indexOf(query,at,matchCase?Qt::CaseSensitive:Qt::CaseInsensitive))>=0){
+            const auto selection=document.getSelectionAtIndex(page,at,query.size());QVariantList bounds;
+            for(const auto &polygon:selection.bounds()){const auto rect=polygon.boundingRect();if(size.width()>0 && size.height()>0)bounds.append(QVariantMap{{"x",rect.x()/size.width()},{"y",rect.y()/size.height()},{"width",rect.width()/size.width()},{"height",rect.height()/size.height()}});}
+            results.append(QVariantMap{{"page",page},{"index",int(at)},{"text",text.mid(qMax(0,int(at)-35),query.size()+70).replace('\n',' ')},{"bounds",bounds}});at+=qMax(1,int(query.size()));if(results.size()>=1000){truncated=true;break;}
+        }
+        if(results.size()>=1000)break;
+    }
+    return {{"results",results},{"truncated",truncated},{"pages",pages}};
+}
+
 }

@@ -27,6 +27,7 @@ qt_add_library(ex_agent_worker STATIC services/local/service_worker.h services/l
 target_link_libraries(ex_agent_worker PUBLIC ex_agent_ipc ex_agent_runtime)
 
 qt_add_library(ex_agent_chat STATIC)
+qt_add_resources(ex_agent_chat notebook_kernel PREFIX "/notebook" BASE plugins/workspace_viewers/notebook FILES plugins/workspace_viewers/notebook/kernel_bridge.py)
 qt_add_resources(ex_agent_chat mobile_client PREFIX "/mobile" BASE "${CMAKE_SOURCE_DIR}/ui/mobile" FILES "${CMAKE_SOURCE_DIR}/ui/mobile/index.html" "${CMAKE_SOURCE_DIR}/ui/mobile/client.js" "${CMAKE_SOURCE_DIR}/ui/mobile/style.css" "${CMAKE_SOURCE_DIR}/ui/mobile/appearance.js" "${CMAKE_SOURCE_DIR}/ui/mobile/feed.js" "${CMAKE_SOURCE_DIR}/ui/mobile/content.js")
 qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/ssh_workspace FILES plugins/ssh_workspace/bridge.py)
 qt_add_resources(ex_agent_chat "terminal_hibernation" PREFIX "/terminal-hibernation"
@@ -70,6 +71,12 @@ qt_add_qml_module(ex_agent_chat
         plugins/workspace_viewers/image_monitor.h plugins/workspace_viewers/image_monitor.cpp
         plugins/workspace_viewers/viewer_registry.h plugins/workspace_viewers/viewer_registry.cpp
         plugins/workspace_viewers/viewer_data.h plugins/workspace_viewers/viewer_data.cpp
+        plugins/workspace_viewers/structured/text_change.h plugins/workspace_viewers/structured/text_change.cpp
+        plugins/workspace_viewers/table/table_document.h plugins/workspace_viewers/table/table_document.cpp
+        plugins/workspace_viewers/notebook/notebook_document.h plugins/workspace_viewers/notebook/notebook_document.cpp
+        plugins/workspace_viewers/notebook/notebook_kernel.h plugins/workspace_viewers/notebook/notebook_kernel.cpp
+        plugins/workspace_viewers/pdf/pdf_search.h plugins/workspace_viewers/pdf/pdf_search.cpp
+        plugins/workspace_viewers/pdf/pdf_annotations.h plugins/workspace_viewers/pdf/pdf_annotations.cpp
         plugins/workspace_viewers/html/plugin.cpp plugins/workspace_viewers/html/safe_web_profile.h plugins/workspace_viewers/html/safe_web_profile.cpp
         plugins/workspace_viewers/mermaid/plugin.cpp plugins/workspace_viewers/pdf/plugin.cpp
         plugins/workspace_viewers/table/plugin.cpp plugins/workspace_viewers/notebook/plugin.cpp
@@ -157,7 +164,7 @@ target_link_libraries(ex_agent_chat PRIVATE yaml-cpp::yaml-cpp)
 target_link_libraries(ex_agent_chat PUBLIC ex_agent_domain ex_agent_ipc ex_agent_codex ex_agent_openai ex_agent_cli Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Concurrent Qt6::WebEngineQuick Qt6::Pdf Qt6::Svg)
 target_include_directories(ex_agent_chat PRIVATE plugins/global_navigation plugins/workspace_browser plugins/design_mode)
 target_include_directories(ex_agent_chat PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plugins/git_changes" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_editor" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/terminal_settings" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/appearance" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/interactive_terminal" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/session_history" "${CMAKE_CURRENT_SOURCE_DIR}/application/agent" "${CMAKE_CURRENT_SOURCE_DIR}/application/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/code")
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/table" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/notebook" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/pdf" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/git_changes" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_editor" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/terminal_settings" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/appearance" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/interactive_terminal" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/session_history" "${CMAKE_CURRENT_SOURCE_DIR}/application/agent" "${CMAKE_CURRENT_SOURCE_DIR}/application/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/code")
 if(APPLE)
     find_path(VTERM_INCLUDE_DIR vterm.h REQUIRED)
     find_file(VTERM_ARCHIVE libvterm.a PATH_SUFFIXES lib REQUIRED)
@@ -172,10 +179,14 @@ qt_add_executable(ex-agent-code MACOSX_BUNDLE app/main.cpp app/profiled_applicat
 target_sources(ex-agent-code PRIVATE plugins/computer_use/computer_cli.cpp plugins/computer_use/cua_provider.cpp plugins/computer_use/window_action.cpp)
 target_link_libraries(ex-agent-code PRIVATE ex_git_worktree ex_agent_worker ex_agent_chat ex_agent_chatplugin Qt6::Quick Qt6::QuickControls2)
 if(APPLE)
-    target_sources(ex_agent_chat PRIVATE platform/macos/word_boundaries.cpp platform/macos/activity_notifications.mm)
-    set_source_files_properties(platform/macos/activity_notifications.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_sources(ex_agent_chat PRIVATE plugins/workspace_viewers/pdf/pdf_process.cpp platform/macos/word_boundaries.cpp platform/macos/activity_notifications.mm)
+    set_source_files_properties(platform/macos/activity_notifications.mm plugins/workspace_viewers/pdf/pdf_export_macos.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(ex_agent_chat PRIVATE "-framework UserNotifications" "-framework AppKit")
     target_link_libraries(ex_agent_chat PRIVATE "-framework CoreFoundation" "-framework ImageIO" "-framework CoreGraphics")
+    add_executable(ex-pdf-worker plugins/workspace_viewers/pdf/pdf_worker.cpp plugins/workspace_viewers/pdf/pdf_export_macos.mm)
+    target_link_libraries(ex-pdf-worker PRIVATE Qt6::Core Qt6::Gui "-framework AppKit" "-framework PDFKit")
+    set_target_properties(ex-pdf-worker PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:ex-agent-code>" BUILD_RPATH "@executable_path/../Frameworks" INSTALL_RPATH "@executable_path/../Frameworks")
+    add_dependencies(ex-agent-code ex-pdf-worker)
     target_sources(ex-agent-code PRIVATE platform/macos/window_chrome.mm platform/macos/inactive_hover.mm platform/macos/drawable_timing.mm)
     target_link_libraries(ex-agent-code PRIVATE "-framework AppKit" "-framework QuartzCore")
 endif()
@@ -186,6 +197,10 @@ set_target_properties(ex-agent-code PROPERTIES
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
 )
 install(TARGETS ex-agent-code BUNDLE DESTINATION . RUNTIME DESTINATION bin)
+if(APPLE)
+    # 先复制完整bundle，再安装辅助程序，避免bundle副本覆盖INSTALL_RPATH。
+    install(TARGETS ex-pdf-worker RUNTIME DESTINATION "ex-agent-code.app/Contents/MacOS")
+endif()
 
 qt_add_resources(ex_agent_chat viewer_assets PREFIX "/workspace-viewers" BASE plugins/workspace_viewers/mermaid/assets FILES plugins/workspace_viewers/mermaid/assets/mermaid.js plugins/workspace_viewers/mermaid/assets/mermaid.js.LEGAL.txt plugins/workspace_viewers/mermaid/assets/LICENSE.txt plugins/workspace_viewers/mermaid/assets/THIRD_PARTY_NOTICES.txt plugins/workspace_viewers/mermaid/assets/provenance.json)
 

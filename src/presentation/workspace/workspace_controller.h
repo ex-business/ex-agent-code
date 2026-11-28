@@ -3,6 +3,9 @@
 #include <QSet>
 #include <QHash>
 #include "plugins/workspace_editor/editor_document.h"
+#include "plugins/workspace_viewers/table/table_document.h"
+#include "plugins/workspace_viewers/notebook/notebook_document.h"
+#include "plugins/workspace_viewers/pdf/pdf_annotations.h"
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 namespace exagent {
@@ -23,11 +26,17 @@ class WorkspaceController : public QObject {
     Q_PROPERTY(QString language READ language NOTIFY previewChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QVariantMap viewer READ viewer NOTIFY previewChanged)
+    Q_PROPERTY(exagent::WorkspaceTableDocument* tableDocument READ tableDocument NOTIFY previewChanged)
+    Q_PROPERTY(exagent::WorkspaceNotebookDocument* notebookDocument READ notebookDocument NOTIFY previewChanged)
+    Q_PROPERTY(exagent::WorkspacePdfAnnotations* pdfAnnotations READ pdfAnnotations NOTIFY previewChanged)
     Q_PROPERTY(QVariantMap imageInfo READ imageInfo NOTIFY previewChanged)
 public:
     QVariantMap viewer() const { return m_active>=0 ? m_files[m_active].viewer : QVariantMap{}; }
     explicit WorkspaceController(QObject *parent = nullptr);
     ~WorkspaceController() override;
+    WorkspaceTableDocument *tableDocument()const{return m_active>=0?m_files[m_active].tableEditor:nullptr;}
+    WorkspaceNotebookDocument *notebookDocument()const{return m_active>=0?m_files[m_active].notebookEditor:nullptr;}
+    WorkspacePdfAnnotations *pdfAnnotations()const{return m_active>=0?m_files[m_active].pdfNotes:nullptr;}
     QVariantMap imageInfo() const { return m_active>=0 ? m_files[m_active].image : QVariantMap{}; }
     Q_INVOKABLE bool imageAvailable(const QUrl &url) const;
     Q_INVOKABLE bool viewerResourceAvailable(const QUrl &url) const { return url.host()=="workspace-images" && imageAvailable(url); }
@@ -68,7 +77,7 @@ protected:
 private:
     QHash<QString,LanguageWorkspace*> m_languageHubs;
     bool m_exitApproved=false;
-    struct File { QString path; QString language; EditorDocument *document=nullptr; QVariantMap image; QVariantMap viewer; };
+    struct File { QString path; QString language; EditorDocument *document=nullptr; QVariantMap image; QVariantMap viewer; WorkspaceTableDocument *tableEditor=nullptr;WorkspaceNotebookDocument *notebookEditor=nullptr;WorkspacePdfAnnotations *pdfNotes=nullptr; };
     struct ViewState { QList<File> files; int active=-1; };
     QHash<QString,ViewState> m_cache;
     QSet<EditorDocument*> m_documents;

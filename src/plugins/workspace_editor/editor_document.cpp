@@ -11,6 +11,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QTemporaryFile>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 #include <QStandardPaths>
 #include <QStringDecoder>
 #include <QSyntaxHighlighter>
@@ -67,8 +71,8 @@ class LexicalHighlighter final : public QSyntaxHighlighter {
     bool m_dark;
 };
 } // namespace
-EditorDocument::EditorDocument(QString path, QByteArray bytes, bool readOnly, QObject *parent)
-    : QObject(parent), m_path(std::move(path)) {
+EditorDocument::EditorDocument(QString path, QByteArray bytes, bool readOnly, QObject *parent, bool newFile)
+    : QObject(parent), m_path(std::move(path)), m_newFile(newFile) {
     const auto initialHash = digest(bytes);
     // 显示格式在载入文本之前设置，不进入用户的撤销栈或修改保存点。
     auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
@@ -169,6 +173,8 @@ EditorDocument::EditorDocument(QString path, QByteArray bytes, bool readOnly, QO
     watch();
 }
 EditorDocument::~EditorDocument() {
+    // 插件必须在值成员文本缓冲销毁前释放进程与回调，不能等QObject基类删除子对象。
+    emit aboutToClose();
     flushDraft();
     disconnect(&m_document, nullptr, this, nullptr);
     delete m_language; m_language=nullptr;
@@ -207,7 +213,9 @@ void EditorDocument::checkExternal() {
     watch();
     bool ok = false;
     const auto bytes = readDisk(&ok);
-    if (ok && digest(bytes) == m_expected) {
+    // 仅专用查看器显式创建的新文件允许暂不存在；已有文件仍保持原有冲突语义。
+    if(m_newFile && !QFileInfo::exists(m_path) && !QFileInfo(m_path).isSymLink())return;
+    if (!m_newFile && ok && digest(bytes) == m_expected) {
         if (m_conflict) {
             m_conflict = false;
             report({});
@@ -232,9 +240,9 @@ bool EditorDocument::save(bool overwrite) {
     bool ok = false;
     const auto disk = readDisk(&ok);
     const bool missing = !QFileInfo::exists(m_path) && !QFileInfo(m_path).isSymLink();
-    const bool recreate = overwrite && missing && !m_parent.isEmpty() &&
+    const bool recreate = (overwrite || m_newFile) && missing && !m_parent.isEmpty() &&
                           QFileInfo(QFileInfo(m_path).absolutePath()).canonicalFilePath() == m_parent;
-    if ((!ok && !recreate) || (!overwrite && digest(disk) != m_expected)) {
+    if ((!ok && !recreate) || (!overwrite && ((m_newFile && !missing) || digest(disk) != m_expected))) {
         m_conflict = true;
         report(QStringLiteral("磁盘版本已变化，已阻止覆盖。"));
         return false;
@@ -247,6 +255,19 @@ bool EditorDocument::save(bool overwrite) {
     if (bytes.size() > 8 * 1024 * 1024 || bytes.contains('\0')) {
         report(QStringLiteral("编辑内容包含空字节或超过 8 MiB 保存上限。"));
         return false;
+    }
+    auto finishSaved=[&]{m_expected=digest(bytes);m_newFile=false;m_conflict=false;m_document.setModified(false);report({});watch();flushDraft();emit saved();return true;};
+    if(m_newFile && !overwrite){
+        // 首次创建必须以no-replace发布，不能让检查后的并发创建被原子rename覆盖。
+#ifdef Q_OS_UNIX
+        QTemporaryFile temporary(m_parent+"/.ex-document-XXXXXX");
+        if(!temporary.open() || !temporary.setPermissions(m_permissions) || temporary.write(bytes)!=bytes.size() || !temporary.flush()){report(QStringLiteral("新文件准备失败，编辑内容已保留。"));return false;}
+        if(QFileInfo(QFileInfo(m_path).absolutePath()).canonicalFilePath()!=m_parent || ::link(QFile::encodeName(temporary.fileName()).constData(),QFile::encodeName(m_path).constData())!=0){m_conflict=true;report(QStringLiteral("新文件发布失败或目标已被其他进程创建，未覆盖已有文件。"));return false;}
+#else
+        QFile created(m_path);
+        if(!created.open(QIODevice::WriteOnly|QIODevice::NewOnly) || !created.setPermissions(m_permissions) || created.write(bytes)!=bytes.size() || !created.flush()){m_conflict=true;report(QStringLiteral("新文件创建失败，已有目标和编辑内容已保留。"));return false;}
+#endif
+        return finishSaved();
     }
     QSaveFile file(m_path);
     file.setDirectWriteFallback(false);
@@ -272,14 +293,7 @@ bool EditorDocument::save(bool overwrite) {
         report(QStringLiteral("原子保存失败，编辑内容已保留。"));
         return false;
     }
-    m_expected = digest(bytes);
-    m_conflict = false;
-    m_document.setModified(false);
-    report({});
-    watch();
-    flushDraft();
-    emit saved();
-    return true;
+    return finishSaved();
 }
 bool EditorDocument::reload() {
     bool ok = false;
@@ -314,6 +328,7 @@ bool EditorDocument::reload() {
     }
     m_loading = false;
     m_expected = digest(bytes);
+    m_newFile=false;
     m_conflict = false;
     m_document.setModified(false);
     report({});

@@ -36,7 +36,7 @@ class EditorDocument final : public QObject {
   public:
     enum State { Clean = 0, Modified = 1, Conflict = 2 };
     Q_ENUM(State)
-    EditorDocument(QString path, QByteArray bytes, bool readOnly, QObject *parent);
+    EditorDocument(QString path, QByteArray bytes, bool readOnly, QObject *parent, bool newFile=false);
     ~EditorDocument() override;
     QString path() const {
         return m_path;
@@ -91,6 +91,7 @@ class EditorDocument final : public QObject {
     static bool hasDraft(const QString &path);
     bool discardDraft();
   signals:
+    void aboutToClose();
     void historyChanged();
     void cursorRequested();
     void modeChanged();
@@ -109,6 +110,7 @@ class EditorDocument final : public QObject {
     std::unique_ptr<QLockFile> m_lock;
     QString m_readOnlySource;
     QString m_path, m_parent, m_reason, m_error, m_draftError;
+    bool m_newFile=false;
     bool m_large=false;
     int m_cursorStart=0,m_cursorEnd=0;
     LanguageDocument *m_language=nullptr;
