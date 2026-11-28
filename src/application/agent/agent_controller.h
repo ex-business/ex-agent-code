@@ -80,6 +80,10 @@ public:
     bool submit(const QString &text, const QString &cwd, const QVariantMap &reviewNote = {});
     QString submitWorker(const QString &session, const QString &text);
     QString submitIndependent(const QString &session, const QString &text);
+    QVariantMap networkSessionIdentity(const QString &session) const;
+    QVariantMap networkWorkerDescriptor(const QString &session) const;
+    QVariantMap networkWorkerReport(const QString &session,const QString &run) const;
+    bool publishNetworkResult(const QString &session,const QString &dispatch,const QString &label,const QString &text,int state);
     enum InputChannel { ChatInput = 1, TerminalInput = 2, MailInput = 3 };
     using InputPolicy = std::function<bool(const ChatSession &, int, QString &, QString *)>;
     bool canTransferInput(const QString &session) const;

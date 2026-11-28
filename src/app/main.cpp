@@ -1,3 +1,4 @@
+#include "plugins/network_workers/network_service.h"
 #include "application/chat/chat_controller.h"
 #include "plugins/computer_use/computer_cli.h"
 #include "plugins/workbench_control/control_host.h"
@@ -75,6 +76,7 @@ int main(int argc, char *argv[])
     exagent::ChatController controller;
     controller.projects()->registerTaskProvider(new exagent::GitWorktreeProvider);
     exagent::control::Host control(controller);
+    new exagent::mesh::Service(control);
     QQmlApplicationEngine engine;
     exagent::installWorkspaceViewers(engine);
     const bool profiling = app.arguments().contains("--profile-scroll") || app.arguments().contains("--profile-disclosure");

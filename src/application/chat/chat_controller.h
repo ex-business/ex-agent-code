@@ -31,6 +31,7 @@ class ChatController final : public QObject {
     Q_PROPERTY(QObject *plugins READ plugins NOTIFY pluginsChanged)
     Q_PROPERTY(QObject *bots READ bots NOTIFY botsChanged)
     Q_PROPERTY(QObject *ssh READ ssh NOTIFY sshChanged)
+    Q_PROPERTY(QObject *networkWorkers READ networkWorkers NOTIFY networkWorkersChanged)
     Q_PROPERTY(QObject *mobile READ mobile NOTIFY mobileChanged)
     Q_PROPERTY(QObject *projectGroups READ projectGroups NOTIFY projectGroupsChanged)
     Q_PROPERTY(QString repositoryPath READ repositoryPath NOTIFY workspaceChanged)
@@ -80,6 +81,8 @@ public:
     QJsonArray conversationRows(const QString &session, const QSet<QString> &messages, QString *error) const;
     QObject *ssh() const { return m_ssh.data(); }
     void setSsh(QObject *value);
+    QObject *networkWorkers() const { return m_networkWorkers.data(); }
+    void setNetworkWorkers(QObject *value);
     QObject *projectGroups() const { return m_projectGroups.data(); }
     void setProjectGroups(QObject *value);
     QString repositoryPath() const;
@@ -157,6 +160,7 @@ signals:
     void pluginsChanged();
     void botsChanged();
     void sshChanged();
+    void networkWorkersChanged();
     void mobileChanged();
     void projectGroupsChanged();
     void workspaceChanged();
@@ -185,6 +189,7 @@ private:
     QPointer<QObject> m_plugins;
     QPointer<QObject> m_bots;
     QPointer<QObject> m_ssh;
+    QPointer<QObject> m_networkWorkers;
     QPointer<QObject> m_mobile;
     QPointer<QObject> m_projectGroups;
     AgentController m_agent{m_sessions, m_projects.catalog, m_repository};

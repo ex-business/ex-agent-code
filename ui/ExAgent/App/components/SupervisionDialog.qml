@@ -27,6 +27,7 @@ WorkbenchDialog {
             TextArea { text: resultDialog.resultText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; background: null }
         }
     }
+    Item { NetworkWorkersDialog { id: networkPanel; controller: panel.controller } }
     property string exportingTask
     FolderDialog {
         id: exchangeDirectory
@@ -59,6 +60,7 @@ WorkbenchDialog {
     }
     contentItem: ColumnLayout {
         spacing: 10
+        DialogAction { text: Design.UiText.get("网络 Agent 协作"); onClicked: networkPanel.open() }
         RowLayout {
             Layout.fillWidth: true
             Label { text: Design.UiText.get("实例 ID"); color: Design.Theme.secondary }

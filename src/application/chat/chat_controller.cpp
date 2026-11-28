@@ -117,6 +117,12 @@ ChatController::ChatController(QObject *parent)
         for (const auto &s : m_sessions) {
             const auto *w = m_projects.catalog.workspace(s.projectId, s.workspaceId);
             if (!w || w->path != path) continue;
+            if(m_networkWorkers) {
+                bool busy=true;
+                if(!QMetaObject::invokeMethod(m_networkWorkers,"workspaceBusy",Qt::DirectConnection,Q_RETURN_ARG(bool,busy),Q_ARG(QString,s.workspaceId)) || busy) {
+                    active.append(QStringLiteral("网络协作仍在执行或等待回传 · ")+s.id);
+                }
+            }
             const auto running = [this](const QString &id) {
                 const auto state = m_blocks.taskState(id);
                 return state == int(content::TaskState::Created) || state == int(content::TaskState::Running);
@@ -190,6 +196,8 @@ const ChatMessage *ChatController::conversationMessage(const QString &session,co
     *error=QStringLiteral("授权会话内没有此消息。");return nullptr;
 }
 bool ChatController::projectInUse(const QString &project) const {
+    // 网络任务仍需回填原会话，未确认完成前保留项目归属。
+    if(m_networkWorkers) { bool busy=true; if(!QMetaObject::invokeMethod(m_networkWorkers,"projectBusy",Qt::DirectConnection,Q_RETURN_ARG(bool,busy),Q_ARG(QString,project)) || busy) return true; }
     for(const auto &s:m_sessions)if(s.projectId==project) {
         const auto running=[this](const QString &id){const auto state=m_blocks.taskState(id);return state==int(content::TaskState::Created)||state==int(content::TaskState::Running);};
         // 无工作区的聊天也可能正在执行或被交互终端接管，不能只按文件目录检查。
@@ -795,3 +803,9 @@ void ChatController::flush()
 }
 
 } // namespace exagent
+
+void exagent::ChatController::setNetworkWorkers(QObject *value) {
+    m_networkWorkers=value;
+    if(value) connect(value,&QObject::destroyed,this,[this]{if(!m_networkWorkers) emit networkWorkersChanged();});
+    emit networkWorkersChanged();
+}

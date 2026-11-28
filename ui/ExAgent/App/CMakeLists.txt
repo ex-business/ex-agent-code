@@ -10,6 +10,7 @@ qt_add_qml_module(ex_agent_workbench
         components/DialogTextArea.qml components/BotManagerDialog.qml components/BotSessionBar.qml
         components/PluginManagerDialog.qml
         components/SupervisionDialog.qml
+        components/NetworkWorkersDialog.qml
         components/ProjectTaskDialog.qml components/WorktreeResourcesDialog.qml
         components/SessionMailDialog.qml
         components/docking/PanelTree.js components/docking/DockSurface.qml components/docking/DockPanel.qml components/docking/PanelMoveDialog.qml components/docking/LegacyPanelLayout.qml

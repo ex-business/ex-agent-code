@@ -54,6 +54,12 @@ qt_add_qml_module(ex_agent_chat
         plugins/session_sharing/audit_store.cpp plugins/session_sharing/audit_store.h
         plugins/session_sharing/sharing_service.h plugins/session_sharing/sharing_service.cpp
         plugins/mobile_gateway/http_server.h plugins/mobile_gateway/http_server.cpp plugins/mobile_gateway/mobile_service.h plugins/mobile_gateway/mobile_service.cpp
+        plugins/network_workers/network_service.h plugins/network_workers/network_service.cpp
+        plugins/network_workers/receiver.cpp plugins/network_workers/scheduler.cpp
+        plugins/network_workers/protocol.h plugins/network_workers/protocol.cpp
+        plugins/network_workers/journal.h plugins/network_workers/journal.cpp
+        plugins/network_workers/ssh_transport.h plugins/network_workers/ssh_transport.cpp
+        plugins/network_workers/agent_bridge.cpp
         plugins/ssh_workspace/ssh_service.h plugins/ssh_workspace/ssh_service.cpp
         plugins/local_bots/bot_service.h plugins/local_bots/bot_service.cpp
         plugins/plugin_lifecycle/manifest.cpp plugins/plugin_lifecycle/plugin_manager.h plugins/plugin_lifecycle/plugin_manager.cpp

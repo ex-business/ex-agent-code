@@ -7,6 +7,7 @@ class Service final : public QObject {
   public:
     explicit Service(control::Host &host);
     ~Service() override;
+    QJsonObject profile(const QString &id)const{return host(id);}
     Q_INVOKABLE QVariantMap operate(const QString &action, const QVariantMap &params = {});
 
   private:
