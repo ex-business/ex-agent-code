@@ -41,6 +41,8 @@ Window {
     AgentLauncher { id: launcher; backend: consoleModel; workspace: root.workspace }
     AgentActivityDialog { id: activityDialog; backend: consoleModel; workspace: root.workspace }
     readonly property string selectedId: consoleModel.current.id || ""
+    // 后端丢失时只展示历史，不把新 Shell 误称为原进程恢复。
+    readonly property bool historicalSnapshot: consoleModel.selected >= 0 && consoleModel.current.state === SessionConsole.Ended
     property string pinnedId: ""
     property string floatingId: ""
     function selectTab(index) {
@@ -202,13 +204,13 @@ Window {
                 }
                 TerminalAction { darkChrome: true; glyph: "refresh"
                     visible: !!consoleModel.current.conversationBinding
-                    enabled: consoleModel.current.state === 0 && !root.agent.terminalSyncing
+                    enabled: consoleModel.current.state === SessionConsole.Ended && !root.agent.terminalSyncing
                     text: Design.UiText.get(root.agent.terminalSyncing ? "正在同步聊天" : "同步聊天")
                     onClicked: root.agent.syncTerminalConversation(consoleModel.current.conversationBinding)
                 }
                 TerminalAction { darkChrome: true; glyph: "back"
                     visible: !!consoleModel.current.conversationId
-                    enabled: consoleModel.current.state === 0
+                    enabled: consoleModel.current.state === SessionConsole.Ended
                     text: Design.UiText.get(root.agent.terminalAgent && !root.agent.nativeAvailable ? "查看聊天历史" : "返回原生聊天")
                     onClicked: { root.agent.syncTerminalConversation(consoleModel.current.conversationBinding || ({})); root.returnRequested(consoleModel.current.conversationId) }
                     ToolTip.visible: hovered
@@ -258,6 +260,20 @@ Window {
                     terminalId: root.pinnedId; backend: consoleModel; caption: { const i = consoleModel.tabHeaders.findIndex(tab => tab.id === root.pinnedId); return i < 0 ? "" : consoleModel.tabHeaders[i].title + " · " + (i + 1) }
                 }
             }
+            RowLayout {
+                visible: root.historicalSnapshot
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: Design.UiText.get("历史快照 · 原终端进程已不可用，内容仅供查看和复制。")
+                    color: Design.Theme.terminalTokens.secondary
+                    wrapMode: Text.Wrap
+                }
+                TerminalAction {
+                    darkChrome: true; glyph: "plus"; text: Design.UiText.get("在原目录新建终端")
+                    onClicked: consoleModel.shell(consoleModel.current.cwd || root.workspace)
+                }
+            }
             ScrollView {
                 visible: !paneSplit.visible
                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -275,7 +291,7 @@ Window {
                 text: consoleModel.selected < 0 ? "选择历史会话，或新建终端"
                     : (consoleModel.current.state === 1 ? "运行中 · PID " + consoleModel.current.pid
                     : consoleModel.current.state === SessionConsole.Sleeping ? "已休眠 · 已保存画面"
-                    : consoleModel.current.state === 0 ? "后端不可用 · 已保存画面" : "正在核对后端") + "　" + consoleModel.current.cwd
+                    : consoleModel.current.state === SessionConsole.Ended ? "历史快照 · 后端不可用" : "正在核对后端") + "　" + consoleModel.current.cwd
             }
             Label { visible: !!text; text: consoleModel.error; Layout.fillWidth: true; wrapMode: Text.Wrap }
             TextField {
@@ -287,7 +303,9 @@ Window {
                 onTerminalIdChanged: text = consoleModel.draft(terminalId)
                 onTextEdited: consoleModel.setDraft(terminalId, text)
                 Layout.fillWidth: true; enabled: consoleModel.current.state === 1 && root.selectedId !== root.floatingId
-                placeholderText: "输入命令或消息，按回车发送"
+                placeholderText: root.historicalSnapshot ? "历史快照无法输入，请在原目录新建终端"
+                    : consoleModel.current.state === SessionConsole.Sleeping ? "终端已休眠，请先唤醒后输入"
+                    : consoleModel.current.state !== 1 ? "终端尚未就绪，暂时无法输入" : "输入命令或消息，按回车发送"
                 Keys.onPressed: event => {
                     if (text.length === 0 && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Escape].includes(event.key)) {
                         consoleModel.sendNavigationKey(event.key)
