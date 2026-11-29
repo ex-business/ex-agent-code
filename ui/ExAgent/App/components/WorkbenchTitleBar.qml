@@ -21,10 +21,9 @@ Rectangle {
     signal menuRequested()
     implicitHeight: 38
     color: Design.Theme.sidebar
-    MouseArea {
+    Design.TitleBarDragArea {
         anchors.fill: parent
-        onPressed: root.windowHandle.startSystemMove()
-        onDoubleClicked: root.windowHandle.visibility === Window.Maximized ? root.windowHandle.showNormal() : root.windowHandle.showMaximized()
+        windowHandle: root.windowHandle
     }
     RowLayout {
         anchors.fill: parent
@@ -54,7 +53,7 @@ Rectangle {
             Design.IconButton { iconName: "sidebar"; tooltip: "显示或收起文件面板"; onClicked: root.filesRequested(); implicitWidth: 26 }
             Design.IconButton { iconName: "dots"; tooltip: "聊天操作"; onClicked: root.menuRequested(); implicitWidth: 26 }
         }
-        Design.WorkspaceTabs { visible: root.filesWidth > 0; Layout.preferredWidth: root.filesWidth; Layout.maximumWidth: root.filesWidth; Layout.fillWidth: false; Layout.fillHeight: true; workspace: root.workspace }
+        Design.WorkspaceTabs { visible: root.filesWidth > 0; Layout.preferredWidth: root.filesWidth; Layout.maximumWidth: root.filesWidth; Layout.fillWidth: false; Layout.fillHeight: true; workspace: root.workspace; windowHandle: root.windowHandle }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Design.Theme.border }
 }
