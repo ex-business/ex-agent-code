@@ -59,6 +59,8 @@ public:
     QString error() const { return m_error; }
     Q_INVOKABLE void bindFolder(const QString &path, bool preview);
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void previewWorkspaceFile(const QString &relative);
+    Q_INVOKABLE void pinTab(int index);
     Q_INVOKABLE void openWorkspaceFile(const QString &relative);
     Q_INVOKABLE QVariantList directoryEntries(const QString &relative) const;
     Q_INVOKABLE int revealFile(const QString &relative);
@@ -79,7 +81,8 @@ protected:
 private:
     QHash<QString,LanguageWorkspace*> m_languageHubs;
     bool m_exitApproved=false;
-    struct File { QString path; QString language; EditorDocument *document=nullptr; QVariantMap image; QVariantMap viewer; WorkspaceTableDocument *tableEditor=nullptr;WorkspaceNotebookDocument *notebookEditor=nullptr;WorkspacePdfAnnotations *pdfNotes=nullptr; };
+    enum TabMode { FixedTab = 0, PreviewTab = 1 };
+    struct File { QString path; QString language; EditorDocument *document=nullptr; QVariantMap image; QVariantMap viewer; WorkspaceTableDocument *tableEditor=nullptr;WorkspaceNotebookDocument *notebookEditor=nullptr;WorkspacePdfAnnotations *pdfNotes=nullptr; TabMode tabMode=FixedTab; };
     struct ViewState { QList<File> files; int active=-1; };
     QHash<QString,ViewState> m_cache;
     QSet<EditorDocument*> m_documents;

@@ -25,10 +25,13 @@ WorkspaceController::WorkspaceController(QObject *parent) : QObject(parent)
 {
     qApp->installEventFilter(this);
     connect(this, &WorkspaceController::previewChanged, this, [this] {
+        // 编辑后的临时页签立即固定；保存后不再退回临时状态。
+        for (auto &file : m_files) if (file.tabMode == PreviewTab && file.document && file.document->state() != EditorDocument::Clean) file.tabMode = FixedTab;
         if (m_root.isEmpty() || m_restoring) return;
         QStringList paths;
-        for (const auto &file : m_files) paths.append(file.path);
-        QSettings().setValue(tabKey(m_root), QVariantMap{{"paths",paths},{"active",activePath()}});
+        QString previewPath;
+        for (const auto &file : m_files) { paths.append(file.path); if (file.tabMode == PreviewTab) previewPath = file.path; }
+        QSettings().setValue(tabKey(m_root), QVariantMap{{"paths",paths},{"active",activePath()},{"preview",previewPath}});
     });
 }
 
@@ -83,6 +86,7 @@ void WorkspaceController::bindFolder(const QString &path, bool preview)
         }
         for (int i = 0; i < m_files.size(); ++i)
             if (m_files[i].path == saved.value("active").toString()) m_active = i;
+        for (auto &file : m_files) if (file.path == saved.value("preview").toString() && (!file.document || file.document->state() == EditorDocument::Clean)) file.tabMode = PreviewTab;
         m_restoring = false;
         emit previewChanged(); emit contentChanged(); emit fileActivated();
     }
@@ -128,6 +132,30 @@ QString WorkspaceController::regularWorkspaceFile(const QString &relative) const
     return !canonical.isEmpty() && QFileInfo(canonical).isFile() ? canonical : QString{};
 }
 
+void WorkspaceController::pinTab(int index)
+{
+    if (index < 0 || index >= m_files.size()) return;
+    m_files[index].tabMode = FixedTab; emit previewChanged();
+}
+void WorkspaceController::previewWorkspaceFile(const QString &relative)
+{
+    bool existing = false;
+    QString previous;
+    for (const auto &file : m_files) {
+        if (file.path == relative) existing = true;
+        if (file.tabMode == PreviewTab) previous = file.path;
+    }
+    // 先成功打开目标，再回收旧临时页签；失败时保留原文件与未保存内容。
+    openWorkspaceFile(relative);
+    if (activePath() != relative || existing) return;
+    if (!document() || document()->state() == EditorDocument::Clean) m_files[m_active].tabMode = PreviewTab;
+    for (int i = 0; i < m_files.size(); ++i) {
+        const auto &file = m_files[i];
+        if (file.path != relative && file.path == previous && file.tabMode == PreviewTab &&
+            (!file.document || file.document->state() == EditorDocument::Clean)) { closeTab(i); break; }
+    }
+    emit previewChanged();
+}
 void WorkspaceController::openWorkspaceFile(const QString &relative)
 {
     const auto file = regularWorkspaceFile(relative);
@@ -190,7 +218,7 @@ void WorkspaceController::scan(const QString &directory, int depth, bool revealO
 QVariantList WorkspaceController::tabs() const
 {
     QVariantList result;
-    for (const auto &file : m_files) result.append(QVariantMap{{"path", file.path}, {"name", QFileInfo(file.path).fileName()}, {"state",file.document ? file.document->state() : int(EditorDocument::Clean)}});
+    for (const auto &file : m_files) result.append(QVariantMap{{"path", file.path}, {"name", QFileInfo(file.path).fileName()}, {"tabMode", file.tabMode}, {"state",file.document ? file.document->state() : int(EditorDocument::Clean)}});
     return result;
 }
 QString WorkspaceController::activePath() const { return m_active >= 0 ? m_files[m_active].path : QString(); }
@@ -225,8 +253,8 @@ void WorkspaceController::open(const QString &path)
     } else if (sourceDocument && !EditorDocument::hasDraft(canonical)) { fail(QStringLiteral("文件不存在。")); return; }
     if (m_files.size() >= 8) {
         int clean=-1;
-        for (int i=0;i<m_files.size();++i) if ((!m_files[i].document || m_files[i].document->state()==EditorDocument::Clean) && (!m_files[i].notebookEditor || !m_files[i].notebookEditor->kernel()->active())) { clean=i; break; }
-        if (clean<0) { WorkspaceImageProvider::release(imageData.value("url").toUrl()); fail(QStringLiteral("八个页签均有未处理修改，请先保存或关闭文件。")); return; }
+        for (int i=0;i<m_files.size();++i) if (m_files[i].tabMode == PreviewTab && (!m_files[i].document || m_files[i].document->state()==EditorDocument::Clean) && (!m_files[i].notebookEditor || !m_files[i].notebookEditor->kernel()->active())) { clean=i; break; }
+        if (clean<0) { WorkspaceImageProvider::release(imageData.value("url").toUrl()); fail(QStringLiteral("已达到八个固定或受保护页签，请先关闭不需要的文件。")); return; }
         closeTab(clean);
     }
     EditorDocument *doc=sourceDocument ? new EditorDocument(canonical,bytes,m_preview,this) : nullptr;

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtCore as Core
 import ExAgent.Chat
 import ExAgent.App as Design
 
@@ -11,12 +12,20 @@ Rectangle {
     required property ChatController controller
     property string locatedPath: ""
     property bool renderedMarkdown: true
-    property bool directoryExpanded: true
-    property bool directoryVisible: true
+    Core.Settings {
+        id: layoutPreferences
+        category: "file-browser-layout"
+        property var horizontalState
+        property var verticalState
+        property bool expanded: true
+    }
+    property bool directoryExpanded: layoutPreferences.expanded
+    property bool directoryVisible: directoryExpanded
     function toggleDirectory() {
         directoryEntrance.stop(); files.entryOffset = 0
         directoryFade.stop()
         directoryExpanded = !directoryExpanded
+        layoutPreferences.expanded = directoryExpanded
         if (!Design.Theme.motionEnabled) { directoryVisible = directoryExpanded; files.opacity = 1; return }
         if (directoryExpanded && !directoryVisible) { directoryVisible = true; files.opacity = 0 }
         directoryFade.to = directoryExpanded ? 1 : 0
@@ -37,11 +46,29 @@ Rectangle {
     property string browsingRoot: ""
     property string directoryPath: ""
     property var directoryItems: []
+    property var directoryHistory: [""]
+    property int historyIndex: 0
+    property var directoryPositions: ({})
+    function rememberDirectory() {
+        directoryPositions[directoryPath] = {filter: filter.text, y: files.contentY}
+    }
+    function travelDirectory(step) {
+        const next = historyIndex + step
+        if (next < 0 || next >= directoryHistory.length) return
+        rememberDirectory(); historyIndex = next
+        directoryExpanded = true; directoryVisible = true
+        browseDirectory(directoryHistory[next])
+    }
     readonly property bool showingFilePath: hasPreview && directoryPath === workspace.activePath.split("/").slice(0,-1).join("/")
     readonly property var breadcrumbSegments: showingFilePath ? workspace.activePath.split("/") : directoryPath ? directoryPath.split("/") : []
     readonly property int matchingCount: directoryItems.filter(item => !filter.text || item.name.toLowerCase().includes(filter.text.toLowerCase())).length
     // 浏览位置独立于工作区根和编辑页签，进入目录不修改目录树展开状态。
     function navigateDirectory(path) {
+        rememberDirectory()
+        if (path !== directoryPath) {
+            directoryHistory = directoryHistory.slice(0, historyIndex + 1).concat([path])
+            historyIndex = directoryHistory.length - 1
+        }
         directoryExpanded = true; directoryVisible = true
         browseDirectory(path)
     }
@@ -53,7 +80,9 @@ Rectangle {
         files.entryOffset = 0; files.opacity = 1
         directoryPath = path
         directoryItems = workspace.directoryEntries(path)
-        filter.clear(); files.positionViewAtBeginning()
+        const saved = directoryPositions[path]
+        filter.text = saved ? saved.filter : ""
+        files.forceLayout(); files.contentY = saved ? Math.max(0, Math.min(saved.y, Math.max(0,files.contentHeight-files.height))) : 0
         // 仅新目录内容做短距离入场，不缓存旧截图，连续反向时直接中断重启。
         if (changed && directoryVisible && Design.Theme.motionEnabled) {
             files.entryOffset = path.length > previous.length ? 12 : -12
@@ -61,7 +90,8 @@ Rectangle {
         }
     }
     function locateCurrent() {
-        browseDirectory(workspace.activePath.split("/").slice(0,-1).join("/"))
+        navigateDirectory(workspace.activePath.split("/").slice(0,-1).join("/"))
+        filter.clear()
         locatedPath = workspace.activePath
         const row = directoryItems.findIndex(item => item.path === locatedPath)
         if (row >= 0) { files.currentIndex = row; files.forceLayout(); files.positionViewAtIndex(row, ListView.Contain) }
@@ -70,8 +100,11 @@ Rectangle {
     color: Design.Theme.background
     Connections {
         target: root.workspace
-        function onFileActivated() { if (root.hasPreview) root.locateCurrent(); else { directoryFade.stop(); root.directoryExpanded = true; root.directoryVisible = true; files.opacity = 1 } }
-        function onFilesChanged() { const changed = root.browsingRoot !== root.workspace.rootPath; root.browsingRoot = root.workspace.rootPath; root.browseDirectory(changed ? "" : root.directoryPath) }
+        function onFileActivated() { root.locatedPath = root.workspace.activePath; if (!root.hasPreview) { directoryFade.stop(); root.directoryExpanded = true; root.directoryVisible = true; files.opacity = 1 } }
+        function onFilesChanged() { const changed = root.browsingRoot !== root.workspace.rootPath
+            if (changed) { root.directoryHistory = [""]; root.historyIndex = 0; root.directoryPositions = ({}) }
+            else root.rememberDirectory()
+            root.browsingRoot = root.workspace.rootPath; root.browseDirectory(changed ? "" : root.directoryPath) }
     }
     ColumnLayout {
         anchors.fill: parent
@@ -90,7 +123,9 @@ Rectangle {
                 }
             }
             Design.IconButton { iconName: "sidebar"; tooltip: Design.UiText.get(root.directoryExpanded ? "收起目录" : "展开目录"); enabled: root.hasPreview; onClicked: root.toggleDirectory() }
-            Design.IconButton { iconName: "back"; tooltip: Design.UiText.get("上一级目录"); enabled: !!root.directoryPath; onClicked: root.navigateDirectory(root.directoryPath.split("/").slice(0,-1).join("/")) }
+            Design.IconButton { iconName: "back"; tooltip: Design.UiText.get("返回浏览位置"); enabled: root.historyIndex > 0; onClicked: root.travelDirectory(-1) }
+            Design.IconButton { iconName: "forward"; tooltip: Design.UiText.get("前进浏览位置"); enabled: root.historyIndex + 1 < root.directoryHistory.length; onClicked: root.travelDirectory(1) }
+            Design.IconButton { iconName: "arrow"; tooltip: Design.UiText.get("上一级目录"); enabled: !!root.directoryPath; onClicked: root.navigateDirectory(root.directoryPath.split("/").slice(0,-1).join("/")) }
             Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("定位当前文件"); enabled: root.hasPreview; onClicked: root.locateCurrent() }
             Design.IconButton { iconName: "branch"; tooltip: Design.UiText.get("工作区变更"); enabled: !!root.workspace.rootPath; onClicked: gitDialog.open() }
             Design.IconButton { visible: root.hasPreview && root.workspace.viewer.sourceToggle===true; iconName: "code"; tooltip: Design.UiText.get("切换源码和预览"); onClicked: filePreview.togglePreview() }
@@ -118,6 +153,17 @@ Rectangle {
         Text { visible: root.workspace.error.length > 0; Layout.fillWidth: true; Layout.margins: 12; text: Design.UiText.get(root.workspace.error); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Design.Theme.warning; font.pixelSize: 12 }
         // 窄栏上下排列，宽栏左右排列；打开文件始终保留目录树。
         SplitView {
+            id: directorySplit
+            function restoreLayout() {
+                const saved = root.horizontalPreview ? layoutPreferences.horizontalState : layoutPreferences.verticalState
+                if (saved) restoreState(saved)
+            }
+            Component.onCompleted: Qt.callLater(restoreLayout)
+            onOrientationChanged: Qt.callLater(restoreLayout)
+            onResizingChanged: if (!resizing) {
+                if (root.horizontalPreview) layoutPreferences.horizontalState = saveState()
+                else layoutPreferences.verticalState = saveState()
+            }
             Layout.fillWidth: true; Layout.fillHeight: true
             clip: true
             orientation: root.horizontalPreview ? Qt.Horizontal : Qt.Vertical
@@ -145,8 +191,9 @@ Rectangle {
                 Accessible.name: (modelData.directory ? "文件夹 " : "预览文件 ") + modelData.path
                 onClicked: {
                     if (modelData.directory) root.navigateDirectory(modelData.path)
-                    else root.workspace.openWorkspaceFile(modelData.path)
+                    else root.workspace.previewWorkspaceFile(modelData.path)
                 }
+                onDoubleClicked: if (!modelData.directory) { root.workspace.openWorkspaceFile(modelData.path); root.workspace.pinTab(root.workspace.activeTab) }
                 background: Rectangle { radius: 5; color: entry.modelData.path === root.locatedPath || entry.modelData.path === root.workspace.activePath ? Design.Theme.selected : entry.hovered ? Design.Theme.hover : "transparent" }
                 contentItem: RowLayout {
                     spacing: 6
@@ -180,7 +227,8 @@ Rectangle {
             implicitHeight: Math.min(560, gitDialog.maximumBodyHeight)
             onOpenRequested: path => { root.workspace.openWorkspaceFile(path); gitDialog.close() }
             onRevealRequested: path => {
-                root.browseDirectory(path.split("/").slice(0,-1).join("/"))
+                root.navigateDirectory(path.split("/").slice(0,-1).join("/"))
+                filter.clear()
                 root.locatedPath = path
                 files.forceActiveFocus(); gitDialog.close()
             }
