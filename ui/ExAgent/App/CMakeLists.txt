@@ -49,7 +49,7 @@ qt_add_qml_module(ex_agent_workbench
         components/MessageDelegate.qml components/CodeBlock.qml
         components/EmptyState.qml
         components/ChangedFilesCard.qml components/NavigationRail.qml
-        components/FilePanel.qml components/FileBrowserNavigation.qml components/WorkspaceGitChanges.qml components/WorkspaceTasksDialog.qml components/TaskCenterDialog.qml components/TaskIssueEditor.qml components/TaskPullReviewPane.qml components/DiffScopeBar.qml components/GitActionBar.qml components/DiffReviewDialog.qml
+        components/FilePanel.qml components/FileBreadcrumbs.qml components/FileBrowserNavigation.qml components/WorkspaceGitChanges.qml components/WorkspaceTasksDialog.qml components/TaskCenterDialog.qml components/TaskIssueEditor.qml components/TaskPullReviewPane.qml components/DiffScopeBar.qml components/GitActionBar.qml components/DiffReviewDialog.qml
         components/SmoothWheel.qml components/WheelKinetics.qml
         components/ChatOverview.qml
 )

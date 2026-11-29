@@ -42,24 +42,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 9
             spacing: 5
-            Flickable {
-                Layout.fillWidth: true; implicitHeight: 34; clip: true
-                contentWidth: crumbs.implicitWidth; contentHeight: height
-                Row {
-                    id: crumbs; height: parent.height; spacing: 2
-                    Repeater {
-                        model: [root.workspace.rootPath.split("/").pop() || Design.UiText.get("工作区")].concat(root.hasPreview ? root.workspace.activePath.split("/") : [])
-                        delegate: Button {
-                            id: crumb
-                            required property int index
-                            required property string modelData
-                            text: modelData; height: 34; flat: true
-                            Accessible.name: Design.UiText.get("浏览路径") + " " + modelData
-                            onClicked: root.revealDirectory(index ? root.workspace.activePath.split("/").slice(0,index).join("/") : "")
-                            contentItem: Text { text: crumb.text; color: Design.Theme.secondary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { radius: Design.Theme.controlRadius; color: crumb.hovered ? Design.Theme.hover : "transparent" }
-                        }
-                    }
+            Design.FileBreadcrumbs {
+                Layout.fillWidth: true
+                parts: [root.workspace.rootPath.split("/").pop() || Design.UiText.get("工作区")].concat(root.hasPreview ? root.workspace.activePath.split("/") : [])
+                hasFile: root.hasPreview
+                onDirectoryRequested: index => {
+                    if (root.hasPreview && index === root.workspace.activePath.split("/").length) root.locateCurrent()
+                    else root.revealDirectory(index ? root.workspace.activePath.split("/").slice(0,index).join("/") : "")
                 }
             }
             Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("定位当前文件"); enabled: root.hasPreview; onClicked: root.locateCurrent() }
