@@ -483,7 +483,7 @@
     "转到定义 · F12": "Go to definition · F12",
     "重命名": "Rename",
     "诊断": "Problems",
-    "语言服务": "Language service",
+    "语言服务": "Language services",
     "语言服务设置": "Language service settings",
     "使用本机 stdio LSP 服务器；点击连接后启动，配置可复用。": "Use a local stdio LSP server. It starts when connected; configuration is reusable.",
     "服务器可执行文件绝对路径": "Absolute server executable path",
@@ -834,6 +834,18 @@
     "恢复当前工作区内置布局": "Restore built-in layout for this workspace",
     "覆盖顺序：当前工作区布局 → 全局默认布局 → 内置布局。移动和显隐会自动保存到当前工作区。": "Priority: workspace layout → global default → built-in layout. Moving or hiding panels saves a workspace override.",
     "当前布局无效，已保留原始配置并恢复默认布局。": "The layout is invalid. Its original configuration has been retained and the default restored.",
-    "已保存全局默认；已有工作区覆盖保持优先。": "Global default saved. Existing workspace overrides retain priority."
+    "已保存全局默认；已有工作区覆盖保持优先。": "Global default saved. Existing workspace overrides retain priority.",
+    "编辑器与终端设置": "Editor and terminal settings",
+    "统一入口，设置仍由对应模块保存与校验。": "One entry point; each module continues to validate and save its own settings.",
+    "按语言复用": "Reusable per language",
+    "点击连接后启动本机 stdio LSP；大文件模式不可用。": "Connect starts a local stdio LSP server. Unavailable in large file mode.",
+    "终端偏好": "Terminal preferences",
+    "全局终端设置": "Global terminal settings",
+    "Shell 和启动参数用于新终端；快速命令保存后可用，选择时只填入输入区。": "Shell and launch arguments apply to new terminals. Saved quick commands only fill the terminal input when selected.",
+    "终端主题": "Terminal theme",
+    "终端配色": "Terminal colors",
+    "Ghostty / Warp 主题由终端模块导入，配色即时应用；不替换工作台主题。": "The terminal module imports Ghostty / Warp themes and applies colors immediately, independently of the workbench theme.",
+    "打开设置": "Open settings",
+    "请先打开可编辑的源码文件，再配置对应语言服务。": "Open an editable source file to configure its language service."
   }
 }

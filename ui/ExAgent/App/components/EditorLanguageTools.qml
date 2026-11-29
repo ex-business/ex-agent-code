@@ -14,10 +14,7 @@ RowLayout {
     function showDiagnostics() { diagnosticsPopup.open() }
     function settings() {
         if (!service) return
-        const value = service.configuration
-        serverPath.text = value.program || ""
-        serverArgs.text = value.arguments || ""
-        setup.open()
+        setup.begin()
     }
     function completion() { if (service) service.complete(editor.cursorPosition) }
     function definition() { if (service) service.definition(editor.cursorPosition) }
@@ -85,34 +82,10 @@ RowLayout {
             }
         }
     }
-    WorkbenchDialog {
-        id: setup; parent: Overlay.overlay; anchors.centerIn: parent; title: Design.UiText.get("语言服务设置")
-        modal: true; standardButtons: Dialog.NoButton
-        contentItem: ColumnLayout {
-            spacing: 12
-            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: root.service ? ({go:"Go",cpp:"C++",c:"C",python:"Python",rust:"Rust",mod:"Go Module",javascript:"JavaScript",typescript:"TypeScript"}[root.service.language] || root.service.language) : ""; color: Design.Theme.secondary }
-            Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("使用本机 stdio LSP 服务器；点击连接后启动，配置可复用。") }
-            DialogAction {
-                text: Design.UiText.get("检测已安装服务")
-                onClicked: { const found = root.service.detectServer(); serverPath.text = found.program || ""; serverArgs.text = found.arguments || "" }
-            }
-            Label { visible: !serverPath.text.trim(); Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("未检测到可用服务，请安装对应语言服务器或指定可执行文件。"); color: Design.Theme.secondary }
-            DialogInput { id: serverPath; Layout.fillWidth: true; placeholderText: Design.UiText.get("服务器可执行文件绝对路径") }
-            ScrollView {
-                Layout.fillWidth: true; Layout.preferredHeight: 86
-                TextArea { id: serverArgs; placeholderText: Design.UiText.get("启动参数，每项一行"); textFormat: TextEdit.PlainText; selectByMouse: true; color: Design.Theme.text; background: Rectangle { radius: 6; color: Design.Theme.surface; border.color: Design.Theme.border } }
-            }
-            Label { textFormat: Text.PlainText; Layout.fillWidth: true; visible: !!root.service && !!root.service.message; text: root.service ? Design.UiText.get(root.service.message) : ""; wrapMode: Text.Wrap; color: Design.Theme.warning }
-            WorkbenchDialogActions {
-                Layout.fillWidth: true
-                secondaryText: root.service && root.service.state !== 0 ? Design.UiText.get("断开") : ""
-                primaryText: Design.UiText.get("连接")
-                primaryEnabled: !!serverPath.text.trim()
-                onSecondaryRequested: if (root.service) root.service.disconnectServer()
-                onCancelled: setup.close()
-                onPrimaryRequested: { if (root.service) { root.service.connectServer(serverPath.text,serverArgs.text); if (!root.service.message && (root.service.state===1 || root.service.state===2)) { setup.close(); root.editor.forceActiveFocus() } } }
-            }
-        }
+    LanguageSettings {
+        id: setup
+        service: root.service
+        onConnected: if (root.editor) root.editor.forceActiveFocus()
     }
     WorkbenchDialog {
         id: diagnosticsPopup; parent: Overlay.overlay; anchors.centerIn: parent; title: Design.UiText.get("代码诊断")

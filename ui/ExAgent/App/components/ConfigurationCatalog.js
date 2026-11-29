@@ -1,0 +1,8 @@
+.pragma library
+
+// 设置描述只负责导航和作用范围；专业模块继续拥有校验、保存和执行协议。
+var editorTerminal = [
+    {id: 0, title: "语言服务", scope: "按语言复用", effect: "点击连接后启动本机 stdio LSP；大文件模式不可用。"},
+    {id: 1, title: "终端偏好", scope: "全局终端设置", effect: "Shell 和启动参数用于新终端；快速命令保存后可用，选择时只填入输入区。"},
+    {id: 2, title: "终端主题", scope: "终端配色", effect: "Ghostty / Warp 主题由终端模块导入，配色即时应用；不替换工作台主题。"}
+]
