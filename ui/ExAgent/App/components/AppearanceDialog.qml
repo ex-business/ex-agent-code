@@ -50,6 +50,14 @@ Design.WorkbenchDialog {
                 }
                 Design.AppearanceSwitch { checked: AppearanceRegistry.motionEnabled; onToggled: AppearanceRegistry.motionEnabled = checked; Accessible.name: Design.UiText.get("界面动画") }
             }
+            Label {
+                Layout.fillWidth: true
+                text: Design.UiText.get("作用范围：主题影响工作台、菜单、弹窗及已接入的内容块；终端 ANSI、源码语法色和文档批注由各自模块管理。")
+                wrapMode: Text.Wrap
+                color: Design.Theme.secondary
+                textFormat: Text.PlainText
+            }
+            Design.AppearanceMetrics { Layout.fillWidth: true }
             Design.DialogAction {
                 text: Design.UiText.get(dialog.advancedExpanded ? "收起高级设置" : "高级设置")
                 onClicked: dialog.advancedExpanded = !dialog.advancedExpanded

@@ -33,8 +33,8 @@ Rectangle {
         visible: tile.count > 1
         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 9
         width: badge.implicitWidth + 14; height: 23; radius: 11
-        color: "#bd202020"
-        Text { id: badge; anchors.centerIn: parent; text: tile.count + " 张"; color: "white"; font.pixelSize: 11 }
+        color: Design.Theme.mediaTokens.mediaTileScrim
+        Text { id: badge; anchors.centerIn: parent; text: tile.count + " 张"; color: Design.Theme.mediaTokens.text; font.pixelSize: 11 }
     }
     MouseArea {
         id: pointer

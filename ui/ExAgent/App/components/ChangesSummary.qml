@@ -23,8 +23,8 @@ Item {
             id: labels
             spacing: 4
             Text { text: (root.summary.fileCount || 0) + " 个文件已更改"; color: Design.Theme.muted; font.pixelSize: 13 }
-            Text { text: "+" + (root.summary.added || 0); color: "#00a43c"; font.pixelSize: 13 }
-            Text { text: "−" + (root.summary.removed || 0); color: "#e94b54"; font.pixelSize: 13 }
+            Text { text: "+" + (root.summary.added || 0); color: Design.Theme.tokens.diffAdded; font.pixelSize: 13 }
+            Text { text: "−" + (root.summary.removed || 0); color: Design.Theme.danger; font.pixelSize: 13 }
         }
     }
     Popup {

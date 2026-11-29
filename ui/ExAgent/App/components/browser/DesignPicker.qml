@@ -79,7 +79,7 @@ Item {
         visible: picker.highlight.length === 4
         x: (picker.highlight[0] || 0)*picker.width; y: (picker.highlight[1] || 0)*picker.height
         width: (picker.highlight[2] || 0)*picker.width; height: (picker.highlight[3] || 0)*picker.height
-        color: Qt.rgba(0.17,0.49,0.91,0.12); border.color: "#458beb"; border.width: 1
+        color: Qt.rgba(Design.Theme.picker.r, Design.Theme.picker.g, Design.Theme.picker.b, 0.12); border.color: Design.Theme.tokens.picker; border.width: 1
     }
     MouseArea {
         id: pointer

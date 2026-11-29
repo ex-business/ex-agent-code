@@ -811,6 +811,15 @@
     "控制按钮反馈与展开动画，关闭后立即切换。": "Animate button feedback and disclosure. Disable for instant transitions.",
     "自定义主题": "Custom themes",
     "打开主题目录": "Open theme folder",
-    "将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。": "Add JSON theme packs to this folder, then reload. Configure colors, fonts, control sizes and motion duration."
+    "将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。": "Add JSON theme packs to this folder, then reload. Configure colors, fonts, control sizes and motion duration.",
+    "设计参数": "Design parameters",
+    "界面字号": "UI text size",
+    "控件高度": "Control height",
+    "控件圆角": "Control radius",
+    "点击动画": "Press animation",
+    "展开动画": "Disclosure animation",
+    "恢复主题默认尺寸与时长": "Restore theme dimensions and durations",
+    "全局生效并自动保存；字号仅影响已接入公共字号的控件。源码与终端字体由各自设置管理。": "Applies globally and saves automatically. Text size affects controls using the shared size. Code and terminal fonts have separate settings.",
+    "作用范围：主题影响工作台、菜单、弹窗及已接入的内容块；终端 ANSI、源码语法色和文档批注由各自模块管理。": "Scope: themes apply to the workbench, menus, dialogs and integrated content blocks. Terminal ANSI colors, syntax highlighting and document annotations are managed separately."
   }
 }

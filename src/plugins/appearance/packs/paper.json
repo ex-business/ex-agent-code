@@ -36,6 +36,13 @@
     "selection": "#b4d7ff",
     "shellSurface": "#eee8dc",
     "shellBorder": "#d8cdbc",
-    "onDanger": "#ffffff"
+    "onDanger": "#ffffff",
+    "executionCrest": "#d5d5d5",
+    "executionMutedCrest": "#d5d5d5",
+    "chart": "#3976b7",
+    "chartHover": "#285c96",
+    "picker": "#286ac4",
+    "mediaScrim": "#df181818",
+    "mediaTileScrim": "#bd202020"
   }
 }

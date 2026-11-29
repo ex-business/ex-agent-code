@@ -6,8 +6,8 @@ Item {
     id: root
     required property Design.SelectableText label
     // 浅色背景用较亮的波峰和短暂停留，让短状态词也能看清扫过方向。
-    readonly property color lightCrest: "#d5d5d5"
-    property color sweepColor: Design.Theme.dark ? "#eeeeee" : lightCrest
+    readonly property color lightCrest: Design.Theme.tokens.executionCrest
+    property color sweepColor: Design.Theme.tokens.executionCrest
     required property bool running
     readonly property string glyphs: running ? label.selectionText : ""
     // 叠加字形沿用原文实际排版位置；开始选词或退出运行态就释放动画。

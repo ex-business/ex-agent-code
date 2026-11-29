@@ -26,7 +26,7 @@ Design.BlockRendererContent {
                     width: parent.width
                     height: Math.max(1, Math.max(0, Number(parent.modelData.value) || 0) / root.maximum * 145)
                     radius: 2
-                    color: hover.hovered ? "#4d88cc" : "#649ad6"
+                    color: hover.hovered ? Design.Theme.tokens.chartHover : Design.Theme.tokens.chart
                 }
                 HoverHandler { id: hover }
                 Text {

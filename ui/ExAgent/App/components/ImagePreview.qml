@@ -17,7 +17,7 @@ Popup {
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Design.Theme.pressDuration } }
     closePolicy: Popup.CloseOnEscape
     function openImage(image) { imageInfo = image; open() }
-    background: Rectangle { color: "#df181818" }
+    background: Rectangle { color: Design.Theme.mediaTokens.mediaScrim }
     contentItem: Loader {
         active: root.visible
         sourceComponent: Design.MediaViewer { block: ({}); overlayMode: true; controller: root.controller; attachment: root.imageInfo; onCloseRequested: root.close() }

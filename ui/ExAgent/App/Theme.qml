@@ -28,6 +28,7 @@ QtObject {
     readonly property int controlRadius: metrics.controlRadius
     readonly property int controlHeight: metrics.controlHeight
     readonly property int bodySize: metrics.bodySize
+    readonly property color picker: tokens.picker
     readonly property color background: tokens.background
     readonly property color sidebar: tokens.sidebar
     readonly property color surface: tokens.surface

@@ -56,8 +56,8 @@ Rectangle {
                 contentItem: RowLayout {
                     spacing: 6
                     Design.SelectableText { text: file.modelData.path; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; messageId: root.messageId; blockIndex: file.index; selectionManager: root.selectionManager; Layout.fillWidth: true; clip: true; color: Design.Theme.secondary; font.pixelSize: 13; onTapped: root.fileRequested(file.modelData.path) }
-                    Text { visible: typeof file.modelData.added === "number"; text: "+" + (file.modelData.added || 0); color: "#00a43c"; font.pixelSize: 12 }
-                    Text { visible: typeof file.modelData.removed === "number"; text: "−" + (file.modelData.removed || 0); color: "#e94b54"; font.pixelSize: 12 }
+                    Text { visible: typeof file.modelData.added === "number"; text: "+" + (file.modelData.added || 0); color: Design.Theme.tokens.diffAdded; font.pixelSize: 12 }
+                    Text { visible: typeof file.modelData.removed === "number"; text: "−" + (file.modelData.removed || 0); color: Design.Theme.danger; font.pixelSize: 12 }
                 }
             }
         }

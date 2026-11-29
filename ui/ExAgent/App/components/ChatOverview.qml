@@ -28,7 +28,7 @@ Item {
                     width: mark.index === Math.round(root.currentFraction * (root.marks - 1)) ? 11 : 6
                     height: 2
                     radius: 1
-                    color: mark.index === Math.round(root.currentFraction * (root.marks - 1)) ? Design.Theme.text : Design.Theme.dark ? "#555555" : "#d5d7da"
+                    color: mark.index === Math.round(root.currentFraction * (root.marks - 1)) ? Design.Theme.text : Design.Theme.border
                 }
             }
         }

@@ -16,6 +16,7 @@ class AppearanceRegistry final : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    Q_PROPERTY(QString configurationError READ configurationError NOTIFY themeChanged)
     Q_PROPERTY(QVariantList themes READ themes NOTIFY catalogChanged)
     Q_PROPERTY(QVariantMap metrics READ metrics NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap typography READ typography NOTIFY themeChanged)
@@ -34,7 +35,18 @@ class AppearanceRegistry final : public QObject {
     Packs m_languages;
     ThemeCatalog catalog;
     QString m_theme, m_language;
+    QString m_configurationError;
     QSettings settings;
+    static bool validMetric(const QString &key, const QVariant &value) {
+        const QMap<QString, QPair<int,int>> ranges{
+            {"bodySize", {12,20}}, {"controlHeight", {28,44}},
+            {"controlRadius", {4,32}}, {"pressDuration", {0,400}},
+            {"disclosureDuration", {0,400}}};
+        bool ok = false;
+        const double number = value.toDouble(&ok);
+        return ranges.contains(key) && ok && number == value.toInt() &&
+            number >= ranges[key].first && number <= ranges[key].second;
+    }
     static QVariantList options(const Packs &packs) {
         QVariantList list;
         for (const auto &pack : packs)
@@ -67,13 +79,35 @@ public:
         if (!catalog.contains(m_theme)) m_theme = "light";
         if (!m_languages.contains(m_language)) m_language = "zh-CN";
     }
+    QString configurationError() const { return m_configurationError; }
     QVariantList themes() const { return catalog.options(); }
     QVariantList languages() const { return options(m_languages); }
     QString theme() const { return m_theme; }
     QString language() const { return m_language; }
     bool dark() const { return catalog.dark(m_theme); }
     QVariantMap colors() const { return catalog.colors(m_theme); }
-    QVariantMap metrics() const { return catalog.metrics(m_theme); }
+    QVariantMap metrics() const {
+        auto values = catalog.metrics(m_theme);
+        const auto overrides = settings.value("appearance/metricOverrides").toMap();
+        for (auto it = overrides.begin(); it != overrides.end(); ++it)
+            if (validMetric(it.key(), it.value())) values[it.key()] = it.value();
+        return values;
+    }
+    // 用户尺寸覆盖独立保存，切换主题仍保留偏好；恢复时回到主题包原值。
+    Q_INVOKABLE bool setMetric(const QString &key, int value) {
+        if (!validMetric(key, value)) return false;
+        auto values = settings.value("appearance/metricOverrides").toMap();
+        values[key] = value;
+        settings.setValue("appearance/metricOverrides", values);
+        settings.sync();
+        m_configurationError = settings.status() == QSettings::NoError ? QString() : QStringLiteral("外观配置保存失败，请检查设置目录权限；当前预览可能无法在重启后保留。");
+        emit themeChanged(); return m_configurationError.isEmpty();
+    }
+    Q_INVOKABLE void resetMetrics() {
+        settings.remove("appearance/metricOverrides"); settings.sync();
+        m_configurationError = settings.status() == QSettings::NoError ? QString() : QStringLiteral("恢复默认设置未能保存，请检查设置目录权限。");
+        emit themeChanged();
+    }
     QVariantMap typography() const { return catalog.typography(m_theme); }
     QString extensionPath() const { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/plugins/appearance"; }
     QStringList warnings() const { return catalog.warnings(); }
