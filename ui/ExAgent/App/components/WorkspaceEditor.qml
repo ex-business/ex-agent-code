@@ -71,6 +71,7 @@ ColumnLayout {
     function showCodeActions(anchor) { actionAnchor = anchor; editorActions.popup(anchor, 0, anchor.height) }
     Design.ContextMenu {
         id: editorActions
+        Design.ContextMenuItem { enabled: false; visible: root.showLanguageTools; text: Design.UiText.get(languageTools.service && languageTools.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
         Design.ContextMenuItem { text: Design.UiText.get("保存"); shortcutLabel: Qt.platform.os === "osx" ? "⌘S" : "Ctrl+S"; enabled: !!root.document && root.document.editable; onTriggered: { root.document.save(); root.focusEditor() } }
         Design.ContextMenuItem { text: Design.UiText.get("撤销"); enabled: !!root.document && root.document.undoAvailable; onTriggered: root.document.largeFile ? root.document.undo() : editor.undo() }
         Design.ContextMenuItem { text: Design.UiText.get("重做"); enabled: !!root.document && root.document.redoAvailable; onTriggered: root.document.largeFile ? root.document.redo() : editor.redo() }
