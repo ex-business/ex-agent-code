@@ -48,7 +48,7 @@ Item {
         readonly property real reservedHeight: Number(preparation.layoutHint.height || Math.max(20, Math.min(480, estimatedLines * 20)))
         height: (root.hasPresentation ? messageText.implicitHeight : reservedHeight) + 24
         radius: 18
-        color: Design.Theme.dark ? "#eeeeee" : "#000000"
+        color: Design.Theme.accent
         Text {
             anchors.centerIn: parent
             visible: preparation.state === RichTextPreparation.Failed
@@ -68,8 +68,8 @@ Item {
             text: root.presentation.html || ""
             textFormat: TextEdit.RichText
             wrapMode: TextEdit.Wrap
-            color: Design.Theme.dark ? "#202020" : "#ffffff"
-            selectedTextColor: Design.Theme.dark ? "#202020" : "#ffffff"
+            color: Design.Theme.onAccent
+            selectedTextColor: Design.Theme.tokens.panelHighlightedText
             font.family: Design.Theme.font
             font.pixelSize: 14
             Accessible.name: "用户消息"

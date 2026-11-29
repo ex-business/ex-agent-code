@@ -182,14 +182,23 @@ WorkbenchDialog {
                 onCurrentIndexChanged: parameters.text = JSON.stringify(commandView.commands[currentIndex]?.params || {})
             }
             Label { text: commandView.commands[command.currentIndex]?.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            DialogInput { id: parameters; Layout.fillWidth: true; maximumLength: 65536; placeholderText: Design.UiText.get("命令参数（JSON 对象）") }
+            DialogTextArea { id: parameters; Layout.fillWidth: true; Layout.preferredHeight: 140; placeholderText: Design.UiText.get("命令参数（JSON 对象）") }
             DialogAction {
                 text: Design.UiText.get("执行命令"); enabled: command.currentIndex >= 0; primary: true
                 onClicked: {
                     try {
-                        const result = root.api("invoke", {id: commandView.pluginId, hash: commandView.versionHash, command: command.currentText, params: JSON.parse(parameters.text)})
+                        if (parameters.text.length > 65536) throw new Error("参数超过 65536 个字符")
+                        const value = JSON.parse(parameters.text)
+                        if (!value || Array.isArray(value) || typeof value !== "object") throw new Error("参数必须是对象")
+                        const result = root.api("invoke", {id: commandView.pluginId, hash: commandView.versionHash, command: command.currentText, params: value})
                         if (result) {commandView.resultText = JSON.stringify(result, null, 2);commandView.pendingRequest=result.request||""}
-                    } catch (e) { root.errorText = Design.UiText.get("命令参数必须是 JSON 对象") }
+                    } catch (e) {
+                        const match = /position\s+(\d+)/i.exec(e.message)
+                        const position = match ? Number(match[1]) : 0
+                        parameters.locateError(position)
+                        const before = parameters.text.slice(0, position).split("\n")
+                        root.errorText = Design.UiText.get("命令参数必须是 JSON 对象") + "：" + e.message + (match ? " · 行 " + before.length + "，列 " + (before[before.length-1].length+1) : "")
+                    }
                 }
             }
             Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }

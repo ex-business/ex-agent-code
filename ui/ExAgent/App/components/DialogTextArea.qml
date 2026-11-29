@@ -6,6 +6,7 @@ import ExAgent.App as Design
 // 多行输入复用对话框调色板；长内容在字段内滚动，不推挤确认按钮。
 ScrollView {
     id: field
+    function locateError(position) { editor.forceActiveFocus(); editor.cursorPosition = Math.max(0, Math.min(editor.length, position)) }
     property alias text: editor.text
     property alias placeholderText: editor.placeholderText
     implicitHeight: 120

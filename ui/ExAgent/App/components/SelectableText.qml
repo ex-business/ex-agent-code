@@ -74,6 +74,7 @@ FocusScope {
         focus: true
         wrapMode: TextEdit.Wrap
         color: Design.Theme.text
+        linkColor: Design.Theme.accent
         selectionColor: Design.Theme.tokens.panelHighlight
         selectedTextColor: Design.Theme.tokens.panelHighlightedText
         font.family: Design.Theme.font

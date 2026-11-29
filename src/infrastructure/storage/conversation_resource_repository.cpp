@@ -107,6 +107,11 @@ QList<ChatMessage> ConversationResourceRepository::page(const ConversationResour
         message.status = static_cast<MessageStatus>(status);
         message.content = object.value("content").toString();
         message.originalContent = object.value("originalContent").toString();
+        // 仅清理导出资源特有的包裹格式；真实聊天仍按字面文本处理。
+        if (message.role == MessageRole::User && resource.source.value("kind").toString() == QStringLiteral("codex") && message.content.startsWith("**") && message.content.endsWith("&#x20;**")) {
+            if (message.originalContent.isNull()) message.originalContent = message.content;
+            message.content = message.content.mid(2, message.content.size() - 10);
+        }
         message.title = object.value("title").toString();
         message.files = object.value("files").toArray().toVariantList();
         message.activity = object.value("activity").toObject().toVariantMap();

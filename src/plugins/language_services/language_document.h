@@ -32,6 +32,7 @@ public:
   }
   QString language() const { return languageId; }
   QVariantMap configuration() const;
+  Q_INVOKABLE QVariantMap detectServer() const;
   QVariantList completions() const { return completionRows; }
   QVariantList diagnostics() const { return diagnosticRows; }
   QVariantList locations() const { return locationRows; }

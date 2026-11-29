@@ -40,6 +40,7 @@ RowLayout {
     DialogAction { visible: !root.compact; text: Design.UiText.get("语言服务"); enabled: !!root.service; onClicked: root.settings() }
     Design.ContextMenu {
         id: actions
+        Design.ContextMenuItem { enabled: false; text: Design.UiText.get(root.service && root.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
         Design.ContextMenuItem { text: Design.UiText.get("补全"); enabled: !!root.service && root.service.state === 2; onTriggered: root.completion() }
         Design.ContextMenuItem { text: Design.UiText.get("转到定义"); enabled: !!root.service && root.service.state === 2; onTriggered: root.definition() }
         Design.ContextMenuItem { text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onTriggered: root.rename() }
@@ -89,8 +90,13 @@ RowLayout {
         modal: true; standardButtons: Dialog.NoButton
         contentItem: ColumnLayout {
             spacing: 12
-            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: root.service ? root.service.language : ""; color: Design.Theme.secondary }
+            Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: root.service ? ({go:"Go",cpp:"C++",c:"C",python:"Python",rust:"Rust",mod:"Go Module",javascript:"JavaScript",typescript:"TypeScript"}[root.service.language] || root.service.language) : ""; color: Design.Theme.secondary }
             Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("使用本机 stdio LSP 服务器；点击连接后启动，配置可复用。") }
+            DialogAction {
+                text: Design.UiText.get("检测已安装服务")
+                onClicked: { const found = root.service.detectServer(); serverPath.text = found.program || ""; serverArgs.text = found.arguments || "" }
+            }
+            Label { visible: !serverPath.text.trim(); Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("未检测到可用服务，请安装对应语言服务器或指定可执行文件。"); color: Design.Theme.secondary }
             DialogInput { id: serverPath; Layout.fillWidth: true; placeholderText: Design.UiText.get("服务器可执行文件绝对路径") }
             ScrollView {
                 Layout.fillWidth: true; Layout.preferredHeight: 86
@@ -101,6 +107,7 @@ RowLayout {
                 Layout.fillWidth: true
                 secondaryText: root.service && root.service.state !== 0 ? Design.UiText.get("断开") : ""
                 primaryText: Design.UiText.get("连接")
+                primaryEnabled: !!serverPath.text.trim()
                 onSecondaryRequested: if (root.service) root.service.disconnectServer()
                 onCancelled: setup.close()
                 onPrimaryRequested: { if (root.service) { root.service.connectServer(serverPath.text,serverArgs.text); if (!root.service.message && (root.service.state===1 || root.service.state===2)) { setup.close(); root.editor.forceActiveFocus() } } }

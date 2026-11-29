@@ -84,6 +84,10 @@ QVariantMap LanguageDocument::configuration() const {
   auto map = QSettings().value(configKey(languageId)).toMap();
   if (!map.isEmpty())
     return map;
+  return detectServer();
+}
+// 显式检测跳过已保存配置，避免失效路径阻止发现新安装的服务。
+QVariantMap LanguageDocument::detectServer() const {
   QString command, args;
   if (languageId == "go")
     command = "gopls";

@@ -12,6 +12,33 @@ ListView {
     clip: true
     spacing: 2
     model: workspace.tabs
+    // 切换文件时确保当前页签进入视口。
+    Connections {
+        target: root.workspace
+        function onPreviewChanged() { Qt.callLater(() => root.positionViewAtIndex(root.workspace.activeTab, ListView.Contain)) }
+    }
+    rightMargin: contentWidth > width ? 32 : 0
+    Design.IconButton {
+        parent: root
+        z: 3; x: root.width - width; y: 0
+        visible: root.contentWidth > root.width
+        iconName: "dots"; tooltip: Design.UiText.get("所有打开的文件")
+        onClicked: tabMenu.popup()
+        Design.ContextMenu {
+            id: tabMenu
+            Instantiator {
+                model: root.workspace.tabs
+                delegate: Design.ContextMenuItem {
+                    required property var modelData
+                    required property int index
+                    text: modelData.path || modelData.name
+                    onTriggered: root.workspace.selectTab(index)
+                }
+                onObjectAdded: (index, item) => tabMenu.insertItem(index, item)
+                onObjectRemoved: (index, item) => tabMenu.removeItem(item)
+            }
+        }
+    }
     delegate: Rectangle {
         id: tab
         required property var modelData
@@ -20,7 +47,9 @@ ListView {
         height: root.height
         radius: 6
         color: root.workspace.activeTab === index ? Design.Theme.background : "transparent"
-        MouseArea { anchors.fill: parent; onClicked: root.workspace.selectTab(tab.index); onDoubleClicked: root.workspace.pinTab(tab.index) }
+        MouseArea { id: tabMouse; hoverEnabled: true; anchors.fill: parent; onClicked: root.workspace.selectTab(tab.index); onDoubleClicked: root.workspace.pinTab(tab.index) }
+        ToolTip.visible: tabMouse.containsMouse
+        ToolTip.text: tab.modelData.path || tab.modelData.name
         Design.Icon { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 13; height: 13; name: "file" }
         Text { id: label; x: 28; width: parent.width - 58; anchors.verticalCenter: parent.verticalCenter; text: (tab.modelData.state===EditorDocument.Conflict ? "! " : tab.modelData.state===EditorDocument.Modified ? "• " : "") + tab.modelData.name; font.pixelSize: 12; font.italic: tab.modelData.tabMode === 1; color: Design.Theme.text; elide: Text.ElideMiddle }
         Design.IconButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 26; implicitHeight: 26; iconSize: 12; iconName: "close"; tooltip: "关闭 " + tab.modelData.name; onClicked: root.workspace.closeTab(tab.index) }
