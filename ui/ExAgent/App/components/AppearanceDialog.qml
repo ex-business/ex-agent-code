@@ -8,6 +8,8 @@ import ExAgent.App as Design
 Design.WorkbenchDialog {
     id: dialog
     title: "外观设置"
+    property bool advancedExpanded: false
+    onOpened: advancedExpanded = false
     sizeClass: Design.WorkbenchDialog.Wide
     modal: true
     parent: Overlay.overlay
@@ -48,14 +50,24 @@ Design.WorkbenchDialog {
                 }
                 Design.AppearanceSwitch { checked: AppearanceRegistry.motionEnabled; onToggled: AppearanceRegistry.motionEnabled = checked; Accessible.name: Design.UiText.get("界面动画") }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                Label { Layout.fillWidth: true; text: Design.UiText.get("自定义主题"); font.weight: Font.DemiBold }
-                Design.DialogAction { text: Design.UiText.get("打开主题目录"); onClicked: Qt.openUrlExternally(AppearanceRegistry.prepareExtensionDirectory()) }
-                Design.DialogAction { text: Design.UiText.get("重新加载"); onClicked: AppearanceRegistry.reloadThemes() }
+            Design.DialogAction {
+                text: Design.UiText.get(dialog.advancedExpanded ? "收起高级设置" : "高级设置")
+                onClicked: dialog.advancedExpanded = !dialog.advancedExpanded
             }
-            Label { Layout.fillWidth: true; text: Design.UiText.get("将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。"); color: Design.Theme.secondary; wrapMode: Text.Wrap }
-            TextEdit { Layout.fillWidth: true; text: AppearanceRegistry.extensionPath; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; font.pixelSize: 11; color: Design.Theme.muted }
+            // 主题扩展信息按需展示，默认让主题选择和动画设置保持清晰。
+            ColumnLayout {
+                visible: dialog.advancedExpanded
+                Layout.fillWidth: true
+                spacing: 12
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { Layout.fillWidth: true; text: Design.UiText.get("自定义主题"); font.weight: Font.DemiBold }
+                    Design.DialogAction { text: Design.UiText.get("打开主题目录"); onClicked: Qt.openUrlExternally(AppearanceRegistry.prepareExtensionDirectory()) }
+                    Design.DialogAction { text: Design.UiText.get("重新加载"); onClicked: AppearanceRegistry.reloadThemes() }
+                }
+                Label { Layout.fillWidth: true; text: Design.UiText.get("将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。"); color: Design.Theme.secondary; wrapMode: Text.Wrap }
+                TextEdit { Layout.fillWidth: true; text: AppearanceRegistry.extensionPath; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; font.pixelSize: 11; color: Design.Theme.muted }
+            }
             Label { Layout.fillWidth: true; visible: AppearanceRegistry.warnings.length > 0; text: AppearanceRegistry.warnings.join("\n"); textFormat: Text.PlainText; color: Design.Theme.warning; wrapMode: Text.Wrap }
         }
     }
