@@ -80,7 +80,9 @@ FocusScope {
             Layout.margins: 8
             Label {
                 Layout.fillWidth: true
-                text: Design.UiText.get("工作区变更") + "  ·  " + git.entries.length + (root.gitFolder !== root.folder ? " · " + root.gitFolder.split("/").pop() : "")
+                text: Design.UiText.get("%1 项变更").arg(git.entries.length) + (root.gitFolder !== root.folder ? " · " + root.gitFolder.split("/").pop() : "")
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
                 font.bold: true
                 color: Design.Theme.text
             }
