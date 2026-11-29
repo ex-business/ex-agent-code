@@ -283,7 +283,7 @@ Window {
                     text: consoleModel.current.text || ""
                     readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText
                     // 快照沿用终端字体回退；保留原始行，不再次软换行。
-                    font.families: ["MesloLGS NF", "FiraCode Nerd Font Mono", "Menlo", "monospace"]
+                    font.family: { const installed = Qt.fontFamilies(); return ["MesloLGS NF", "FiraCode Nerd Font Mono", "Menlo"].find(name => installed.includes(name)) || "monospace" }
                     font.pixelSize: 12; wrapMode: TextEdit.NoWrap
                     onTextChanged: cursorPosition = length
                 }
