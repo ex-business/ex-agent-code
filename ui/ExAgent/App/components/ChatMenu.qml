@@ -7,6 +7,7 @@ import ExAgent.App as Design
 Design.ContextMenu {
     id: root
     required property ChatController controller
+    signal chatDisplaySettingsRequested()
     signal editorTerminalSettingsRequested()
     signal imageSequenceRequested()
     signal consoleRequested()
@@ -87,6 +88,7 @@ Design.ContextMenu {
     MenuSeparator {}
     Design.ContextMenu {
         title: Design.UiText.get("设置")
+        Design.ContextMenuItem { text: Design.UiText.get("聊天显示设置"); onTriggered: root.chatDisplaySettingsRequested() }
         Design.ContextMenuItem { text: Design.UiText.get("编辑器与终端设置"); onTriggered: root.editorTerminalSettingsRequested() }
         Design.ContextMenuItem { text: Design.UiText.get("插件管理"); iconName: "grid"; enabled: !!root.controller.plugins; onTriggered: root.pluginsRequested() }
         Design.ContextMenu {

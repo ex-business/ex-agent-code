@@ -152,7 +152,8 @@ ListView {
     boundsBehavior: Flickable.DragAndOvershootBounds
     acceptedButtons: Qt.NoButton
     model: transcript.controller.messages
-    property bool followingEnd: true
+    property bool followingEnd: Design.ChatPreferences.followMode === 1
+    Connections { target: Design.ChatPreferences; function onDisplayChangeStarting() { transcript.captureLayoutAnchor() } function onFollowModeChanged() { transcript.followingEnd = Design.ChatPreferences.followMode === 1 && transcript.atYEnd } }
     property bool loadingOlder: false
     property bool waitingOlder: false
     Design.HistoryPagePreloader {
@@ -208,7 +209,7 @@ ListView {
         onScrollingStarted: { renderPolicy.beginScroll(); transcript.layoutAnchor = null; transcript.pinnedMessage = ""; pinLayout.stop(); groupDisclosure.stop(); transcript.disclosureGroupId = ""; transcript.followingEnd = false }
         onScrollingSettled: {
             if (transcriptScrollBar.pressed || selectionLayer.origin) return
-            if (transcript.atYEnd) transcript.followingEnd = true
+            if (transcript.atYEnd) transcript.followingEnd = Design.ChatPreferences.followMode === 1
             if (transcript.contentY - transcript.originY < 120) transcript.loadPreviousPage()
         }
     }
@@ -249,7 +250,7 @@ ListView {
     }
     onDraggingChanged: if (dragging) followingEnd = false
     onMovementEnded: {
-        if (!selectionLayer.origin && !transcriptScrollBar.pressed && atYEnd) followingEnd = true
+        if (!selectionLayer.origin && !transcriptScrollBar.pressed && atYEnd) followingEnd = Design.ChatPreferences.followMode === 1
         if (!transcriptScrollBar.pressed && !transcriptWheel.animating && contentY - originY < 120 && transcript.controller.messages.hasOlder) loadPreviousPage()
     }
     ScrollBar.vertical: ScrollBar {
@@ -263,7 +264,8 @@ ListView {
         }
     }
     function revealLatest() {
-        followingEnd = true
+        forceLayout(); positionViewAtEnd()
+        followingEnd = Design.ChatPreferences.followMode === 1
         latestLayout.start()
     }
     // 合并同一页的数量与高度变化，执行时复核贴底状态，避免新滚动被旧定位拉回。
@@ -312,7 +314,7 @@ ListView {
         Design.MessageDelegate {
             id: messageView
             pooled: messageRow.pooled
-            width: Math.min(messageRow.width - 48, 760)
+            width: Math.min(messageRow.width - 48, Design.ChatPreferences.textWidth)
             anchors.horizontalCenter: parent.horizontalCenter
             controller: transcript.controller
             outerWheel: transcriptWheel

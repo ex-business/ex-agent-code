@@ -1,4 +1,5 @@
 #include "activity_group_projection.h"
+#include <QSettings>
 #include "domain/content/content_block.h"
 namespace exagent {
 namespace {
@@ -13,6 +14,8 @@ bool groupable(const ChatMessage &m) {
 void ActivityGroupProjection::clear() { m_groups.clear(); m_membership.clear(); m_previousIds.clear(); m_expansion.clear(); }
 void ActivityGroupProjection::rebuild(const QList<ChatMessage> &messages, int firstLoaded) {
     m_groups.clear(); m_membership.fill(-1, messages.size() - firstLoaded);
+    // 每次重建只读取一次显示偏好，已有组的手动状态仍优先。
+    const auto defaultExpansion = QSettings().value("ChatDisplay/foldMode", Expanded).toInt() == Collapsed ? Collapsed : Expanded;
     QHash<QString, QString> nextIds;
     QHash<QString, int> nextExpansion;
     for (int i = firstLoaded; i < messages.size();) {
@@ -45,7 +48,7 @@ void ActivityGroupProjection::rebuild(const QList<ChatMessage> &messages, int fi
         if (!kinds.isEmpty()) g.summary += QStringLiteral(" · ") + kinds.join(QStringLiteral(" · "));
         const int groupIndex = m_groups.size();
         for (int row = g.first; row <= g.last; ++row) m_membership[row] = groupIndex;
-        nextExpansion.insert(g.id, m_expansion.value(g.id, Expanded));
+        nextExpansion.insert(g.id, m_expansion.value(g.id, defaultExpansion));
         m_groups.append(g); i = end;
     }
     m_previousIds = std::move(nextIds); m_expansion = std::move(nextExpansion);

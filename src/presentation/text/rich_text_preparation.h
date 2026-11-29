@@ -17,6 +17,7 @@ class RichTextPreparation : public QObject {
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY inputChanged)
     Q_PROPERTY(QFont font READ font WRITE setFont NOTIFY inputChanged)
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY inputChanged)
+    Q_PROPERTY(int linePercent READ linePercent WRITE setLinePercent NOTIFY inputChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY inputChanged)
     Q_PROPERTY(int state READ state NOTIFY stateChanged)
     Q_PROPERTY(bool deferUncached READ deferUncached WRITE setDeferUncached NOTIFY inputChanged)
@@ -37,6 +38,8 @@ public:
     QString source() const { return m_source; }
     QFont font() const { return m_font; }
     bool dark() const { return m_dark; }
+    int linePercent() const { return m_linePercent; }
+    void setLinePercent(int value);
     int mode() const { return m_mode; }
     int state() const { return m_state; }
     bool deferUncached() const { return m_deferUncached; }
@@ -69,6 +72,7 @@ private:
     QFont m_font;
     bool m_dark = false, m_waiting = false, m_deferUncached = false;
     int m_mode = Prose;
+    int m_linePercent = 150;
     int m_priority = 100;
     State m_state = Idle;
     quint64 m_generation = 0;

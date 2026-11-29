@@ -40,7 +40,7 @@ QVariantMap MarkdownFormatter::userPresentation(const QString &content, const QF
     return {{"html", html}, {"width", document.idealWidth()}};
 }
 namespace {
-QVariantMap proseHtml(const QString &text, bool dark)
+QVariantMap proseHtml(const QString &text, bool dark, int linePercent = 150)
 {
     QTextDocument document;
     QFont font;
@@ -100,7 +100,7 @@ QVariantMap proseHtml(const QString &text, bool dark)
     html.replace(QRegularExpression("<body[^>]*>"), "<body>");
     html.replace(QRegularExpression("margin-top:[^;]+;"), "margin-top:0px;");
     html.replace(QRegularExpression("margin-bottom:[^;]+;"), "margin-bottom:8px;");
-    html.replace(QRegularExpression("(<(?:p|li)[^>]*style=\")"), "\\1line-height:150%; ");
+    html.replace(QRegularExpression("(<(?:p|li)[^>]*style=\")"), QStringLiteral("\\1line-height:%1%; ").arg(qBound(120,linePercent,200)));
     // HTML 重载可能调整表格前后的段落位置；装饰线必须按实际展示文档重新取坐标。
     if (!rules.isEmpty()) {
         QTextDocument rendered;
@@ -166,7 +166,7 @@ QVariantList MarkdownFormatter::split(const QString &content) const
     append(content.size());
     return result;
 }
-QVariantMap MarkdownFormatter::prosePresentation(const QString &content, bool dark) const { return proseHtml(content, dark); }
+QVariantMap MarkdownFormatter::prosePresentation(const QString &content, bool dark, int linePercent) const { return proseHtml(content, dark, linePercent); }
 QVariantList MarkdownFormatter::format(const QString &content, bool dark) const
 {
     auto blocks = split(content);

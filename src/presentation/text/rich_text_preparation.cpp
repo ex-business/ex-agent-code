@@ -14,10 +14,10 @@ Q_LOGGING_CATEGORY(preparationLog, "exagent.presentation.prepare")
 
 namespace exagent {
 namespace {
-struct Input { QString source; QFont font; bool dark; int mode; qreal width; };
+struct Input { QString source; QFont font; bool dark; int mode; qreal width; int linePercent; };
 struct Job { Input input; QPointer<RichTextPreparation> owner; quint64 generation; std::shared_ptr<std::atomic_bool> cancel; };
 struct Cached { Input input; QVariantMap value; };
-QString cacheKey(const Input &input) { return QString::number(qHash(input.source)) + ':' + QString::number(input.mode) + ':' + QString::number(input.dark) + ':' + input.font.key() + ':' + QString::number(input.width, 'g', 17); }
+QString cacheKey(const Input &input) { return QString::number(qHash(input.source)) + ':' + QString::number(input.mode) + ':' + QString::number(input.dark) + ':' + input.font.key() + ':' + QString::number(input.width, 'g', 17) + ':' + QString::number(input.linePercent); }
 }
 // 只在GUI线程管理队列；工作线程接收独立快照，不访问模型、QML或活控件。
 class PreparationQueue : public QObject {
@@ -109,7 +109,7 @@ private:
                 // 每份QTextDocument在工作线程内独立创建和销毁，不跨线程搬动GUI资源。
                 MarkdownFormatter formatter;
                 auto result = input.mode == RichTextPreparation::User ? formatter.userPresentation(input.source, input.font)
-                    : formatter.prosePresentation(input.source, input.dark);
+                    : formatter.prosePresentation(input.source, input.dark, input.linePercent);
                 if (!cancel->load() && input.width > 0) {
                     // 与最终TextEdit使用相同HTML、字体和可用宽度，先在独立文档里完成换行测量。
                     // 高度随准备结果进入有界缓存，不用字符数猜测已访问消息的高度。
@@ -165,6 +165,12 @@ void RichTextPreparation::setPreparationPriority(int priority)
     if (priority >= 0 && m_waiting) m_schedule.start(0);
     queue()->requestPump();
 }
+// 行距进入后台输入快照和缓存键，测量与实际富文本使用同一参数。
+void RichTextPreparation::setLinePercent(int value) {
+    value = qBound(120,value,200);
+    if (m_linePercent == value) return;
+    m_linePercent = value; schedule(true);
+}
 void RichTextPreparation::setLayoutWidth(qreal width)
 {
     width = qMax(0.0, width);
@@ -208,7 +214,7 @@ void RichTextPreparation::setState(State state) { if (m_state != state) { m_stat
 void RichTextPreparation::schedule(bool keepVisible)
 {
     m_pendingValue.clear();
-    m_layoutHint = m_source.isEmpty() ? QVariantMap{} : queue()->layoutHint({m_source, m_font, m_dark, m_mode, m_layoutWidth});
+    m_layoutHint = m_source.isEmpty() ? QVariantMap{} : queue()->layoutHint({m_source, m_font, m_dark, m_mode, m_layoutWidth, m_linePercent});
     ++m_generation; if (m_cancel) m_cancel->store(true);
     m_waiting = false;
     if (!keepVisible && !m_value.isEmpty()) { emit layoutAboutToChange(); m_value.clear(); emit valueChanged(); emit layoutChanged(); }
@@ -221,7 +227,7 @@ void RichTextPreparation::submit()
     if (m_source.size() > 8 * 1024 * 1024) { m_waiting = false; setState(Failed); return; }
     if (!m_cancel || m_cancel->load()) m_cancel = std::make_shared<std::atomic_bool>(false);
     m_waiting = false;
-    if (!queue()->submit({{m_source, m_font, m_dark, m_mode, m_layoutWidth}, this, m_generation, m_cancel})) {
+    if (!queue()->submit({{m_source, m_font, m_dark, m_mode, m_layoutWidth, m_linePercent}, this, m_generation, m_cancel})) {
         m_waiting = true; setState(Queued); queue()->retryWhenAvailable(this);
     }
 }

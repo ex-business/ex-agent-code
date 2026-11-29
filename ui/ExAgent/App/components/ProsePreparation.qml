@@ -11,6 +11,7 @@ RichTextPreparation {
     property bool pooled: false
     readonly property int lane: pooled ? 3 : policy ? policy.laneFor(slot) : 0
     layoutWidth: slot.width
+    linePercent: Design.ChatPreferences.linePercent
     font.family: Design.Theme.font
     font.pixelSize: 14
     dark: Design.Theme.dark

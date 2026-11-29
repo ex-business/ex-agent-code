@@ -1,4 +1,4 @@
-set_source_files_properties(Theme.qml UiText.qml InteractionMotion.qml PerformanceTrace.qml BlockRendererRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(ChatPreferences.qml Theme.qml UiText.qml InteractionMotion.qml PerformanceTrace.qml BlockRendererRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(ex_agent_workbench
     STATIC
     URI ExAgent.App
@@ -18,7 +18,7 @@ qt_add_qml_module(ex_agent_workbench
         components/ProjectTaskDialog.qml components/WorktreeResourcesDialog.qml
         components/SessionMailDialog.qml
         components/docking/LayoutPreferences.qml components/docking/PanelTree.js components/docking/DockSurface.qml components/docking/DockPanel.qml components/docking/PanelMoveDialog.qml components/docking/LegacyPanelLayout.qml
-        Main.qml Theme.qml UiText.qml InteractionMotion.qml PerformanceTrace.qml BlockRendererRegistry.qml
+        Main.qml ChatPreferences.qml Theme.qml UiText.qml InteractionMotion.qml PerformanceTrace.qml BlockRendererRegistry.qml
         components/PressFeedback.qml components/DisclosureHeight.qml components/DisclosureEntrance.qml components/MotionRegistration.qml components/DisclosureRotation.qml
         components/WindowEntrance.qml components/BlockHeader.qml components/ActivityGroupHeader.qml
         components/BlockRenderer.qml components/BlockWindowManager.qml
@@ -40,7 +40,7 @@ qt_add_qml_module(ex_agent_workbench
         components/SelectionAutoScroll.qml
         components/AppearanceMetrics.qml components/AppearanceSwitch.qml components/AppearanceDialog.qml components/AppearanceThemeCard.qml components/TitleBarDragArea.qml components/WorkspaceTabs.qml components/WorkbenchTitleBar.qml components/WorkspaceEditor.qml components/EditorLanguageTools.qml components/LargeFileEditor.qml components/WorkspaceTextPreview.qml components/WorkspaceMarkdownView.qml components/WorkspaceImageViewer.qml components/WorkbenchWindow.qml components/FilePreview.qml
         components/WorkspaceSourcePlugin.qml components/WorkspaceImagePlugin.qml components/WorkspaceViewerStatus.qml components/WorkspaceWebPlugin.qml components/StructuredDocumentToolbar.qml components/ReadonlyTableView.qml components/WorkspaceTablePlugin.qml components/WorkspacePdfPlugin.qml components/WorkspaceNotebookPlugin.qml
-        components/ChatMenu.qml components/SessionConsoleWindow.qml components/WorkbenchDialogActions.qml components/WorkbenchConfirmDialog.qml components/WorkbenchDialog.qml components/DialogCheckBox.qml components/DialogAction.qml components/DialogInput.qml components/DialogSelect.qml components/ConfigurationCatalog.js components/EditorTerminalSettings.qml components/LanguageSettings.qml components/TerminalSettings.qml components/TerminalPane.qml components/TerminalAction.qml components/TerminalHistoryDialog.qml components/AgentLauncher.qml components/AgentProfiles.js
+        components/ChatDisplaySettings.qml components/ChatMenu.qml components/SessionConsoleWindow.qml components/WorkbenchDialogActions.qml components/WorkbenchConfirmDialog.qml components/WorkbenchDialog.qml components/DialogCheckBox.qml components/DialogAction.qml components/DialogInput.qml components/DialogSelect.qml components/ConfigurationCatalog.js components/EditorTerminalSettings.qml components/LanguageSettings.qml components/TerminalSettings.qml components/TerminalPane.qml components/TerminalAction.qml components/TerminalHistoryDialog.qml components/AgentLauncher.qml components/AgentProfiles.js
         components/AgentActivityDialog.qml
         components/ShellPresentation.js components/BlockGeometry.js components/ProsePreparation.qml components/MarkdownText.qml components/TableRulesOverlay.qml
         components/ToolActivityRow.qml components/MessageAttachments.qml

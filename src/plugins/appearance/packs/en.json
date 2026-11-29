@@ -846,6 +846,18 @@
     "终端配色": "Terminal colors",
     "Ghostty / Warp 主题由终端模块导入，配色即时应用；不替换工作台主题。": "The terminal module imports Ghostty / Warp themes and applies colors immediately, independently of the workbench theme.",
     "打开设置": "Open settings",
-    "请先打开可编辑的源码文件，再配置对应语言服务。": "Open an editable source file to configure its language service."
+    "请先打开可编辑的源码文件，再配置对应语言服务。": "Open an editable source file to configure its language service.",
+    "聊天显示设置": "Chat display settings",
+    "正文最大宽度": "Maximum text width",
+    "正文行距": "Text line spacing",
+    "新工具分组默认状态": "Default state for new tool groups",
+    "展开": "Expanded",
+    "折叠": "Collapsed",
+    "新消息跟随": "Follow new messages",
+    "在底部时自动跟随": "Follow automatically while at the bottom",
+    "手动回到最新消息": "Return to latest manually",
+    "恢复聊天默认设置": "Restore chat defaults",
+    "全局保存。宽度和行距即时应用；折叠偏好用于新加载的工具分组，保留已经手动展开或收起的状态。": "Saved globally. Width and line spacing apply immediately. Collapse preference applies to newly loaded tool groups and preserves existing manual choices.",
+    "手动上滚始终暂停自动跟随。回到最新消息只负责定位，不修改滚轮速度和惯性。": "Scrolling up always pauses following. Return to latest only changes position, leaving wheel speed and inertia unchanged."
   }
 }
