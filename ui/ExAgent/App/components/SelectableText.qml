@@ -6,7 +6,7 @@ import ExAgent.App as Design
 // 聊天内使用统一文档选区，其他场景保留原生编辑器选择。
 FocusScope {
     id: root
-    property alias text: editor.text
+    property string text: ""
     property alias textFormat: editor.textFormat
     property alias wrapMode: editor.wrapMode
     property alias color: editor.color
@@ -63,6 +63,8 @@ FocusScope {
     }
     TextEdit {
         id: editor
+        // QTextDocument 导出的默认链接蓝按主题替换，仅影响显示，不改写原文。
+        text: root.textFormat === TextEdit.RichText ? root.text.replace(/(<a\b[^>]*>\s*<span\b[^>]*style=")([^"]*)(")/gi, (match, start, style, end) => start + style.replace(/(^|;)\s*color:\s*#0000ff(?=;|$)/gi, "$1color:" + Design.Theme.accent) + end) : root.text
         width: parent.width
         readOnly: true
         cursorVisible: false
@@ -74,7 +76,6 @@ FocusScope {
         focus: true
         wrapMode: TextEdit.Wrap
         color: Design.Theme.text
-        linkColor: Design.Theme.accent
         selectionColor: Design.Theme.tokens.panelHighlight
         selectedTextColor: Design.Theme.tokens.panelHighlightedText
         font.family: Design.Theme.font
