@@ -60,6 +60,7 @@ public:
     Q_INVOKABLE void bindFolder(const QString &path, bool preview);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void openWorkspaceFile(const QString &relative);
+    Q_INVOKABLE QVariantList directoryEntries(const QString &relative) const;
     Q_INVOKABLE int revealFile(const QString &relative);
     Q_INVOKABLE void open(const QString &path);
     Q_INVOKABLE void selectTab(int index);

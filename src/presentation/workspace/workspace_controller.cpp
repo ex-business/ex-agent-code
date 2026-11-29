@@ -101,6 +101,22 @@ QString WorkspaceController::resolve(const QString &path) const
     const auto prefix = m_root.endsWith('/') ? m_root : m_root + '/';
     return !m_root.isEmpty() && (resolved == m_root || resolved.startsWith(prefix)) ? resolved : QString{};
 }
+QVariantList WorkspaceController::directoryEntries(const QString &relative) const
+{
+    // 菜单只读取指定目录的直接子项，不改变目录树展开状态，并复用工作区边界校验。
+    const auto path = resolve(relative.isEmpty() ? m_root : QDir(m_root).filePath(relative));
+    QVariantList result;
+    if (path.isEmpty() || !QFileInfo(path).isDir()) return result;
+    const QDir directory(path);
+    const auto files = directory.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot,
+                                              QDir::DirsFirst | QDir::Name | QDir::IgnoreCase);
+    for (const auto &file : files) {
+        if (result.size() >= 1000) break;
+        if (file.fileName().startsWith('.') || file.fileName() == "build" || file.fileName() == "node_modules" || resolve(file.absoluteFilePath()).isEmpty()) continue;
+        result.append(QVariantMap{{"name", file.fileName()}, {"path", QDir(m_root).relativeFilePath(file.absoluteFilePath())}, {"directory", file.isDir()}});
+    }
+    return result;
+}
 void WorkspaceController::refresh() { m_entries.clear(); if (!m_root.isEmpty()) scan(m_root, 0); emit filesChanged(); }
 QString WorkspaceController::regularWorkspaceFile(const QString &relative) const
 {

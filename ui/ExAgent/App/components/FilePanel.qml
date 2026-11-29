@@ -46,9 +46,10 @@ Rectangle {
                 Layout.fillWidth: true
                 parts: [root.workspace.rootPath.split("/").pop() || Design.UiText.get("工作区")].concat(root.hasPreview ? root.workspace.activePath.split("/") : [])
                 hasFile: root.hasPreview
-                onDirectoryRequested: index => {
-                    if (root.hasPreview && index === root.workspace.activePath.split("/").length) root.locateCurrent()
-                    else root.revealDirectory(index ? root.workspace.activePath.split("/").slice(0,index).join("/") : "")
+                onDirectoryRequested: (index, anchor) => {
+                    const segments = root.workspace.activePath.split("/")
+                    const path = index ? segments.slice(0, index).join("/") : ""
+                    directoryMenu.browse(root.hasPreview && index === segments.length ? segments.slice(0,-1).join("/") : path, anchor)
                 }
             }
             Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("定位当前文件"); enabled: root.hasPreview; onClicked: root.locateCurrent() }
@@ -120,6 +121,32 @@ Rectangle {
         }
         Design.FilePreview { id: filePreview; visible: root.hasPreview; SplitView.fillWidth: true; SplitView.fillHeight: true; SplitView.minimumWidth: 220; SplitView.minimumHeight: 160; workspace: root.workspace; controller: root.controller; renderedMarkdown: root.renderedMarkdown }
         }
+    }
+    Design.ContextMenu {
+        id: directoryMenu
+        property var entries: []
+        property var origin
+        property string pendingDirectory: ""
+        // 等菜单关闭完成后再打开下一层，避免退出动画吞掉重开请求。
+        onClosed: if (pendingDirectory) { const path = pendingDirectory; pendingDirectory = ""; Qt.callLater(() => browse(path, null)) }
+        function browse(path, anchor) {
+            entries = root.workspace.directoryEntries(path)
+            if (anchor) origin = anchor
+            popup(origin, 0, origin.height)
+        }
+        Repeater {
+            model: directoryMenu.entries
+            delegate: Design.ContextMenuItem {
+                required property var modelData
+                text: modelData.name
+                iconName: modelData.directory ? "folder" : "file"
+                onTriggered: {
+                    if (modelData.directory) directoryMenu.pendingDirectory = modelData.path
+                    else root.workspace.openWorkspaceFile(modelData.path)
+                }
+            }
+        }
+        Design.ContextMenuItem { visible: directoryMenu.entries.length === 0; enabled: false; text: Design.UiText.get("目录为空或不可访问") }
     }
     Design.WorkbenchDialog {
         id: gitDialog

@@ -8,7 +8,7 @@ Flickable {
     id: root
     property var parts: []
     property bool hasFile: false
-    signal directoryRequested(int index)
+    signal directoryRequested(int index, var anchor)
     implicitHeight: 34
     clip: true; contentWidth: trail.implicitWidth; contentHeight: height
     flickableDirection: Flickable.HorizontalFlick
@@ -33,7 +33,7 @@ Flickable {
                     height: root.height; text: segment.modelData
                     hoverEnabled: true
                     Accessible.name: Design.UiText.get(segment.currentFile ? "当前文件" : "浏览路径") + " " + text
-                    onClicked: root.directoryRequested(segment.index)
+                    onClicked: root.directoryRequested(segment.index, crumb)
                     contentItem: Text { text: crumb.text; textFormat: Text.PlainText; color: segment.currentFile ? Design.Theme.text : Design.Theme.secondary; font.pixelSize: 12; font.weight: segment.currentFile ? Font.DemiBold : Font.Normal; verticalAlignment: Text.AlignVCenter }
                     background: Rectangle { radius: Design.Theme.controlRadius; color: crumb.enabled && (crumb.hovered || crumb.visualFocus) ? Design.Theme.hover : "transparent" }
                 }
