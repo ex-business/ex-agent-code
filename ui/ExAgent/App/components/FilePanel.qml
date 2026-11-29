@@ -12,6 +12,24 @@ Rectangle {
     property string locatedPath: ""
     property int mode: 0
     property bool renderedMarkdown: true
+    readonly property bool splitPreview: width >= 760 && mode === 1
+    readonly property int matchingCount: workspace.entries.filter(item => !filter.text || item.path.toLowerCase().includes(filter.text.toLowerCase())).length
+    function revealDirectory(path) {
+        // 先展开当前文件祖先，避免面包屑指向尚未展开的目录。
+        if (path && workspace.activePath) workspace.revealFile(workspace.activePath)
+        const row = workspace.entries.findIndex(item => item.path === path)
+        mode = 0; filter.clear(); locatedPath = path; files.forceLayout()
+        if (row < 0 && !path) files.positionViewAtBeginning()
+        if (row >= 0) { files.currentIndex = row; files.positionViewAtIndex(row, ListView.Contain) }
+    }
+    function locateCurrent() {
+        const row = workspace.revealFile(workspace.activePath)
+        if (row < 0) return
+        filter.clear(); locatedPath = workspace.activePath
+        if (!splitPreview) mode = 0
+        files.currentIndex = row
+        files.forceLayout(); files.positionViewAtIndex(row, ListView.Contain)
+    }
     color: Design.Theme.background
     Connections {
         target: root.workspace
@@ -21,38 +39,68 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
+        Design.FileBrowserNavigation {
+            Layout.fillWidth: true
+            mode: root.mode; hasPreview: !!root.workspace.activePath; hasWorkspace: !!root.workspace.rootPath
+            onModeRequested: value => root.mode = value
+            onLocateRequested: root.locateCurrent()
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: 9
             spacing: 5
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 34; radius: 17
-                color: Design.Theme.background; border.color: Design.Theme.border
-                Text { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: Text.AlignVCenter; text: root.mode === 1 ? root.workspace.activePath.replace(/\//g, "  ›  ") : !root.workspace.rootPath ? "此会话暂无可用工作区" : root.workspace.rootPath.replace(/\//g, "  ›  "); elide: Text.ElideLeft; color: Design.Theme.secondary; font.pixelSize: 12 }
+            Flickable {
+                Layout.fillWidth: true; implicitHeight: 34; clip: true
+                contentWidth: crumbs.implicitWidth; contentHeight: height
+                Row {
+                    id: crumbs; height: parent.height; spacing: 2
+                    Repeater {
+                        model: [root.workspace.rootPath.split("/").pop() || Design.UiText.get("工作区")].concat(root.mode === 1 ? root.workspace.activePath.split("/") : [])
+                        delegate: Button {
+                            id: crumb
+                            required property int index
+                            required property string modelData
+                            text: modelData; height: 34; flat: true
+                            Accessible.name: Design.UiText.get("浏览路径") + " " + modelData
+                            onClicked: root.revealDirectory(index ? root.workspace.activePath.split("/").slice(0,index).join("/") : "")
+                            contentItem: Text { text: crumb.text; color: Design.Theme.secondary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                            background: Rectangle { radius: Design.Theme.controlRadius; color: crumb.hovered ? Design.Theme.hover : "transparent" }
+                        }
+                    }
+                }
             }
-            Design.IconButton { iconName: root.mode === 0 ? "file" : "folder"; tooltip: root.mode === 0 ? "查看文件预览" : "浏览工作区文件"; enabled: root.mode !== 0 || root.workspace.activePath.length > 0; onClicked: root.mode = root.mode === 0 ? 1 : 0 }
-            Design.IconButton { iconName: "branch"; tooltip: Design.UiText.get("工作区变更"); iconColor: root.mode === 2 ? Design.Theme.accent : Design.Theme.secondary; enabled: !!root.workspace.rootPath; onClicked: root.mode = root.mode === 2 ? 0 : 2 }
             Design.IconButton { visible: root.mode===1 && root.workspace.viewer.sourceToggle===true; iconName: "code"; tooltip: Design.UiText.get("切换源码和预览"); onClicked: filePreview.togglePreview() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border }
         RowLayout {
-            visible: root.mode === 0
+            visible: root.mode === 0 || root.splitPreview
             Layout.fillWidth: true; Layout.margins: 9
             TextField {
                 id: filter
                 Layout.fillWidth: true; implicitHeight: 28
-                placeholderText: "筛选文件…"; font.pixelSize: 12; color: Design.Theme.text
+                placeholderText: Design.UiText.get("筛选已展开目录…"); font.pixelSize: 12; color: Design.Theme.text
                 leftPadding: 28
                 background: Rectangle { radius: 14; color: Design.Theme.background; border.color: Design.Theme.border; Design.Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; width: 13; height: 13 } }
             }
+            Design.IconButton { visible: !!filter.text; iconName: "close"; tooltip: Design.UiText.get("清空筛选"); onClicked: filter.clear() }
             Design.IconButton { iconName: "refresh"; tooltip: "刷新文件列表"; onClicked: root.workspace.refresh() }
         }
+        Text {
+            visible: (root.mode === 0 || root.splitPreview) && root.matchingCount === 0
+            Layout.fillWidth: true; Layout.margins: 16; wrapMode: Text.Wrap
+            text: Design.UiText.get(filter.text ? "没有匹配项，可清空筛选或展开其他目录。" : "当前工作区没有可显示的文件。")
+            color: Design.Theme.secondary; font.pixelSize: 12
+        }
         Text { visible: root.workspace.error.length > 0; Layout.fillWidth: true; Layout.margins: 12; text: Design.UiText.get(root.workspace.error); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Design.Theme.warning; font.pixelSize: 12 }
+        RowLayout {
+            visible: root.mode !== 2
+            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0
         ListView {
             id: files
-            visible: root.mode === 0
+            visible: root.mode === 0 || root.splitPreview
             Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.preferredWidth: root.splitPreview ? 240 : -1
+            Layout.maximumWidth: root.splitPreview ? 300 : Infinity
             clip: true; reuseItems: true
             model: root.workspace.entries
             ScrollBar.vertical: ScrollBar { width: 5 }
@@ -69,7 +117,7 @@ Rectangle {
                     if (modelData.directory) root.workspace.open(root.workspace.rootPath + "/" + modelData.path)
                     else root.workspace.openWorkspaceFile(modelData.path)
                 }
-                background: Rectangle { radius: 5; color: entry.modelData.path === root.locatedPath ? Design.Theme.selected : entry.hovered ? Design.Theme.hover : "transparent" }
+                background: Rectangle { radius: 5; color: entry.modelData.path === root.locatedPath || entry.modelData.path === root.workspace.activePath ? Design.Theme.selected : entry.hovered ? Design.Theme.hover : "transparent" }
                 contentItem: RowLayout {
                     spacing: 6
                     Design.Icon { name: entry.modelData.directory ? entry.modelData.expanded ? "down" : "right" : "file"; implicitWidth: 13; implicitHeight: 13 }
@@ -85,6 +133,9 @@ Rectangle {
                     }
                 }
             }
+        }
+            Rectangle { visible: root.splitPreview; Layout.fillHeight: true; implicitWidth: 1; color: Design.Theme.border }
+        Design.FilePreview { id: filePreview; visible: root.mode === 1; Layout.fillWidth: true; Layout.fillHeight: true; workspace: root.workspace; controller: root.controller; renderedMarkdown: root.renderedMarkdown }
         }
         Design.WorkspaceGitChanges {
             id: changes
@@ -106,6 +157,6 @@ Rectangle {
                 files.forceActiveFocus()
             }
         }
-        Design.FilePreview { id: filePreview; visible: root.mode === 1; Layout.fillWidth: true; Layout.fillHeight: true; workspace: root.workspace; controller: root.controller; renderedMarkdown: root.renderedMarkdown }
+
     }
 }
