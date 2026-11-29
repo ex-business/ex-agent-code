@@ -37,6 +37,7 @@ ColumnLayout {
     property var boundDocument: null
     property bool showPreviewAction: true
     property bool showLanguageTools: true
+    readonly property bool compactToolbar: width < 600
     spacing: 0
     readonly property int selectionLength: largeLoader.item ? largeLoader.item.selectionLength : Math.abs(editor.selectionEnd-editor.selectionStart)
     function clearSelection() { if(largeLoader.item)largeLoader.item.clearSelection();else editor.deselect() }
@@ -72,6 +73,7 @@ ColumnLayout {
         Design.IconButton { text: Design.UiText.get("撤销"); iconName: "back"; tooltip: Design.UiText.get("撤销"); implicitWidth: 28; enabled: !!root.document && root.document.undoAvailable; focusPolicy: Qt.NoFocus; onClicked: root.document.largeFile ? root.document.undo() : editor.undo() }
         Design.IconButton { text: Design.UiText.get("重做"); iconName: "right"; tooltip: Design.UiText.get("重做"); implicitWidth: 28; enabled: !!root.document && root.document.redoAvailable; focusPolicy: Qt.NoFocus; onClicked: root.document.largeFile ? root.document.redo() : editor.redo() }
         DialogAction { visible: root.showPreviewAction; text: Design.UiText.get("预览"); onClicked: root.previewRequested() }
+        Design.IconButton { id: codeActions; visible: root.compactToolbar && root.showLanguageTools; iconName: "dots"; tooltip: Design.UiText.get("代码操作"); onClicked: languageTools.showMenu(codeActions) }
         DialogAction { text: Design.UiText.get("保存"); enabled: !!root.document && root.document.editable; primary: true; onClicked: { root.document.save(); root.focusEditor() } }
     }
     Label { visible: !!root.document && !!root.document.error; text: root.document ? Design.UiText.get(root.document.error) : ""; textFormat: Text.PlainText; color: Design.Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12 }
@@ -82,7 +84,8 @@ ColumnLayout {
     }
     EditorLanguageTools {
         id: languageTools
-        visible: root.showLanguageTools
+        visible: root.showLanguageTools && !root.compactToolbar
+        compact: root.compactToolbar
         Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8
         editor: editor; service: root.document && !root.document.largeFile ? root.document.languageService : null
     }

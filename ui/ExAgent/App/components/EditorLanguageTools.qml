@@ -8,6 +8,8 @@ RowLayout {
     id: root
     required property var editor
     property LanguageDocument service
+    property bool compact: false
+    function showMenu(anchor) { actions.popup(anchor, 0, anchor.height) }
     spacing: 5
     function settings() {
         if (!service) return
@@ -21,6 +23,7 @@ RowLayout {
     function rename() { newName.text = editor.selectedText; renameInput.open() }
     onServiceChanged: { completionPopup.close(); diagnosticsPopup.close(); definitionsPopup.close(); renamePreview.close(); renameInput.close(); setup.close() }
     Text {
+        visible: !root.compact
         textFormat: Text.PlainText
         Layout.fillWidth: true; Layout.minimumWidth: 0
         text: root.service ? (Design.UiText.get(root.service.message) || (root.service.state === 2 ? "LSP · " + root.service.language : root.service.state === 1 ? Design.UiText.get("语言服务连接中…") : Design.UiText.get("语言服务未连接"))) : Design.UiText.get("大文件或只读模式")
@@ -29,11 +32,19 @@ RowLayout {
         ToolTip.visible: tip.containsMouse; ToolTip.text: text
         MouseArea { id: tip; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
     }
-    Design.IconButton { iconName: "code"; tooltip: Design.UiText.get(Qt.platform.os === "osx" ? "补全 · ⌘Enter" : "补全 · Ctrl+Space"); implicitWidth: 28; enabled: !!root.service && root.service.state === 2; focusPolicy: Qt.NoFocus; onClicked: root.completion() }
-    Design.IconButton { iconName: "right"; tooltip: Design.UiText.get("转到定义 · F12"); implicitWidth: 28; enabled: !!root.service && root.service.state === 2; focusPolicy: Qt.NoFocus; onClicked: root.definition() }
-    DialogAction { text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onClicked: root.rename() }
-    DialogAction { text: Design.UiText.get("诊断") + (root.service ? " " + root.service.diagnostics.length : ""); enabled: !!root.service && root.service.diagnostics.length > 0; onClicked: diagnosticsPopup.open() }
-    DialogAction { text: Design.UiText.get("语言服务"); enabled: !!root.service; onClicked: root.settings() }
+    Design.IconButton { visible: !root.compact; iconName: "code"; tooltip: Design.UiText.get(Qt.platform.os === "osx" ? "补全 · ⌘Enter" : "补全 · Ctrl+Space"); implicitWidth: 28; enabled: !!root.service && root.service.state === 2; focusPolicy: Qt.NoFocus; onClicked: root.completion() }
+    Design.IconButton { visible: !root.compact; iconName: "right"; tooltip: Design.UiText.get("转到定义 · F12"); implicitWidth: 28; enabled: !!root.service && root.service.state === 2; focusPolicy: Qt.NoFocus; onClicked: root.definition() }
+    DialogAction { visible: !root.compact; text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onClicked: root.rename() }
+    DialogAction { visible: !root.compact; text: Design.UiText.get("诊断") + (root.service ? " " + root.service.diagnostics.length : ""); enabled: !!root.service && root.service.diagnostics.length > 0; onClicked: diagnosticsPopup.open() }
+    DialogAction { visible: !root.compact; text: Design.UiText.get("语言服务"); enabled: !!root.service; onClicked: root.settings() }
+    Design.ContextMenu {
+        id: actions
+        Design.ContextMenuItem { text: Design.UiText.get("补全"); enabled: !!root.service && root.service.state === 2; onTriggered: root.completion() }
+        Design.ContextMenuItem { text: Design.UiText.get("转到定义"); enabled: !!root.service && root.service.state === 2; onTriggered: root.definition() }
+        Design.ContextMenuItem { text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onTriggered: root.rename() }
+        Design.ContextMenuItem { text: Design.UiText.get("诊断") + (root.service ? " " + root.service.diagnostics.length : ""); enabled: !!root.service && root.service.diagnostics.length > 0; onTriggered: diagnosticsPopup.open() }
+        Design.ContextMenuItem { text: Design.UiText.get("语言服务设置"); enabled: !!root.service; onTriggered: root.settings() }
+    }
     Connections {
         target: root.service
         function onCompletionsReady() { if (root.service && root.service.completions.length && root.editor.cursorPosition === root.service.completionPosition) completionPopup.open() }
