@@ -4,20 +4,28 @@ import ExAgent.Chat
 
 QtObject {
     readonly property bool dark: AppearanceRegistry.dark
+    readonly property var metrics: AppearanceRegistry.metrics
+    readonly property var typography: AppearanceRegistry.typography
     readonly property var tokens: AppearanceRegistry.colors
+    // 终端输出保持深色可读性；外框复用当前深色主题或内置石墨主题。
+    readonly property var lightSurfaceTokens: AppearanceRegistry.lightSurfaceColors
+    readonly property var terminalTokens: AppearanceRegistry.darkSurfaceColors
     function toggle() { AppearanceRegistry.theme = dark ? "light" : "dark" }
     readonly property var dialogWidths: [440, 480, 720, 960]
-    readonly property int dialogPadding: 24
-    readonly property int dialogRadius: 12
-    readonly property int dialogTitleSize: 17
-    readonly property int dialogButtonHeight: 34
-    readonly property int dialogButtonGap: 8
-    readonly property int dialogHeaderGap: 12
-    readonly property int dialogFooterPadding: 20
-    readonly property int dialogScreenMargin: 20
-    property bool motionEnabled: true
-    readonly property int pressDuration: motionEnabled ? 90 : 0
-    readonly property int disclosureDuration: motionEnabled ? 160 : 0
+    readonly property int dialogPadding: metrics.dialogPadding
+    readonly property int dialogRadius: metrics.dialogRadius
+    readonly property int dialogTitleSize: metrics.dialogTitleSize
+    readonly property int dialogButtonHeight: metrics.dialogButtonHeight
+    readonly property int dialogButtonGap: metrics.dialogButtonGap
+    readonly property int dialogHeaderGap: metrics.dialogHeaderGap
+    readonly property int dialogFooterPadding: metrics.dialogFooterPadding
+    readonly property int dialogScreenMargin: metrics.dialogScreenMargin
+    readonly property bool motionEnabled: AppearanceRegistry.motionEnabled
+    readonly property int pressDuration: motionEnabled ? metrics.pressDuration : 0
+    readonly property int disclosureDuration: motionEnabled ? metrics.disclosureDuration : 0
+    readonly property int controlRadius: metrics.controlRadius
+    readonly property int controlHeight: metrics.controlHeight
+    readonly property int bodySize: metrics.bodySize
     readonly property color background: tokens.background
     readonly property color sidebar: tokens.sidebar
     readonly property color surface: tokens.surface
@@ -32,6 +40,6 @@ QtObject {
     readonly property color onAccent: tokens.onAccent
     readonly property color danger: tokens.danger
     readonly property color warning: tokens.warning
-    readonly property string font: Qt.platform.os === "osx" ? ".AppleSystemUIFont" : "Sans Serif"
-    readonly property string monoFont: Qt.platform.os === "osx" ? "Menlo" : "monospace"
+    readonly property string font: typography.font || (Qt.platform.os === "osx" ? ".AppleSystemUIFont" : "Sans Serif")
+    readonly property string monoFont: typography.monoFont || (Qt.platform.os === "osx" ? "Menlo" : "monospace")
 }

@@ -21,8 +21,8 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: running ? (stopping ? "正在停止" : "停止执行") : hasText ? "发送消息" : "语音样式展示，未连接"
     Accessible.onPressAction: if (enabled) triggered()
-    Rectangle { anchors.fill: parent; radius: width / 2; color: Design.Theme.dark ? "#eeeeee" : "#000000" }
-    Design.Icon { x: 6; y: 6; width: 18; height: 18; name: "arrow"; visible: !root.running && root.hasText; color: Design.Theme.dark ? "#202020" : "#ffffff" }
+    Rectangle { anchors.fill: parent; radius: width / 2; color: Design.Theme.accent }
+    Design.Icon { x: 6; y: 6; width: 18; height: 18; name: "arrow"; visible: !root.running && root.hasText; color: Design.Theme.onAccent }
     Rectangle {
         anchors.centerIn: parent
         visible: root.running
@@ -37,7 +37,7 @@ Item {
             visible: !root.running && !root.hasText
             x: 6.5 + index * 3.8; y: (root.height - height) / 2
             width: 1.5; height: modelData; radius: 0.75
-            color: Design.Theme.dark ? "#202020" : "#ffffff"
+            color: Design.Theme.onAccent
         }
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.triggered() }

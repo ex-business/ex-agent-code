@@ -2,7 +2,7 @@
   "version": 1,
   "type": "theme",
   "id": "light",
-  "name": "Light",
+  "name": "简洁浅色",
   "dark": false,
   "colors": {
     "diffAdded": "#246c39",
@@ -31,6 +31,18 @@
     "panelHighlight": "#526d89",
     "panelHighlightedText": "#ffffff",
     "panelWarningSurface": "#fff6e8",
-    "panelWarningBorder": "#ead3af"
+    "panelWarningBorder": "#ead3af",
+    "rail": "#f3f4f5",
+    "menuSurface": "#ffffff",
+    "menuBorder": "#eeeeef",
+    "shadow": "#22000000",
+    "scrim": "#260d1119",
+    "composer": "#ffffff",
+    "composerBorder": "#d9dce1",
+    "composerShadow": "#0c000000",
+    "selection": "#b4d7ff",
+    "shellSurface": "#f1f1f1",
+    "shellBorder": "#d9dce1",
+    "onDanger": "#ffffff"
   }
 }

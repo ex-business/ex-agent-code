@@ -9,8 +9,8 @@ AbstractButton {
     property string tooltip: ""
     property color iconColor: Design.Theme.secondary
     property real iconSize: 17
-    implicitWidth: 32
-    implicitHeight: 32
+    implicitWidth: Design.Theme.metrics.iconButtonSize
+    implicitHeight: Design.Theme.metrics.iconButtonSize
     transform: Design.PressFeedback { button: root }
     hoverEnabled: true
     HoverHandler { cursorShape: Qt.PointingHandCursor; enabled: root.enabled }
@@ -19,7 +19,7 @@ AbstractButton {
     ToolTip.text: tooltip
     ToolTip.delay: 500
     background: Rectangle {
-        radius: 7
+        radius: Design.Theme.controlRadius
         border.color: root.visualFocus ? Design.Theme.secondary : "transparent"
         color: root.down ? Design.Theme.selected : root.hovered ? Design.Theme.hover : "transparent"
     }

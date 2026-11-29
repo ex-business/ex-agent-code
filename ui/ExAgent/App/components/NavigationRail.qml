@@ -5,6 +5,7 @@ import ExAgent.App as Design
 
 Rectangle {
     id: root
+    Design.AppearanceDialog { id: appearanceDialog }
     signal sidebarRequested()
     signal activityRequested()
     signal jumpRequested()
@@ -12,7 +13,7 @@ Rectangle {
     signal browserRequested()
     property int unread: 0
     property int pendingCount: 0
-    color: Design.Theme.dark ? "#242424" : "#f5f5f5"
+    color: Design.Theme.tokens.rail
     ColumnLayout {
         anchors.fill: parent
         anchors.topMargin: 12; anchors.bottomMargin: 10
@@ -44,11 +45,11 @@ Rectangle {
             }
         }
         Item { Layout.fillHeight: true }
-        Design.IconButton { Layout.alignment: Qt.AlignHCenter; iconName: "sun"; tooltip: Design.UiText.get("切换主题"); onClicked: Design.Theme.toggle() }
+        Design.IconButton { Layout.alignment: Qt.AlignHCenter; iconName: "sun"; tooltip: Design.UiText.get("外观设置"); onClicked: appearanceDialog.open() }
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 25; implicitHeight: 25; radius: 13; color: "#2785b5"
-            Text { anchors.centerIn: parent; text: "JH"; color: "white"; font.pixelSize: 9 }
+            implicitWidth: 25; implicitHeight: 25; radius: 13; color: Design.Theme.accent
+            Text { anchors.centerIn: parent; text: "JH"; color: Design.Theme.onAccent; font.pixelSize: 9 }
         }
     }
 }

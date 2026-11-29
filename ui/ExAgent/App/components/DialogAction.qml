@@ -21,11 +21,11 @@ Button {
     contentItem: Text {
         text: action.caption; textFormat: Text.PlainText; font: action.font
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-        color: !action.enabled ? action.palette.placeholderText : action.primary ? action.palette.window : action.destructive ? Design.Theme.danger : action.palette.windowText
+        color: !action.enabled ? action.palette.placeholderText : action.primary ? (action.destructive ? Design.Theme.tokens.onDanger : action.palette.brightText) : action.destructive ? Design.Theme.danger : action.palette.windowText
     }
     background: Rectangle {
-        radius: 6
-        color: action.primary && action.enabled ? (action.destructive ? Design.Theme.danger : action.palette.windowText) : action.quiet && !action.hovered && !action.down ? "transparent" : action.hovered && action.enabled ? action.palette.mid : action.palette.button
+        radius: Design.Theme.controlRadius
+        color: action.primary && action.enabled ? (action.destructive ? Design.Theme.danger : action.palette.accent) : action.quiet && !action.hovered && !action.down ? "transparent" : action.hovered && action.enabled ? action.palette.mid : action.palette.button
         border.color: action.visualFocus ? action.palette.highlight : "transparent"
     }
 }

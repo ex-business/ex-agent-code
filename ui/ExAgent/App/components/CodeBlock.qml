@@ -73,8 +73,8 @@ Rectangle {
     readonly property int lastVisibleLine: Math.min(lines.lineCount, Math.ceil((codeView.contentY + codeView.height) / lineHeight))
     implicitHeight: shell ? codeHeader.height + viewportHeight : Geometry.codeHeight(layoutLineCount, maximumCodeHeight)
     radius: shell || headerContent ? 10 : 18
-    color: shell && Design.Theme.dark ? "#2d2d2d" : Design.Theme.code
-    border.color: shell && Design.Theme.dark ? "#505050" : Design.Theme.border
+    color: shell ? Design.Theme.tokens.shellSurface : Design.Theme.code
+    border.color: shell ? Design.Theme.tokens.shellBorder : Design.Theme.border
     clip: true
     activeFocusOnTab: true
     function selectCode() {
@@ -315,7 +315,7 @@ Rectangle {
                 width: metrics.advanceWidth(row.displayLine.slice(row.selectionFrom, row.selectionTo))
                 height: root.lineHeight
                 visible: row.selectionTo > row.selectionFrom
-                color: Design.Theme.dark ? "#36557b" : "#b4d7ff"
+                color: Design.Theme.tokens.selection
             }
             Text {
                 x: 15

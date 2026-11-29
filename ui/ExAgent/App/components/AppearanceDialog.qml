@@ -1,0 +1,62 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import ExAgent.Chat
+import ExAgent.App as Design
+
+Design.WorkbenchDialog {
+    id: dialog
+    title: "外观设置"
+    sizeClass: Design.WorkbenchDialog.Wide
+    modal: true
+    parent: Overlay.overlay
+    anchors.centerIn: Overlay.overlay
+    standardButtons: Dialog.Close
+    contentItem: ScrollView {
+        clip: true
+        implicitHeight: Math.min(body.implicitHeight, dialog.maximumBodyHeight)
+        contentWidth: availableWidth
+        ColumnLayout {
+            id: body
+            width: parent.width
+            spacing: 18
+            Label { Layout.fillWidth: true; text: Design.UiText.get("选择主题，即时应用于工作台、菜单与弹窗。"); wrapMode: Text.Wrap; color: Design.Theme.secondary }
+            GridLayout {
+                Layout.fillWidth: true
+                uniformCellWidths: true
+                columns: body.width < 460 ? 1 : 2
+                rowSpacing: 12; columnSpacing: 12
+                Repeater {
+                    model: AppearanceRegistry.themes
+                    delegate: Design.AppearanceThemeCard {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        themeData: modelData
+                        selected: AppearanceRegistry.theme === modelData.id
+                        onClicked: AppearanceRegistry.theme = modelData.id
+                    }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border }
+            RowLayout {
+                Layout.fillWidth: true
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 4
+                    Label { text: Design.UiText.get("界面动画"); font.weight: Font.DemiBold }
+                    Label { text: Design.UiText.get("控制按钮反馈与展开动画，关闭后立即切换。"); color: Design.Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                }
+                Design.AppearanceSwitch { checked: AppearanceRegistry.motionEnabled; onToggled: AppearanceRegistry.motionEnabled = checked; Accessible.name: Design.UiText.get("界面动画") }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Label { Layout.fillWidth: true; text: Design.UiText.get("自定义主题"); font.weight: Font.DemiBold }
+                Design.DialogAction { text: Design.UiText.get("打开主题目录"); onClicked: Qt.openUrlExternally(AppearanceRegistry.prepareExtensionDirectory()) }
+                Design.DialogAction { text: Design.UiText.get("重新加载"); onClicked: AppearanceRegistry.reloadThemes() }
+            }
+            Label { Layout.fillWidth: true; text: Design.UiText.get("将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。"); color: Design.Theme.secondary; wrapMode: Text.Wrap }
+            TextEdit { Layout.fillWidth: true; text: AppearanceRegistry.extensionPath; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; font.pixelSize: 11; color: Design.Theme.muted }
+            Label { Layout.fillWidth: true; visible: AppearanceRegistry.warnings.length > 0; text: AppearanceRegistry.warnings.join("\n"); textFormat: Text.PlainText; color: Design.Theme.warning; wrapMode: Text.Wrap }
+        }
+    }
+}

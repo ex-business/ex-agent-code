@@ -38,7 +38,7 @@ qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/s
 qt_add_resources(ex_agent_chat "terminal_hibernation" PREFIX "/terminal-hibernation"
     BASE "plugins/session_history" FILES plugins/session_history/pi_activity.mjs plugins/session_history/pi_hibernation.mjs)
 qt_add_resources(ex_agent_chat "appearance_packs" PREFIX "/appearance" BASE plugins/appearance/packs
-    FILES plugins/appearance/packs/dark.json plugins/appearance/packs/en.json plugins/appearance/packs/light.json plugins/appearance/packs/zh-CN.json)
+    FILES plugins/appearance/packs/design.json plugins/appearance/packs/midnight.json plugins/appearance/packs/paper.json plugins/appearance/packs/dark.json plugins/appearance/packs/en.json plugins/appearance/packs/light.json plugins/appearance/packs/zh-CN.json)
 qt_add_resources(ex_agent_chat design_element_script PREFIX "/design-mode" BASE plugins/design_mode FILES plugins/design_mode/element_probe.js)
 qt_add_qml_module(ex_agent_chat
     URI ExAgent.Chat
@@ -120,7 +120,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/language_services/language_document.h plugins/language_services/language_document.cpp
         plugins/language_services/language_workspace.h plugins/language_services/language_workspace.cpp
         plugins/terminal_settings/terminal_preferences.h plugins/terminal_settings/terminal_preferences.cpp
-        plugins/appearance/appearance_registry.h
+        plugins/appearance/appearance_registry.h plugins/appearance/theme_catalog.h plugins/appearance/theme_catalog.cpp
         plugins/interactive_terminal/terminal_surface.h plugins/interactive_terminal/terminal_surface.cpp
         plugins/interactive_terminal/terminal_links.h plugins/interactive_terminal/terminal_links.cpp
         plugins/interactive_terminal/terminal_search.h plugins/interactive_terminal/terminal_search.cpp

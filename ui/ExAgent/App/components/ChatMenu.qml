@@ -6,6 +6,7 @@ import ExAgent.App as Design
 
 Design.ContextMenu {
     id: root
+    Design.AppearanceDialog { id: appearanceDialog }
     required property ChatController controller
     signal imageSequenceRequested()
     signal consoleRequested()
@@ -74,6 +75,7 @@ Design.ContextMenu {
         onTriggered: root.controller.cancelInternalTask()
     }
     MenuSeparator {}
+    Design.ContextMenuItem { text: Design.UiText.get("外观设置…"); iconName: "sun"; onTriggered: appearanceDialog.open() }
     Design.ContextMenu {
         id: themeMenu
         title: Design.UiText.get("主题")
@@ -81,7 +83,7 @@ Design.ContextMenu {
             model: AppearanceRegistry.themes
             delegate: Design.ContextMenuItem {
                 required property var modelData
-                text: (AppearanceRegistry.theme === modelData.id ? "✓  " : "") + modelData.name
+                text: (AppearanceRegistry.theme === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
                 onTriggered: AppearanceRegistry.theme = modelData.id
             }
             onObjectAdded: (index, item) => themeMenu.insertItem(index, item)
@@ -95,7 +97,7 @@ Design.ContextMenu {
             model: AppearanceRegistry.languages
             delegate: Design.ContextMenuItem {
                 required property var modelData
-                text: (AppearanceRegistry.language === modelData.id ? "✓  " : "") + modelData.name
+                text: (AppearanceRegistry.language === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
                 onTriggered: AppearanceRegistry.language = modelData.id
             }
             onObjectAdded: (index, item) => languageMenu.insertItem(index, item)

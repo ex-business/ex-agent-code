@@ -32,9 +32,9 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: inputColumn.implicitHeight + 20
         radius: 24
-        color: Design.Theme.dark ? Design.Theme.surface : "#ffffff"
+        color: Design.Theme.tokens.composer
         border.width: 1
-        border.color: editor.activeFocus ? (Design.Theme.dark ? "#4b4b4b" : "#dedee0") : Design.Theme.border
+        border.color: editor.activeFocus ? Design.Theme.tokens.composerBorder : Design.Theme.border
         // 阴影独立于聊天视口，使用解析圆角阴影，不对消息列表做离屏模糊。
         RectangularShadow {
             anchors.fill: parent
@@ -42,7 +42,7 @@ ColumnLayout {
             radius: composerSurface.radius
             blur: 24
             offset: Qt.vector2d(0, 3)
-            color: Design.Theme.dark ? "#22000000" : "#0c000000"
+            color: Design.Theme.tokens.composerShadow
         }
         ColumnLayout {
             id: inputColumn
@@ -75,7 +75,7 @@ ColumnLayout {
                     onActiveFocusChanged: if (activeFocus) SelectionCoordinator.activate(null)
                     objectName: "chatComposer"
                     placeholderText: root.controller.agent.terminalAgent ? (root.controller.agent.nativeAvailable ? Design.UiText.get("发送给") + " " + root.controller.agent.terminalAgent : Design.UiText.get("在终端中继续此会话，输入内容保留为草稿")) : root.controller.agent.account === 3 ? "向 OpenAI API Agent 发送消息" : "向 Codex 发送消息"
-                    placeholderTextColor: Design.Theme.dark ? Design.Theme.muted : "#c4c4c4"
+                    placeholderTextColor: Design.Theme.muted
                     text: root.controller.draft
                     color: Design.Theme.text
                     selectionColor: Design.Theme.selected

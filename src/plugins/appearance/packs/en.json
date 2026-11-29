@@ -799,6 +799,18 @@
     "发送意图已保存，结果待核对；不会重复执行。": "Send intent saved; result is unconfirmed. The task will not be replayed.",
     "已保存在会话中": "Saved in this chat",
     "文件附件": "File attachment",
-    "共享附件": "Shared attachment"
+    "共享附件": "Shared attachment",
+    "简洁浅色": "Clean light",
+    "石墨深色": "Graphite",
+    "午夜蓝": "Midnight",
+    "暖纸色": "Warm paper",
+    "外观设置": "Appearance",
+    "外观设置…": "Appearance…",
+    "选择主题，即时应用于工作台、菜单与弹窗。": "Choose a theme. Changes apply immediately to the workbench, menus and dialogs.",
+    "界面动画": "Interface motion",
+    "控制按钮反馈与展开动画，关闭后立即切换。": "Animate button feedback and disclosure. Disable for instant transitions.",
+    "自定义主题": "Custom themes",
+    "打开主题目录": "Open theme folder",
+    "将 JSON 主题包放入此目录后重新加载。支持配色、字体、控件尺寸与动画时长。": "Add JSON theme packs to this folder, then reload. Configure colors, fonts, control sizes and motion duration."
   }
 }

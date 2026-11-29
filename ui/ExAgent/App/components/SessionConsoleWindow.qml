@@ -33,7 +33,7 @@ Window {
     signal historyChatRequested(var source)
     required property AgentController agent
     title: "Agent 历史与终端"
-    color: "#11151b"
+    color: Design.Theme.terminalTokens.background
     width: 960; height: 630
     minimumWidth: 610; minimumHeight: 390
     property bool historyOpen: false
@@ -108,7 +108,7 @@ Window {
         id: split
         anchors.fill: parent
         anchors.margins: 14
-        handle: Rectangle { implicitWidth: 12; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: parent.height; color: "#313a45" } }
+        handle: Rectangle { implicitWidth: 12; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: parent.height; color: Design.Theme.terminalTokens.border } }
         ColumnLayout {
             id: leftPane
             visible: root.historyOpen
@@ -117,21 +117,21 @@ Window {
             spacing: 7
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: "会话历史"; font.pixelSize: 16; font.bold: true; color: "#e8edf4"; Layout.fillWidth: true }
+                Label { text: "会话历史"; font.pixelSize: 16; font.bold: true; color: Design.Theme.terminalTokens.text; Layout.fillWidth: true }
                 Design.IconButton { iconName: "refresh"; tooltip: "刷新会话历史"; onClicked: consoleModel.scan(scope.checked ? "" : root.workspace) }
             }
             TerminalAction { darkChrome: true; id: scope; glyph: "folder"; checkable: true; text: checked ? "全部工作区" : "当前工作区"; onClicked: consoleModel.scan(checked ? "" : root.workspace) }
             ListView {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true; model: consoleModel.history
-                Label { visible: parent.count === 0; anchors.top: parent.top; anchors.topMargin: 16; text: "暂无可续接的会话"; color: "#8996a6"; font.pixelSize: 12 }
+                Label { visible: parent.count === 0; anchors.top: parent.top; anchors.topMargin: 16; text: "暂无可续接的会话"; color: Design.Theme.terminalTokens.muted; font.pixelSize: 12 }
                 delegate: ItemDelegate {
                     id: row
                     required property var modelData
                     required property int index
                     width: ListView.view.width
-                    contentItem: Text { text: row.text; color: row.enabled ? "#d5deea" : "#8996a6"; elide: Text.ElideMiddle; font.pixelSize: 12 }
-                    background: Rectangle { radius: 6; color: row.hovered ? "#29313c" : "transparent" }
+                    contentItem: Text { text: row.text; color: row.enabled ? Design.Theme.terminalTokens.text : Design.Theme.terminalTokens.muted; elide: Text.ElideMiddle; font.pixelSize: 12 }
+                    background: Rectangle { radius: 6; color: row.hovered ? Design.Theme.terminalTokens.hover : "transparent" }
                     text: modelData.agent + " · " + modelData.id.slice(0,8) + "\n" + modelData.cwd
                     enabled: true
                     ToolTip.visible: hovered
@@ -139,7 +139,7 @@ Window {
                     onClicked: root.historyChatRequested(modelData)
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#313a45" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.terminalTokens.border }
             TerminalAction { darkChrome: true; glyph: "activity"; text: "Agent 活动与仓库记忆"; enabled: !!root.workspace; onClicked: activityDialog.open() }
             TerminalAction { darkChrome: true; glyph: "clock"; checkable: true;
                 text: "后台 Pi 自动休眠"
@@ -148,14 +148,14 @@ Window {
             }
             RowLayout {
                 visible: consoleModel.hibernationEnabled
-                Label { text: "空闲分钟"; color: "#bec8d6" }
+                Label { text: "空闲分钟"; color: Design.Theme.terminalTokens.secondary }
                 SpinBox {
-                    palette.text: "#e8edf4"
-                    palette.buttonText: "#e8edf4"
-                    palette.base: "#171c23"
-                    palette.button: "#303843"
-                    palette.mid: "#424c59"
-                    background: Rectangle { radius: 6; color: "#171c23"; border.color: "#424c59" }
+                    palette.text: Design.Theme.terminalTokens.text
+                    palette.buttonText: Design.Theme.terminalTokens.text
+                    palette.base: Design.Theme.terminalTokens.panelBase
+                    palette.button: Design.Theme.terminalTokens.panelButton
+                    palette.mid: Design.Theme.terminalTokens.panelMid
+                    background: Rectangle { radius: 6; color: Design.Theme.terminalTokens.panelBase; border.color: Design.Theme.terminalTokens.panelMid }
                     from: 1; to: 1440; editable: true; value: consoleModel.idleMinutes
                     onValueModified: consoleModel.configureHibernation(true,value)
                 }
@@ -167,12 +167,12 @@ Window {
             RowLayout {
                 Layout.fillWidth: true
                 TerminalAction { darkChrome: true; glyph: "sidebar"; text: "历史"; checked: root.historyOpen; onClicked: root.historyOpen = !root.historyOpen }
-                Rectangle { implicitWidth: 1; implicitHeight: 16; color: "#313a45" }
-                Label { text: "终端"; font.bold: true; font.pixelSize: 18; color: "#e8edf4"; Layout.fillWidth: true }
+                Rectangle { implicitWidth: 1; implicitHeight: 16; color: Design.Theme.terminalTokens.border }
+                Label { text: "终端"; font.bold: true; font.pixelSize: 18; color: Design.Theme.terminalTokens.text; Layout.fillWidth: true }
                 TerminalAction { darkChrome: true; glyph: "activity"; text: "启动 Agent"; onClicked: launcher.open() }
                 TerminalAction { darkChrome: true; glyph: "plus"; primary: true; text: Design.UiText.get("新终端"); onClicked: consoleModel.shell(root.workspace) }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#2b333f" }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.terminalTokens.border }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
@@ -263,7 +263,7 @@ Window {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 TextArea {
                     id: output
-                    color: "#dbe4ef"; padding: 12; background: Rectangle { radius: 8; color: "#191d24" }
+                    color: Design.Theme.terminalTokens.text; padding: 12; background: Rectangle { radius: 8; color: Design.Theme.terminalTokens.code }
                     text: consoleModel.current.text || ""
                     readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText
                     font.family: "Menlo"; font.pixelSize: 12
@@ -271,7 +271,7 @@ Window {
                 }
             }
             Label {
-                Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#9ba7b5"; font.pixelSize: 11
+                Layout.fillWidth: true; elide: Text.ElideMiddle; color: Design.Theme.terminalTokens.secondary; font.pixelSize: 11
                 text: consoleModel.selected < 0 ? "选择历史会话，或新建终端"
                     : (consoleModel.current.state === 1 ? "运行中 · PID " + consoleModel.current.pid
                     : consoleModel.current.state === SessionConsole.Sleeping ? "已休眠 · 已保存画面"
@@ -280,8 +280,8 @@ Window {
             Label { visible: !!text; text: consoleModel.error; Layout.fillWidth: true; wrapMode: Text.Wrap }
             TextField {
                 id: input
-                color: "#e4eaf2"; placeholderTextColor: "#8d9baa"
-                background: Rectangle { radius: 7; color: "#202732"; border.color: input.activeFocus ? "#7c96ad" : "#313a45" }
+                color: Design.Theme.terminalTokens.text; placeholderTextColor: Design.Theme.terminalTokens.muted
+                background: Rectangle { radius: 7; color: Design.Theme.terminalTokens.surface; border.color: input.activeFocus ? Design.Theme.terminalTokens.panelHighlight : Design.Theme.terminalTokens.border }
                 visible: !paneSplit.visible
                 readonly property string terminalId: consoleModel.current.id || ""
                 onTerminalIdChanged: text = consoleModel.draft(terminalId)

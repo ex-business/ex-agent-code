@@ -12,12 +12,13 @@ Menu {
     margins: 10
     overlap: 0
     implicitWidth: 252
-    font.pixelSize: 13
+    font.pixelSize: Design.Theme.bodySize
+    font.family: Design.Theme.font
     background: Rectangle {
-        radius: 12
-        color: Design.Theme.dark ? "#292929" : "#ffffff"
-        border.color: Design.Theme.dark ? "#464646" : "#e5e5e5"
-        RectangularShadow { anchors.fill: parent; z: -1; radius: 12; blur: 24; offset: Qt.vector2d(0, 6); color: "#22000000" }
+        radius: Design.Theme.metrics.menuRadius
+        color: Design.Theme.tokens.menuSurface
+        border.color: Design.Theme.tokens.menuBorder
+        RectangularShadow { anchors.fill: parent; z: -1; radius: Design.Theme.metrics.menuRadius; blur: 24; offset: Qt.vector2d(0, 6); color: Design.Theme.tokens.shadow }
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Design.Theme.pressDuration } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Design.Theme.pressDuration } }

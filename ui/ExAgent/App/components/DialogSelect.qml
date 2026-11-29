@@ -7,7 +7,7 @@ ComboBox {
     id: select
     // 翻译只影响显示文本，保持模型索引和未保存的选择。
     property bool translateOptions: false
-    implicitHeight: 36
+    implicitHeight: Design.Theme.controlHeight
     leftPadding: 11
     rightPadding: 32
     contentItem: TextField {
@@ -24,13 +24,13 @@ ComboBox {
         width: 14; height: 14; x: select.width - width - 11; y: (select.height - height) / 2
     }
     background: Rectangle {
-        radius: 6; color: select.palette.base
+        radius: Design.Theme.controlRadius; color: select.palette.base
         border.color: select.visualFocus || select.popup.visible ? select.palette.highlight : select.palette.mid
     }
     popup: Popup {
         y: select.height + 4; width: select.width; padding: 4
         implicitHeight: Math.min(contentView.contentHeight + 8, 200)
-        background: Rectangle { radius: 7; color: select.palette.window; border.color: select.palette.mid }
+        background: Rectangle { radius: Design.Theme.controlRadius; color: select.palette.window; border.color: select.palette.mid }
         contentItem: ListView {
             id: contentView
             clip: true; model: select.popup.visible ? select.delegateModel : null
