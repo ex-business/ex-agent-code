@@ -24,6 +24,15 @@ Design.WorkbenchDialog {
             width: parent.width
             spacing: 18
             Label { Layout.fillWidth: true; text: Design.UiText.get("选择主题，即时应用于工作台、菜单与弹窗。"); wrapMode: Text.Wrap; color: Design.Theme.secondary }
+            Label { text: Design.UiText.get("界面语言"); font.weight: Font.DemiBold }
+            Design.DialogSelect {
+                Layout.fillWidth: true
+                model: AppearanceRegistry.languages.map(item => item.name)
+                translateOptions: true
+                currentIndex: AppearanceRegistry.languages.findIndex(item => item.id === AppearanceRegistry.language)
+                Accessible.name: Design.UiText.get("界面语言")
+                onActivated: if (AppearanceRegistry.languages[currentIndex]) AppearanceRegistry.language = AppearanceRegistry.languages[currentIndex].id
+            }
             GridLayout {
                 Layout.fillWidth: true
                 uniformCellWidths: true

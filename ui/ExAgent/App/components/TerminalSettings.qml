@@ -22,7 +22,7 @@ WorkbenchDialog {
         onCancelled: root.reject()
         onPrimaryRequested: {
             const error=TerminalPreferences.save(shell.text,args.text,commands.text)
-            if (error) feedback.text=error
+            if (error) feedback.sourceText=error
             else root.accept()
         }
     }
@@ -30,33 +30,39 @@ WorkbenchDialog {
         shell.text=TerminalPreferences.values.shell
         args.text=TerminalPreferences.values.arguments
         commands.text=TerminalPreferences.values.commands
-        feedback.text=""
+        feedback.sourceText=""
     }
-    contentItem: ColumnLayout {
+    contentItem: ScrollView {
+        clip: true; contentWidth: availableWidth
+        implicitHeight: Math.min(body.implicitHeight,root.maximumBodyHeight)
+        ColumnLayout {
+        id: body
+        width: parent.width
         spacing: 10
-        Label { text: "Shell 可执行文件" }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("Shell 可执行文件") }
         DialogInput { id: shell; Layout.fillWidth: true; placeholderText: "/bin/zsh" }
-        Label { text: "启动参数 · 每行一个，应用于新终端" }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("启动参数 · 每行一个，应用于新终端") }
         ScrollView {
             Layout.fillWidth: true; Layout.preferredHeight: 64
             TextArea { id: args; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; selectByMouse: true; font.family: Design.Theme.monoFont; font.pixelSize: 12; color: root.bodyColor; background: Rectangle { color: root.fieldColor; radius: 6 } }
         }
-        Label { text: "快速命令 · 每行一条，选择后填入终端" }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("快速命令 · 每行一条，选择后填入终端") }
         ScrollView {
             Layout.fillWidth: true; Layout.preferredHeight: 100
             TextArea { id: commands; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; selectByMouse: true; font.family: Design.Theme.monoFont; font.pixelSize: 12; color: root.bodyColor; background: Rectangle { color: root.fieldColor; radius: 6 } }
         }
         RowLayout {
             DialogSelect { id: format; model: ["Ghostty", "Warp YAML"]; Layout.fillWidth: true }
-            DialogAction { text: "导入主题"; onClicked: picker.open() }
-            DialogAction { text: "恢复默认"; onClicked: TerminalPreferences.resetTheme() }
+            DialogAction { text: Design.UiText.get("导入主题"); onClicked: picker.open() }
+            DialogAction { text: Design.UiText.get("恢复默认"); onClicked: TerminalPreferences.resetTheme() }
         }
-        Label { id: feedback; Layout.fillWidth: true; visible: !!text; wrapMode: Text.Wrap; color: root.secondaryColor }
-        Label { text: "⌘C / ⌘V 复制粘贴 · ⌘← / → 行首行尾 · ⌥← / → 按词移动"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.secondaryColor; font.pixelSize: 12 }
+        Label { id: feedback; property string sourceText: ""; text: Design.UiText.get(sourceText); Layout.fillWidth: true; visible: !!text; wrapMode: Text.Wrap; color: root.secondaryColor }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("⌘C / ⌘V 复制粘贴 · ⌘← / → 行首行尾 · ⌥← / → 按词移动"); color: root.secondaryColor; font.pixelSize: 12 }
+    }
     }
     FileDialog {
         id: picker
-        title: "导入终端主题"
-        onAccepted: feedback.text=TerminalPreferences.importTheme(selectedFile,format.currentIndex) || "主题已应用"
+        title: Design.UiText.get("导入终端主题")
+        onAccepted: feedback.sourceText=TerminalPreferences.importTheme(selectedFile,format.currentIndex) || "主题已应用"
     }
 }

@@ -45,6 +45,6 @@ ColumnLayout {
             }
         }
     }
-    Label { Layout.fillWidth: true; visible: AppearanceRegistry.configurationError.length > 0; text: AppearanceRegistry.configurationError; color: Design.Theme.warning; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+    Label { Layout.fillWidth: true; visible: AppearanceRegistry.configurationError.length > 0; text: Design.UiText.get(AppearanceRegistry.configurationError); color: Design.Theme.warning; wrapMode: Text.Wrap; textFormat: Text.PlainText }
     Design.DialogAction { text: Design.UiText.get("恢复主题默认尺寸与时长"); onClicked: AppearanceRegistry.resetMetrics() }
 }

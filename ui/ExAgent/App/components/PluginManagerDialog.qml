@@ -19,6 +19,13 @@ WorkbenchDialog {
     standardButtons: Dialog.Close
     property var entries: []
     property string cursor
+    property var parameterFailure: null
+    onErrorTextChanged: parameterFailure = null
+    function visibleError() {
+        if (!parameterFailure) return Design.UiText.error(errorText)
+        const value = parameterFailure
+        return Design.UiText.get("命令参数必须是 JSON 对象") + ": " + Design.UiText.get(value.message) + (value.line ? " · " + Design.UiText.format("行 %1，列 %2", [value.line,value.column]) : "")
+    }
     property string errorText
     function api(action, params) {
         const response = root.pluginService.operate(action, params || {})
@@ -86,7 +93,7 @@ WorkbenchDialog {
             if (pendingRequest) {
                 const result = root.api("cancel-acquisition", {id: pendingRequest})
                 if (result && result.cancelled === 0 && result.state === 3)
-                    root.errorText = Design.UiText.get("安装已完成，插件仍保持待授权。")
+                    root.errorText = "安装已完成，插件仍保持待授权。"
             }
             pendingRequest = ""
         }
@@ -98,7 +105,7 @@ WorkbenchDialog {
                 if (result.state >= 3) {
                     review.pendingRequest = ""
                     if (result.state === 3) review.close()
-                    else root.errorText = result.error || Design.UiText.get("插件安装失败")
+                    else root.errorText = result.error || "插件安装失败"
                 }
             }
         }
@@ -109,8 +116,8 @@ WorkbenchDialog {
             ColumnLayout {
                 id: reviewBody
                 width: review.availableWidth
-            Label { text: (review.manifest.name || "") + " · " + (review.manifest.version || ""); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            Label { text: review.manifest.description || ""; textFormat: Text.PlainText; visible: !!text; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { text: Design.UiText.get(review.manifest.name || "") + " · " + (review.manifest.version || ""); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { text: Design.UiText.get(review.manifest.description || ""); textFormat: Text.PlainText; visible: !!text; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { text: Design.UiText.get("声明的宿主能力"); color: Design.Theme.secondary }
             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary; text: Design.UiText.get("能力权限等同对应宿主方法；批准后仍沿用该方法原有的工作区权限与审批。") }
             Label { text: (review.manifest.capabilities || []).join("\n") || Design.UiText.get("静态数据贡献"); textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
@@ -126,7 +133,7 @@ WorkbenchDialog {
                     }
                 }
             }
-            Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { visible: !!root.errorText; text: root.visibleError(); textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
     }
@@ -181,7 +188,7 @@ WorkbenchDialog {
                 model: commandView.commands.map(c => c.id)
                 onCurrentIndexChanged: parameters.text = JSON.stringify(commandView.commands[currentIndex]?.params || {})
             }
-            Label { text: commandView.commands[command.currentIndex]?.title || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { text: Design.UiText.get(commandView.commands[command.currentIndex]?.title || ""); textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
             DialogTextArea { id: parameters; Layout.fillWidth: true; Layout.preferredHeight: 140; placeholderText: Design.UiText.get("命令参数（JSON 对象）") }
             DialogAction {
                 text: Design.UiText.get("执行命令"); enabled: command.currentIndex >= 0; primary: true
@@ -197,11 +204,12 @@ WorkbenchDialog {
                         const position = match ? Number(match[1]) : 0
                         parameters.locateError(position)
                         const before = parameters.text.slice(0, position).split("\n")
-                        root.errorText = Design.UiText.get("命令参数必须是 JSON 对象") + "：" + e.message + (match ? " · 行 " + before.length + "，列 " + (before[before.length-1].length+1) : "")
+                        root.errorText = "命令参数必须是 JSON 对象"
+                        root.parameterFailure = {message:e.message,line:match ? before.length : 0,column:match ? before[before.length-1].length+1 : 0}
                     }
                 }
             }
-            Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { visible: !!root.errorText; text: root.visibleError(); textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
             Design.CodeBlock {
                 Layout.fillWidth: true; visible: !!commandView.resultText
                 code: commandView.resultText; language: "json"; controller: root.controller
@@ -216,7 +224,7 @@ WorkbenchDialog {
             DialogAction { text: Design.UiText.get("Git／插件目录…"); onClicked: sources.begin() }
             DialogAction { text: Design.UiText.get("安装或升级…"); onClicked: folder.open() }
         }
-        Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Label { visible: !!root.errorText; text: root.visibleError(); textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
         ListView {
             Layout.fillWidth: true; Layout.preferredHeight: Math.min(400, root.maximumBodyHeight - 90, Math.max(120, contentHeight))
             id: pluginList
@@ -233,7 +241,7 @@ WorkbenchDialog {
                 id: row
                 required property var modelData
                 width: ListView.view.width - 14
-                Label { text: row.modelData.name + " · " + row.modelData.version; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Label { text: Design.UiText.get(row.modelData.name) + " · " + row.modelData.version; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Label { text: row.modelData.id + " · " + Design.UiText.get(["待授权", "已启用", "已禁用"][row.modelData.state]); textFormat: Text.PlainText; color: Design.Theme.secondary }
                 Label { text: row.modelData.capabilities.join(" · ") || Design.UiText.get("静态数据贡献"); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
                 Flow {
@@ -256,7 +264,7 @@ WorkbenchDialog {
                                     else root.errorText=root.pluginService.viewError
                                 }
                                 else if (panel) { panelView.pluginId = row.modelData.id; panelView.versionHash = row.modelData.hash; panelView.body = panel.text; panelView.panels = result.items; panelView.open() }
-                            } else root.errorText = Design.UiText.get("此插件没有静态面板")
+                            } else root.errorText = "此插件没有静态面板"
                         }
                     }
                     DialogAction {
