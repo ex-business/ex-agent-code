@@ -74,6 +74,7 @@ public:
     QObject *bots() const { return m_bots.data(); }
     void setBots(QObject *value);
     const ChatMessage *conversationMessage(const QString &session, const QString &message, QString *error) const;
+    QString publishSharedAttachment(const QString &session, const QString &message, const QVariantMap &attachment, QString *error);
     QString conversationDirectory(const QString &session) const;
     bool projectInUse(const QString &project) const;
     QJsonObject conversationSnapshot(const QString &session, const QString &before, QString *error) const;

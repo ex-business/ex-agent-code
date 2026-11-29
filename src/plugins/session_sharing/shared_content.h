@@ -9,10 +9,12 @@ public:
   explicit SharedContent(ChatController &chat) : m_chat(chat) {}
   QJsonObject text(const QString &session, const QJsonObject &params,
                    QString *error) const;
+  QJsonObject attachment(const QString &session, const QJsonObject &params, QString *error);
   QJsonObject image(const QString &session, const QJsonObject &params,
                     QString *error);
 
 private:
+  QJsonObject readAsset(const QString &, const QJsonObject &, QString *, bool generic);
   struct ImageSnapshot {
     QByteArray bytes;
     QString type;

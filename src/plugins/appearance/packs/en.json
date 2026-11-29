@@ -796,6 +796,9 @@
     "发送到配对的远程会话": "Send to the paired remote conversation",
     "核对并重试": "Check and retry",
     "发送结果待核对，重试沿用同一消息标识。": "Send result is unconfirmed. Retrying uses the same message ID.",
-    "发送意图已保存，结果待核对；不会重复执行。": "Send intent saved; result is unconfirmed. The task will not be replayed."
+    "发送意图已保存，结果待核对；不会重复执行。": "Send intent saved; result is unconfirmed. The task will not be replayed.",
+    "已保存在会话中": "Saved in this chat",
+    "文件附件": "File attachment",
+    "共享附件": "Shared attachment"
   }
 }

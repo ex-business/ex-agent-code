@@ -1,5 +1,6 @@
 #pragma once
 #include "http_server.h"
+#include "plugins/session_sharing/attachment_upload.h"
 #include "plugins/session_sharing/shared_content.h"
 #include "plugins/workbench_control/control_host.h"
 namespace exagent::mobile {
@@ -20,6 +21,7 @@ class Service final : public QObject {
     control::Host &m_host;
     HttpServer m_server;
     sharing::SharedContent m_content;
+    sharing::AttachmentUpload m_uploads;
     QString m_file;
     QJsonObject m_data;
     QJsonObject m_appearance;

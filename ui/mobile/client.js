@@ -2,6 +2,7 @@
 import {t,syncAppearance,applyAppearance} from './appearance.js';
 import {projectFeed} from './feed.js';
 import {extraContent,clearContent} from './content.js';
+import {setupUpload} from './attachments.js';
 let feedCursor=null, feedRequest=null, feedMore=false;
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('exMobileToken') || '', older = '', running = 0, scope = 1, timer, backoff = 2000, pending = null;
@@ -37,7 +38,8 @@ async function api(path, body, authenticated = true, timeout = 10000) {
   return value;
 }
 function logout() { clearContent();feedCursor=null; authEpoch++; windowEpoch++; browsing=false; older=""; clearTimeout(timer); token = ''; messages.clear(); $('messages').replaceChildren(); localStorage.removeItem('exMobileToken'); connected(false); status(t('连接已失效，请在桌面重新配对')); }
-function controls() { $('control').hidden=!sharing || scope!==2; $('control').textContent=t(sharing?.canSend===1?'交还控制权':'申请控制权'); $('draft').readOnly = !!pending || sending || (scope !== 2 || (sharing && sharing.canSend !== 1)); $('send').disabled = sending || scope !== 2 || (!pending && ((sharing && sharing.canSend !== 1) || running === 1 || !$('draft').value.trim())); $('send').textContent = pending ? t('核对发送') : t('发送'); $('latest').hidden=!browsing; $('scope').textContent = scope === 2 ? (running === 1 ? t('桌面正在运行') : t('允许发送 · 沿用桌面权限')) : t('只读访问'); if(sharing && scope===2)$('scope').textContent=t(sharing.canSend===1?'你正在控制 · 桌面可随时收回':'共享观看 · 发送需桌面交接'); }
+let updateUploads=()=>{};
+function controls() { updateUploads(); $('control').hidden=!sharing || scope!==2; $('control').textContent=t(sharing?.canSend===1?'交还控制权':'申请控制权'); $('draft').readOnly = !!pending || sending || (scope !== 2 || (sharing && sharing.canSend !== 1)); $('send').disabled = sending || scope !== 2 || (!pending && ((sharing && sharing.canSend !== 1) || running === 1 || !$('draft').value.trim())); $('send').textContent = pending ? t('核对发送') : t('发送'); $('latest').hidden=!browsing; $('scope').textContent = scope === 2 ? (running === 1 ? t('桌面正在运行') : t('允许发送 · 沿用桌面权限')) : t('只读访问'); if(sharing && scope===2)$('scope').textContent=t(sharing.canSend===1?'你正在控制 · 桌面可随时收回':'共享观看 · 发送需桌面交接'); }
 function content(article, text) {
   const parts = text.split(/```[^\n]*\n/);
   if (parts.length === 1) { const p = document.createElement('p'); p.textContent = text; article.append(p); return; }
@@ -159,4 +161,5 @@ $('control').onclick = async () => {
 };
 addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)poll();});
 $('disconnect').onclick = logout;
+updateUploads=setupUpload(api,()=>!!token&&!pairingOffer&&!pending&&!sending&&scope===2&&(!sharing||sharing.canSend===1),()=>deviceId,status,()=>snapshot());
 syncAppearance().catch(()=>{}).finally(()=>{controls();if(token&&!offered)poll();});

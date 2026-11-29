@@ -61,7 +61,8 @@ QJsonArray attachmentSummary(const ChatMessage &message) {
     if (conversationImagePath("", a.value("asset").toString()).isEmpty())
       continue;
     items.append(QJsonObject{{"index", int(i)},
-                             {"name", a.value("name").toString().left(160)}});
+                             {"name", a.value("name").toString().left(160)},
+                             {"kind", a.value("kind",1).toInt()}, {"size",a.value("size").toLongLong()}});
   }
   return items;
 }
@@ -101,8 +102,10 @@ QJsonObject SharedContent::text(const QString &session, const QJsonObject &p,
           {"total", m->content.size()},
           {"next", end < m->content.size() ? QJsonValue(end) : QJsonValue()}};
 }
-QJsonObject SharedContent::image(const QString &session, const QJsonObject &p,
-                                 QString *error) {
+QJsonObject SharedContent::image(const QString &session,const QJsonObject &p,QString *error){return readAsset(session,p,error,false);}
+QJsonObject SharedContent::attachment(const QString &session,const QJsonObject &p,QString *error){return readAsset(session,p,error,true);}
+QJsonObject SharedContent::readAsset(const QString &session, const QJsonObject &p,
+                                 QString *error, bool generic) {
   if (!fields(p, {"message", "revision", "index", "offset", "version"}) ||
       !p["message"].isString() || !p["revision"].isString() ||
       !number(p["index"], 15) || !number(p["offset"], 20 * 1024 * 1024) ||
@@ -129,13 +132,13 @@ QJsonObject SharedContent::image(const QString &session, const QJsonObject &p,
   // 历史本机URL、包外引用、符号链接跳转和非持久附件均不开放。
   if (path.isEmpty() || canonicalRoot.isEmpty() || canonical != path ||
       !canonical.startsWith(canonicalRoot + "/") || !info.isFile() ||
-      info.size() <= 0 || info.size() > 20 * 1024 * 1024) {
+      (info.size() == 0 && !generic) || info.size() > 20 * 1024 * 1024) {
     *error = QStringLiteral("图片尚未保存在此会话内或无法读取。");
     return {};
   }
   const auto asset = a.value("asset").toString();
   const auto key = QString::fromUtf8(
-      QJsonDocument(QJsonArray{session, m->id, p["revision"], index})
+      QJsonDocument(QJsonArray{session, m->id, p["revision"], index, generic})
           .toJson(QJsonDocument::Compact));
   if (m_failures.contains(key)) {
     if (QDateTime::currentMSecsSinceEpoch() - m_failures[key].second < 2000) {
@@ -182,11 +185,11 @@ QJsonObject SharedContent::image(const QString &session, const QJsonObject &p,
                   ImageSnapshot{bytes, r.value("type").toString(), ++m_reads});
             });
     // 文件读取、格式检查和完整摘要校验均在后台；发布不可变快照，分段不依赖mtime。
-    watch->setFuture(QtConcurrent::run([path, asset]() -> QVariantMap {
+    watch->setFuture(QtConcurrent::run([path, asset, generic]() -> QVariantMap {
       QFile f(path);
       const QFileInfo initial(path);
       if (initial.canonicalFilePath() != path || !f.open(QIODevice::ReadOnly) ||
-          f.size() <= 0 || f.size() > 20 * 1024 * 1024)
+          (f.size() == 0 && !generic) || f.size() > 20 * 1024 * 1024)
         return {{"error", QStringLiteral("无法读取会话图片。")}};
       const auto bytes = f.read(20 * 1024 * 1024 + 1);
       if (bytes.size() != initial.size() ||
@@ -194,6 +197,7 @@ QJsonObject SharedContent::image(const QString &session, const QJsonObject &p,
               QCryptographicHash::hash(bytes, QCryptographicHash::Sha256)
                   .toHex()) != asset)
         return {{"error", QStringLiteral("图片内容与会话摘要不一致。")}};
+      if(generic)return {{"bytes",bytes},{"type",QStringLiteral("application/octet-stream")}};
       QBuffer buffer;
       buffer.setData(bytes);
       buffer.open(QIODevice::ReadOnly);

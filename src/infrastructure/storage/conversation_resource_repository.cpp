@@ -118,6 +118,15 @@ QList<ChatMessage> ConversationResourceRepository::page(const ConversationResour
             const auto imagePath = QFileInfo(attachmentRoot + '/' + attachment.value("path").toString()).canonicalFilePath();
             // 图片只能来自同一会话目录；限制尺寸，缩略图不解码任意大文件。
             if (imagePath.isEmpty() || !imagePath.startsWith(attachmentRoot + '/') || QFileInfo(imagePath).size() > 20 * 1024 * 1024) continue;
+            if (attachment.value("kind", 1).toInt() == 2) {
+                // 普通文件只展示附件元数据，读取与转移时另行校验原始字节。
+                if (!QFileInfo(imagePath).isFile()) continue;
+                attachment.insert("url", QUrl::fromLocalFile(imagePath).toString());
+                attachment.insert("size", QFileInfo(imagePath).size());
+                if (attachment.value("name").toString().isEmpty()) attachment.insert("name", QFileInfo(imagePath).fileName());
+                message.attachments.append(attachment);
+                continue;
+            }
             QImageReader reader(imagePath);
             const auto size = reader.size();
             if (!reader.canRead() || !size.isValid() || size.width() > 16384 || size.height() > 16384

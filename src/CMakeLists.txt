@@ -33,7 +33,7 @@ qt_add_resources(ex_agent_chat calendar_vendor_licenses PREFIX "/automation/lice
 qt_add_resources(ex_agent_chat calendar_licenses PREFIX "/automation/licenses" BASE plugins/automation/licenses FILES plugins/automation/licenses/MPL-2.0.txt plugins/automation/licenses/libical-notice.txt)
 target_include_directories(ex_agent_chat PRIVATE "${ex_libical_BINARY_DIR}/src" "${ex_libical_BINARY_DIR}/src/libical" "${ex_libical_SOURCE_DIR}/src/libical")
 qt_add_resources(ex_agent_chat notebook_kernel PREFIX "/notebook" BASE plugins/workspace_viewers/notebook FILES plugins/workspace_viewers/notebook/kernel_bridge.py)
-qt_add_resources(ex_agent_chat mobile_client PREFIX "/mobile" BASE "${CMAKE_SOURCE_DIR}/ui/mobile" FILES "${CMAKE_SOURCE_DIR}/ui/mobile/index.html" "${CMAKE_SOURCE_DIR}/ui/mobile/client.js" "${CMAKE_SOURCE_DIR}/ui/mobile/style.css" "${CMAKE_SOURCE_DIR}/ui/mobile/appearance.js" "${CMAKE_SOURCE_DIR}/ui/mobile/feed.js" "${CMAKE_SOURCE_DIR}/ui/mobile/content.js")
+qt_add_resources(ex_agent_chat mobile_client PREFIX "/mobile" BASE "${CMAKE_SOURCE_DIR}/ui/mobile" FILES "${CMAKE_SOURCE_DIR}/ui/mobile/index.html" "${CMAKE_SOURCE_DIR}/ui/mobile/client.js" "${CMAKE_SOURCE_DIR}/ui/mobile/style.css" "${CMAKE_SOURCE_DIR}/ui/mobile/appearance.js" "${CMAKE_SOURCE_DIR}/ui/mobile/feed.js" "${CMAKE_SOURCE_DIR}/ui/mobile/content.js" "${CMAKE_SOURCE_DIR}/ui/mobile/attachments.js")
 qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/ssh_workspace FILES plugins/ssh_workspace/bridge.py plugins/ssh_workspace/remote_files.py)
 qt_add_resources(ex_agent_chat "terminal_hibernation" PREFIX "/terminal-hibernation"
     BASE "plugins/session_history" FILES plugins/session_history/pi_activity.mjs plugins/session_history/pi_hibernation.mjs)
@@ -54,6 +54,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/workbench_control/control_host.h plugins/workbench_control/control_host.cpp
         plugins/project_groups/group_lifecycle.cpp plugins/project_groups/group_lifecycle.h
         plugins/project_groups/group_service.cpp plugins/project_groups/group_service.h plugins/project_groups/group_scan.cpp plugins/project_groups/group_scan.h
+        plugins/session_sharing/attachment_upload.cpp plugins/session_sharing/attachment_upload.h
         plugins/session_sharing/shared_content.cpp plugins/session_sharing/shared_content.h
         plugins/session_sharing/conversation_feed.cpp plugins/session_sharing/conversation_feed.h
         plugins/session_sharing/audit_store.cpp plugins/session_sharing/audit_store.h
@@ -129,6 +130,7 @@ qt_add_qml_module(ex_agent_chat
         domain/project/project_catalog.h domain/project/project_catalog.cpp
         application/project/project_navigator.h application/project/project_navigator.cpp application/project/project_resources.cpp application/project/project_launch_config.cpp
         infrastructure/storage/conversation_image.h infrastructure/storage/conversation_image.cpp
+        infrastructure/storage/conversation_attachment.h infrastructure/storage/conversation_attachment.cpp
         infrastructure/storage/history_migration.h infrastructure/storage/history_migration.cpp
         infrastructure/storage/project_repository.h infrastructure/storage/project_repository.cpp
         application/agent/history_context.h application/agent/history_context.cpp

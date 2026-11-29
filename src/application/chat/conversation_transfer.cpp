@@ -1,5 +1,5 @@
 #include "conversation_transfer.h"
-#include "infrastructure/storage/conversation_image.h"
+#include "infrastructure/storage/conversation_attachment.h"
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
 #include <QUrl>
@@ -151,7 +151,7 @@ bool ConversationTransfer::commit()
                 const auto old = value.toMap();
                 const auto source = QUrl(old.value("url").toString());
                 if (!source.isLocalFile()) return {{}, QStringLiteral("选中的附件缺少本地原件。")};
-                const auto image = importConversationImage(source.toLocalFile(), directory, old.value("name").toString());
+                const auto image = importConversationAttachment(source.toLocalFile(), directory, old);
                 if (!image.error.isEmpty()) return {{}, image.error};
                 value = image.attachment;
             }

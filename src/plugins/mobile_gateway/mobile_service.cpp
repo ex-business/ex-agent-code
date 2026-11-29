@@ -33,7 +33,7 @@ Response json(QJsonObject value, int status = 200) {
 Response failure(const QString &e, int status = 400) { return json({{"ok", false}, {"error", e}}, status); }
 
 } // namespace
-Service::Service(control::Host &h) : QObject(&h), m_host(h), m_server(this), m_content(h.chat) {
+Service::Service(control::Host &h) : QObject(&h), m_host(h), m_server(this), m_content(h.chat), m_uploads(h.chat) {
     m_file = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/mobile/registry.json";
     m_data = {{"version", 1}, {"devices", QJsonArray{}}, {"sends", QJsonArray{}}};
     QFile file(m_file);
@@ -266,6 +266,8 @@ Response Service::serve(const Request &r) {
             type = "text/javascript; charset=utf-8";
         } else if (r.path == "/content.js") {
             resource=":/mobile/content.js";type="text/javascript; charset=utf-8";
+        } else if (r.path == "/attachments.js") {
+            resource=":/mobile/attachments.js";type="text/javascript; charset=utf-8";
         } else if (r.path == "/feed.js") {
             resource=":/mobile/feed.js";type="text/javascript; charset=utf-8";
         } else if (r.path == "/appearance.js") {
@@ -334,6 +336,19 @@ Response Service::serve(const Request &r) {
         }
     if (device.isEmpty() || (device["sharing"].toInt()==1 && device["expires"].toDouble()<=QDateTime::currentSecsSinceEpoch()))
         return failure(QStringLiteral("设备授权已失效。"), 401);
+    if(r.path.startsWith("/api/upload/")) {
+        if(device["scope"].toInt()!=2)return failure(QStringLiteral("只读设备不能上传附件。"),403);
+        if(device["sharing"].toInt()==1){
+            const auto access=m_host.invoke("sharing.access",{{"session",device["session"]},{"device",device["id"]}},&error);
+            if(!error.isEmpty()||access["canSend"].toInt()!=1)return failure(QStringLiteral("上传需要当前会话控制权。"),403);
+        }
+        const auto result=m_uploads.execute(device["session"].toString(),device["id"].toString(),QString::fromUtf8(r.path.mid(12)),p,&error);
+        return error.isEmpty()?json({{"ok",true},{"result",result}}):failure(error,409);
+    }
+    if(r.path=="/api/attachment"){
+        const auto result=m_content.attachment(device["session"].toString(),p,&error);
+        return error.isEmpty()?json({{"ok",true},{"result",result}}):failure(error,409);
+    }
     if(r.path=="/api/message" || r.path=="/api/image") {
         // 会话身份仅来自已验证设备，忽略任何客户端跨会话定位尝试。
         const auto result=r.path=="/api/message" ? m_content.text(device["session"].toString(),p,&error)

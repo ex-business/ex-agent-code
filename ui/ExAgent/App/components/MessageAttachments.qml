@@ -16,12 +16,24 @@ ListView {
     spacing: 8; clip: true; reuseItems: true; cacheBuffer: 240
     boundsBehavior: Flickable.StopAtBounds
     model: attachments
-    delegate: Design.ImageTile {
+    delegate: Loader {
+        id: tile
         required property var modelData
-        width: root.compact ? root.tileHeight : Math.max(88, Math.min(210, root.tileHeight * Number(modelData.width || 1) / Math.max(1, Number(modelData.height || 1))))
+        width: modelData.kind===2 ? 210 : root.compact ? root.tileHeight : Math.max(88, Math.min(210, root.tileHeight * Number(modelData.width || 1) / Math.max(1, Number(modelData.height || 1))))
         height: root.tileHeight
-        source: modelData.url; label: modelData.name || "图片"
-        onActivated: root.imageRequested(modelData)
+        sourceComponent: modelData.kind===2 ? fileCard : imageCard
+        Component {id:imageCard;Design.ImageTile {
+            source:tile.modelData.url;label:tile.modelData.name||"图片"
+            onActivated:root.imageRequested(tile.modelData)
+        }}
+        Component {id:fileCard;Rectangle {
+            color:Design.Theme.surface;radius:8;border.color:Design.Theme.border
+            Column {anchors.fill:parent;anchors.margins:12;spacing:8
+                Label {width:parent.width;text:tile.modelData.name||Design.UiText.get("文件附件");textFormat:Text.PlainText;elide:Text.ElideMiddle;color:Design.Theme.text}
+                Label {text:Math.ceil(Number(tile.modelData.size||0)/1024)+" KiB";font.pixelSize:12;color:Design.Theme.secondary}
+                Label {text:Design.UiText.get("已保存在会话中");font.pixelSize:12;color:Design.Theme.secondary}
+            }
+        }}
     }
     ScrollBar.horizontal: ScrollBar { height: 3; policy: ScrollBar.AsNeeded }
 }

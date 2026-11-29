@@ -1,5 +1,6 @@
 'use strict';
 const english = {
+'文件附件':"File attachment",'下载附件':"Download attachment",'上传附件':"Upload attachment",'同时最多下载两个附件，请稍后重试':"Two downloads are already active. Retry shortly.",'附件读取超时，请重试':"Attachment download timed out. Retry.",'附件分段校验失败':"Attachment chunk validation failed",'附件完整性校验失败':"Attachment integrity check failed",'每个附件最多20MiB':"Each attachment is limited to 20 MiB",'上传权限已变化':"Upload permission changed",'上传位置无效':"Invalid upload position",'正在上传附件':"Uploading attachment",'附件发布未完成，请重新选择同一文件重试':"Publishing is incomplete. Select the same file to resume.",'附件已共享，未启动模型':"Attachment shared; no model started",
  '图片准备超时，请重试':'Image preparation timed out. Retry.', '加载更多正文':'Load more text','下载完整文本':'Download full text','更长正文请下载':'Download to read further','查看图片':'View image','收起图片':'Collapse image','图片附件':'Image attachment','正在加载图片':'Loading image','正文分段校验失败':'Text chunk validation failed','图片分段校验失败':'Image chunk validation failed','正文超过下载容量，请在桌面导出':'Text exceeds download capacity. Export on desktop.',
  '连接已重新同步，可加载更早消息':'Connection resynchronized. Earlier messages are available.',
  '共享内容需要重新同步':'Shared content needs resynchronization',

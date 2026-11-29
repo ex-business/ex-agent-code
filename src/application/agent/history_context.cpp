@@ -26,6 +26,12 @@ QVariantMap historyContext(const ChatSession &s, const QString &directory, int f
             return { { "error", QStringLiteral("所选历史过长，请缩小回合范围。") } };
         for (const auto &value : m.attachments) {
             const auto a = value.toMap();
+            if(a.value("kind").toInt()==2) {
+                // 普通附件不是视觉输入；历史只传递名称，不冒充模型已读取原文件。
+                text+=QStringLiteral("共享文件：")+a.value("name").toString()+QStringLiteral("（未读取文件正文）\n");
+                if(text.size()>48000)return {{"error",QStringLiteral("所选历史过长，请缩小回合范围。")}};
+                continue;
+            }
             const auto path
                 = QFileInfo(conversationImagePath(directory, a.value("asset").toString())).canonicalFilePath();
             if (root.isEmpty() || path.isEmpty() || !path.startsWith(root + '/') || !QFileInfo(path).isFile())

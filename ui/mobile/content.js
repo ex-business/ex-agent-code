@@ -1,6 +1,7 @@
 'use strict';
 // 长正文和图片按用户请求异步加载，缓存与会话授权代次绑定，离开窗口即释放图像对象URL。
 import {t} from './appearance.js';
+import {attachmentDownload} from './attachments.js';
 let generation=0,operations=0;
 const images=new Map(),textCache=new Map();
 let imageBytes=0;
@@ -58,6 +59,7 @@ export function extraContent(article,message,api,renderText){
   article.append(more,download,hint);
  }
  for(const attachment of message.attachments||[]){
+  if(attachment.kind===2){attachmentDownload(article,message,attachment,api);continue;}
   const card=document.createElement('figure');card.className='shared-image';
   const label=document.createElement('figcaption');label.textContent=attachment.name||t('图片附件');
   const button=document.createElement('button');button.className='quiet';button.textContent=t('查看图片');

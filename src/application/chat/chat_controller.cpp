@@ -14,6 +14,7 @@
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QStandardPaths>
+#include <QDebug>
 #include <QStyleHints>
 #include <QUuid>
 #include <algorithm>
@@ -619,6 +620,48 @@ void ChatController::exportBlock(const QVariantMap &block, const QUrl &target)
         return file.write(bytes) == bytes.size() && file.commit();
     }));
 }
+QString ChatController::publishSharedAttachment(const QString &id, const QString &messageId,
+    const QVariantMap &attachment, QString *error)
+{
+    if (!m_storageWritable) {
+        *error = QStringLiteral("会话存储不可写。");
+        return {};
+    }
+    for (auto &session : m_sessions) {
+        if (session.id != id) continue;
+        for (const auto &message : session.messages) {
+            if (message.id != messageId) continue;
+            if (message.attachments != QVariantList{attachment}) {
+                *error = QStringLiteral("附件发布标识冲突。");
+                return {};
+            }
+            return message.id;
+        }
+        const auto before = session;
+        ChatMessage message;
+        message.id = messageId;
+        message.role = MessageRole::Tool;
+        message.title = QStringLiteral("共享附件");
+        message.content = attachment.value("name").toString();
+        message.attachments = {attachment};
+        message.expanded = true;
+        session.messages.append(message);
+        session.updatedAt = QDateTime::currentDateTimeUtc();
+        // 先持久化再通知订阅者；上传成功不等于已经向模型派发。
+        if (!m_repository.save(m_projects.catalog, m_sessions, error)) {
+            session = before;
+            return {};
+        }
+        if (!m_preview && currentSessionId() == id) m_messages.append(message);
+        emit conversationRowChanged(id, message.id);
+        refreshSessions();
+        qInfo() << "共享附件已保存，会话：" << id << "消息：" << messageId;
+        return message.id;
+    }
+    *error = QStringLiteral("目标会话不存在。");
+    return {};
+}
+
 void ChatController::attachImage(const QUrl &file)
 {
     if (!m_storageWritable || !file.isLocalFile() || m_exportPending) {

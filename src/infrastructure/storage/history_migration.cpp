@@ -1,5 +1,5 @@
 #include "history_migration.h"
-#include "conversation_image.h"
+#include "conversation_attachment.h"
 #include "conversation_resource_repository.h"
 #include "project_repository.h"
 
@@ -55,7 +55,7 @@ bool importMessages(const ConversationResourceRepository &resources, const Conve
             for (auto &value : message.attachments) {
                 auto attachment = value.toMap();
                 const auto source = QUrl(attachment.value("url").toString()).toLocalFile();
-                const auto copy = importConversationImage(source, directory, attachment.value("name").toString());
+                const auto copy = importConversationAttachment(source, directory, attachment);
                 if (!copy.error.isEmpty()) { *error = copy.error; return false; }
                 attachment.remove("path");
                 attachment.insert(copy.attachment);
