@@ -22,7 +22,7 @@ ColumnLayout {
     signal toggleRequested()
     signal imageRequested(var image)
     readonly property int kind: Number(activity.kind || 0)
-    // 命令使用整行排版，长参数自然换行，展开箭头在不同长度的命令间对齐。
+    // 摘要保持单行，完整内容在展开详情中查看。
     readonly property bool commandRow: kind === 2 && Number(activity.blockKind || 3) === 3
     readonly property bool showingScript: commandRow && details.length > 0 && !!MarkdownFormatter.pythonPreview(title)
     // 展开与收起共用整行命令摘要，完整命令只在详情页展示。
@@ -49,9 +49,9 @@ ColumnLayout {
     Button {
         id: toggle
         Layout.maximumWidth: root.width
-        Layout.fillWidth: root.commandRow && !root.showingScript
+        Layout.fillWidth: true
         Layout.alignment: Qt.AlignLeft
-        // 脚本摘要按文字自然宽度排列，箭头紧随标题。
+        // 标题占用可用宽度，箭头固定在行末。
         implicitWidth: root.showingScript ? headingLabel.implicitWidth + leftPadding + rightPadding + 42 : root.commandRow ? root.width : Math.min(root.width, commandLabel.implicitWidth + (root.hasDetails ? 46 : 26))
         implicitHeight: Math.max(30, preview.implicitHeight + 10)
         leftPadding: 5
@@ -109,9 +109,9 @@ ColumnLayout {
                     readonly property bool styledCommand: root.commandRow && !root.activity.readPath &&
                             root.summary.length <= 16384 && !root.summary.includes("\t")
                     // 可展开的脚本直接显示摘要，避免折叠时仍排版整条命令。
-                    text: !visible ? "" : styledCommand ? MarkdownFormatter.shellPreview(root.summary, Design.Theme.dark) : root.summary
+                    text: !visible ? "" : styledCommand ? MarkdownFormatter.shellPreview(root.summary, Design.Theme.dark) : root.summary.split(/[\r\n]/)[0].slice(0, 80) + (root.summary.length > 80 || /[\r\n]/.test(root.summary) ? " …" : "")
                     textFormat: styledCommand ? TextEdit.RichText : TextEdit.PlainText
-                    wrapMode: TextEdit.Wrap
+                    wrapMode: TextEdit.NoWrap
                     messageId: root.messageId; blockIndex: root.blockOffset
                     selectionManager: root.outerWheel ? root.outerWheel.selectionManager : null
                     color: Design.Theme.secondary

@@ -282,7 +282,9 @@ Window {
                     color: Design.Theme.terminalTokens.text; padding: 12; background: Rectangle { radius: 8; color: Design.Theme.terminalTokens.code }
                     text: consoleModel.current.text || ""
                     readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText
-                    font.family: "Menlo"; font.pixelSize: 12
+                    // 快照沿用终端字体回退；保留原始行，不再次软换行。
+                    font.families: ["MesloLGS NF", "FiraCode Nerd Font Mono", "Menlo", "monospace"]
+                    font.pixelSize: 12; wrapMode: TextEdit.NoWrap
                     onTextChanged: cursorPosition = length
                 }
             }

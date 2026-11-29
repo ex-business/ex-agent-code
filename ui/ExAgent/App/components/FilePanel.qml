@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import QtCore as Core
 import ExAgent.Chat
 import ExAgent.App as Design
@@ -10,6 +11,12 @@ Rectangle {
     id: root
     required property WorkspaceController workspace
     required property ChatController controller
+    // 未绑定目录时只保留引导，避免展示不可用的文件操作。
+    FolderDialog {
+        id: openDirectory
+        title: Design.UiText.get("打开目录")
+        onAccepted: root.controller.projects.bindWorkspace(root.controller.currentProjectId, selectedFolder)
+    }
     property string locatedPath: ""
     property bool renderedMarkdown: true
     Core.Settings {
@@ -111,6 +118,7 @@ Rectangle {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
+            visible: !!root.workspace.rootPath
             Layout.margins: 9
             spacing: 5
             Design.FileBreadcrumbs {
@@ -133,7 +141,7 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border }
         RowLayout {
-            visible: root.directoryVisible
+            visible: root.directoryVisible && !!root.workspace.rootPath
             Layout.fillWidth: true; Layout.margins: 9
             TextField {
                 id: filter
@@ -146,15 +154,26 @@ Rectangle {
             Design.IconButton { iconName: "refresh"; tooltip: "刷新文件列表"; onClicked: root.workspace.refresh() }
         }
         Text {
-            visible: root.directoryVisible && root.matchingCount === 0
+            visible: !!root.workspace.rootPath && root.directoryVisible && root.matchingCount === 0
             Layout.fillWidth: true; Layout.margins: 16; wrapMode: Text.Wrap
             text: Design.UiText.get(filter.text ? "没有匹配项，可清空筛选或进入其他目录。" : "当前目录没有可显示的文件。")
             color: Design.Theme.secondary; font.pixelSize: 12
         }
         Text { visible: root.workspace.error.length > 0; Layout.fillWidth: true; Layout.margins: 12; text: Design.UiText.get(root.workspace.error); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Design.Theme.warning; font.pixelSize: 12 }
+        ColumnLayout {
+            visible: !root.workspace.rootPath
+            Layout.fillWidth: true; Layout.fillHeight: true
+            spacing: 12
+            Item { Layout.fillHeight: true }
+            Label { Layout.alignment: Qt.AlignHCenter; text: Design.UiText.get("尚未打开工作区"); color: Design.Theme.text }
+            Label { Layout.fillWidth: true; Layout.margins: 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: Design.UiText.get(root.controller.currentProjectId ? "打开本地目录，浏览文件并查看代码。" : "请先选择项目中的会话，再打开本地目录。"); color: Design.Theme.secondary }
+            Design.DialogAction { Layout.alignment: Qt.AlignHCenter; text: Design.UiText.get("打开目录"); enabled: !!root.controller.currentProjectId; onClicked: openDirectory.open() }
+            Item { Layout.fillHeight: true }
+        }
         // 窄栏上下排列，宽栏左右排列；打开文件始终保留目录树。
         SplitView {
             id: directorySplit
+            visible: !!root.workspace.rootPath
             function restoreLayout() {
                 const saved = root.horizontalPreview ? layoutPreferences.horizontalState : layoutPreferences.verticalState
                 if (saved) restoreState(saved)
