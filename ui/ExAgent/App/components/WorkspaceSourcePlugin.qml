@@ -9,6 +9,8 @@ ColumnLayout {
     required property WorkspaceController workspace
     required property ChatController controller
     property bool editing: true
+    readonly property bool codeActionsAvailable: !!content.item && !!content.item.showCodeActions
+    function showCodeActions(anchor) { if (content.item && content.item.showCodeActions) content.item.showCodeActions(anchor) }
     function togglePreview() { editing=!editing }
     spacing: 0
     RowLayout {
@@ -20,6 +22,7 @@ ColumnLayout {
     }
     Label { visible: !!text; text: root.workspace.document && !root.workspace.document.editable ? root.workspace.document.reason : ""; color: Design.Theme.secondary; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.margins: visible ? 12 : 0 }
     Loader {
+        id: content
         Layout.fillWidth: true; Layout.fillHeight: true
         sourceComponent: root.editing && root.workspace.document && root.workspace.document.editable ? editor : preview
     }

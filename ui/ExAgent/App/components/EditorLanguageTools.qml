@@ -11,6 +11,7 @@ RowLayout {
     property bool compact: false
     function showMenu(anchor) { actions.popup(anchor, 0, anchor.height) }
     spacing: 5
+    function showDiagnostics() { diagnosticsPopup.open() }
     function settings() {
         if (!service) return
         const value = service.configuration

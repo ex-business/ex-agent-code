@@ -67,14 +67,18 @@ ColumnLayout {
     Shortcut { sequence: Qt.platform.os === "osx" ? "Ctrl+Return" : "Ctrl+Space"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.completion() }
     Shortcut { sequence: "F12"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.definition() }
     Shortcut { sequence: "F2"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.rename() }
-    RowLayout {
-        Layout.fillWidth: true; Layout.margins: 8; spacing: 6
-        Text { text: root.document && root.document.state===EditorDocument.Conflict ? Design.UiText.get("磁盘版本已变化") : root.document && root.document.state===EditorDocument.Modified ? Design.UiText.get("未保存") : Design.UiText.get("已保存"); color: root.document && root.document.state===EditorDocument.Conflict ? Design.Theme.warning : Design.Theme.secondary; font.pixelSize: 12; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight }
-        Design.IconButton { text: Design.UiText.get("撤销"); iconName: "back"; tooltip: Design.UiText.get("撤销"); implicitWidth: 28; enabled: !!root.document && root.document.undoAvailable; focusPolicy: Qt.NoFocus; onClicked: root.document.largeFile ? root.document.undo() : editor.undo() }
-        Design.IconButton { text: Design.UiText.get("重做"); iconName: "right"; tooltip: Design.UiText.get("重做"); implicitWidth: 28; enabled: !!root.document && root.document.redoAvailable; focusPolicy: Qt.NoFocus; onClicked: root.document.largeFile ? root.document.redo() : editor.redo() }
-        DialogAction { visible: root.showPreviewAction; text: Design.UiText.get("预览"); onClicked: root.previewRequested() }
-        Design.IconButton { id: codeActions; visible: root.compactToolbar && root.showLanguageTools; iconName: "dots"; tooltip: Design.UiText.get("代码操作"); onClicked: languageTools.showMenu(codeActions) }
-        DialogAction { text: Design.UiText.get("保存"); enabled: !!root.document && root.document.editable; primary: true; onClicked: { root.document.save(); root.focusEditor() } }
+    property var actionAnchor
+    function showCodeActions(anchor) { actionAnchor = anchor; editorActions.popup(anchor, 0, anchor.height) }
+    Design.ContextMenu {
+        id: editorActions
+        Design.ContextMenuItem { text: Design.UiText.get("保存"); shortcutLabel: Qt.platform.os === "osx" ? "⌘S" : "Ctrl+S"; enabled: !!root.document && root.document.editable; onTriggered: { root.document.save(); root.focusEditor() } }
+        Design.ContextMenuItem { text: Design.UiText.get("撤销"); enabled: !!root.document && root.document.undoAvailable; onTriggered: root.document.largeFile ? root.document.undo() : editor.undo() }
+        Design.ContextMenuItem { text: Design.UiText.get("重做"); enabled: !!root.document && root.document.redoAvailable; onTriggered: root.document.largeFile ? root.document.redo() : editor.redo() }
+        Design.ContextMenuItem { text: Design.UiText.get("补全"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.completion() }
+        Design.ContextMenuItem { text: Design.UiText.get("转到定义"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.definition() }
+        Design.ContextMenuItem { text: Design.UiText.get("重命名"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.rename() }
+        Design.ContextMenuItem { text: Design.UiText.get("诊断"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.diagnostics.length > 0; onTriggered: languageTools.showDiagnostics() }
+        Design.ContextMenuItem { text: Design.UiText.get("语言服务设置"); visible: root.showLanguageTools; enabled: !!languageTools.service; onTriggered: languageTools.settings() }
     }
     Label { visible: !!root.document && !!root.document.error; text: root.document ? Design.UiText.get(root.document.error) : ""; textFormat: Text.PlainText; color: Design.Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12 }
     RowLayout {
@@ -84,8 +88,8 @@ ColumnLayout {
     }
     EditorLanguageTools {
         id: languageTools
-        visible: root.showLanguageTools && !root.compactToolbar
-        compact: root.compactToolbar
+        visible: false
+        compact: true
         Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8
         editor: editor; service: root.document && !root.document.largeFile ? root.document.languageService : null
     }

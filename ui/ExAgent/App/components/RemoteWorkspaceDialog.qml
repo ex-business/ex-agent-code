@@ -57,6 +57,7 @@ Design.WorkbenchDialog {
             RowLayout {
                 Design.DialogInput {id:file;Layout.fillWidth:true;placeholderText:Design.UiText.get("仓库内相对文件路径")}
                 Design.DialogAction {text:Design.UiText.get("读取远端");onClicked:requests.call("file-open",{workspace:root.workspaceId,file:file.text},r=>{})}
+                Design.DialogAction {text:Design.UiText.get("保存草稿");enabled:root.documentMatches && root.remoteBackend.document.editable;onClicked:root.remoteBackend.document.save()}
                 Design.DialogAction {text:Design.UiText.get("重试同步");enabled:root.documentMatches;onClicked:requests.call("file-sync",root.fileTarget(),r=>{})}
             }
             RowLayout {

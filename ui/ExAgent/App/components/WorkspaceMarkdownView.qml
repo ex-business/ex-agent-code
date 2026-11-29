@@ -10,6 +10,8 @@ ColumnLayout {
     id: root
     required property WorkspaceController workspace
     required property ChatController controller
+    readonly property bool codeActionsAvailable: root.viewMode !== 2 && !!sourceLoader.item && !!sourceLoader.item.showCodeActions
+    function showCodeActions(anchor) { if (sourceLoader.item && sourceLoader.item.showCodeActions) sourceLoader.item.showCodeActions(anchor) }
     function togglePreview() { viewMode=viewMode===2 ? 1 : 2 }
     property int viewMode: 3 // 1 源码、2 预览、3 联动。
     property bool syncing: false

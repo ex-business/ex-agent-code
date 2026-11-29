@@ -9,6 +9,7 @@ Item {
     required property ChatController controller
     property bool renderedMarkdown: true
     property var currentPlugin: viewLoader.item
+    function showCodeActions(anchor) { if (currentPlugin && currentPlugin.showCodeActions) currentPlugin.showCodeActions(anchor) }
     function togglePreview() { if (currentPlugin && currentPlugin.togglePreview) currentPlugin.togglePreview() }
     property int closeIndex: -1
     property string closeRoot: ""

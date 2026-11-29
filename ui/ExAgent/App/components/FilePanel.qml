@@ -128,6 +128,7 @@ Rectangle {
             Design.IconButton { iconName: "arrow"; tooltip: Design.UiText.get("上一级目录"); enabled: !!root.directoryPath; onClicked: root.navigateDirectory(root.directoryPath.split("/").slice(0,-1).join("/")) }
             Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("定位当前文件"); enabled: root.hasPreview; onClicked: root.locateCurrent() }
             Design.IconButton { iconName: "branch"; tooltip: Design.UiText.get("工作区变更"); enabled: !!root.workspace.rootPath; onClicked: gitDialog.open() }
+            Design.IconButton { id: editorMenuButton; visible: root.hasPreview && !!root.workspace.document && root.workspace.document.editable && !!filePreview.currentPlugin && filePreview.currentPlugin.codeActionsAvailable === true; iconName: "dots"; tooltip: Design.UiText.get("编辑器操作"); onClicked: filePreview.showCodeActions(editorMenuButton) }
             Design.IconButton { visible: root.hasPreview && root.workspace.viewer.sourceToggle===true; iconName: "code"; tooltip: Design.UiText.get("切换源码和预览"); onClicked: filePreview.togglePreview() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border }
