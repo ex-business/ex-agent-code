@@ -17,7 +17,7 @@ qt_add_qml_module(ex_agent_workbench
         components/NetworkWorkersDialog.qml
         components/ProjectTaskDialog.qml components/WorktreeResourcesDialog.qml
         components/SessionMailDialog.qml
-        components/docking/PanelTree.js components/docking/DockSurface.qml components/docking/DockPanel.qml components/docking/PanelMoveDialog.qml components/docking/LegacyPanelLayout.qml
+        components/docking/LayoutPreferences.qml components/docking/PanelTree.js components/docking/DockSurface.qml components/docking/DockPanel.qml components/docking/PanelMoveDialog.qml components/docking/LegacyPanelLayout.qml
         Main.qml Theme.qml UiText.qml InteractionMotion.qml PerformanceTrace.qml BlockRendererRegistry.qml
         components/PressFeedback.qml components/DisclosureHeight.qml components/DisclosureEntrance.qml components/MotionRegistration.qml components/DisclosureRotation.qml
         components/WindowEntrance.qml components/BlockHeader.qml components/ActivityGroupHeader.qml

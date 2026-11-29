@@ -15,8 +15,10 @@ Item {
     property var hidden: []
     property var suppressed: []
     property bool arranging: false
+    property bool inherited: false
     property bool customized: false
     property string scopeKey: ""
+    property string recoveryNotice: ""
     property string dragging: ""
     property var destination: null
     readonly property var positions: Tree.geometry(tree, hidden.concat(arranging ? [] : suppressed),width,height,arranging,minimumSizes)
@@ -25,11 +27,13 @@ Item {
         titles: layoutHost.titles
         onMoveRequested: (sourceId,targetId,side) => layoutHost.movePanel(sourceId,targetId,side)
     }
+    LayoutPreferences { id: preferences; host: layoutHost }
+    function configure() { preferences.open() }
     function chooseMove() { moveDialog.begin() }
     Core.Settings { id: prefs; category: "WorkspacePanels" }
 
     function store() {
-        if (!tree || !scopeKey) return
+        if (!tree || !scopeKey || inherited) return
         prefs.setValue(scopeKey,JSON.stringify({version:1,tree,hidden,customized}))
         prefs.sync()
     }
@@ -40,7 +44,19 @@ Item {
         scopeKey = next
         const ids = Object.keys(titles)
         let saved = null
-        try { saved = JSON.parse(prefs.value(next,"null")) } catch (e) {}
+        recoveryNotice = ""
+        const raw = prefs.value(next,"null")
+        try { saved = JSON.parse(raw) } catch (e) {}
+        if (raw !== "null" && !validSaved(saved)) {
+            // 损坏数据先保留原始副本，再回退；不把异常布局带入几何计算。
+            prefs.setValue(next + "-recovery-" + Date.now(), raw)
+            recoveryNotice = Design.UiText.get("当前布局无效，已保留原始配置并恢复默认布局。")
+            saved = null
+        }
+        inherited = !saved
+        if (!saved) {
+            saved = readGlobalDefault()
+        }
         // 新插件作为隐藏页签加入旧布局，保留用户拆分的比例、顺序和选中页。
         if (saved && saved.version === 1 && Array.isArray(saved.hidden)) {
             const additions = Object.keys(optionalTabs)
@@ -57,12 +73,61 @@ Item {
         hidden = valid ? saved.hidden : initialHidden.slice()
         tree = valid ? saved.tree : makeDefault(false)
     }
+    function readGlobalDefault() {
+        const raw = prefs.value("global-default","null")
+        let saved = null
+        try { saved = JSON.parse(raw) } catch(e) {}
+        if (raw !== "null" && !validSaved(saved)) {
+            prefs.setValue("global-default-recovery-" + Date.now(),raw); prefs.sync()
+            recoveryNotice = Design.UiText.get("全局默认布局无效，已保留原始配置并使用内置布局。")
+        }
+        return validSaved(saved) ? saved : null
+    }
+    function validSaved(saved) {
+        const ids = Object.keys(titles)
+        return saved && saved.version === 1 && (Tree.validate(saved.tree,ids) || Tree.validate(saved.tree,ids.filter(id => !Object.keys(optionalTabs).includes(id))))
+            && Array.isArray(saved.hidden) && new Set(saved.hidden).size === saved.hidden.length
+            && saved.hidden.every(id => ids.includes(id)) && !saved.hidden.includes("chat")
+    }
+    function applyPreset(id) {
+        if (![0,1,2].includes(id)) return
+        inherited = false
+        dragging = ""; destination = null; arranging = false
+        tree = makeDefault(true); customized = true
+        hidden = Object.keys(optionalTabs).concat(id === 1 ? ["navigation","files"] : id === 2 ? ["navigation"] : [])
+        store()
+    }
+    function saveGlobalDefault() {
+        if (!validSaved({version:1,tree,hidden})) return
+        prefs.setValue("global-default",JSON.stringify({version:1,tree,hidden,customized})); prefs.sync()
+        recoveryNotice = Design.UiText.get("已保存全局默认；已有工作区覆盖保持优先。")
+    }
+    function inheritDefault() {
+        inherited = true
+        prefs.setValue(scopeKey,"null"); prefs.sync()
+        dragging = ""; destination = null; arranging = false
+        let saved = readGlobalDefault()
+        if (validSaved(saved)) {
+            const ids = Object.keys(titles), additions = Object.keys(optionalTabs)
+            if (!Tree.validate(saved.tree,ids)) {
+                for (const id of additions) {
+                    if (Tree.appendTab(saved.tree,optionalTabs[id],id) && !saved.hidden.includes(id)) saved.hidden.push(id)
+                }
+            }
+        }
+        const valid = validSaved(saved) && Tree.validate(saved.tree,Object.keys(titles))
+        customized = valid && saved.customized === true
+        hidden = valid ? saved.hidden : initialHidden.slice()
+        tree = valid ? saved.tree : makeDefault(true)
+    }
     function resetLayout() {
+        inherited = false
         dragging = ""; destination = null
         customized = false; hidden = Object.keys(optionalTabs); tree = makeDefault(true)
         store()
     }
     function showPanel(id: string) {
+        inherited = false
         if (!tree) return
         hidden = hidden.filter(key => key !== id)
         const next = JSON.parse(JSON.stringify(tree))
@@ -71,10 +136,12 @@ Item {
         store()
     }
     function togglePanel(id: string) {
+        inherited = false
         if (!positions.panels[id]) showPanel(id)
         else if (!hidden.includes(id)) { hidden = hidden.concat([id]); store() }
     }
     function movePanel(source: string,target: string,side: int) {
+        inherited = false
         if (!tree || source === target) return
         tree = Tree.place(tree,source,target,side)
         customized = true
@@ -193,7 +260,7 @@ Item {
                     if (!pressed) return
                     const info = divider.info, p = mapToItem(layoutHost,event.x,event.y)
                     const size = Math.max(info.low,Math.min(info.high,(info.hor?p.x:p.y)-info.origin-offset))
-                    if (info.total > 0) layoutHost.tree = Tree.resize(layoutHost.tree,info.path,size/info.total)
+                    if (info.total > 0) { layoutHost.inherited = false; layoutHost.tree = Tree.resize(layoutHost.tree,info.path,size/info.total) }
                 }
                 onReleased: layoutHost.store()
             }

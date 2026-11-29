@@ -98,7 +98,7 @@ Design.WorkbenchWindow {
         navigationWidth: dock.customized ? 155 : 50 + (navSlot.visible ? navSlot.width + 7 : 0)
         filesWidth: !dock.customized && fileSlot.visible ? fileSlot.width + 7 : 0
         arranging: dock.arranging
-        onArrangeRequested: dock.arranging = !dock.arranging
+        onArrangeRequested: { if (dock.arranging) dock.arranging = false; else dock.configure() }
         onMoveRequested: dock.chooseMove()
         onResetRequested: dock.resetLayout()
         onSidebarRequested: dock.togglePanel("navigation")

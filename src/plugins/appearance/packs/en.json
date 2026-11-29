@@ -820,6 +820,20 @@
     "展开动画": "Disclosure animation",
     "恢复主题默认尺寸与时长": "Restore theme dimensions and durations",
     "全局生效并自动保存；字号仅影响已接入公共字号的控件。源码与终端字体由各自设置管理。": "Applies globally and saves automatically. Text size affects controls using the shared size. Code and terminal fonts have separate settings.",
-    "作用范围：主题影响工作台、菜单、弹窗及已接入的内容块；终端 ANSI、源码语法色和文档批注由各自模块管理。": "Scope: themes apply to the workbench, menus, dialogs and integrated content blocks. Terminal ANSI colors, syntax highlighting and document annotations are managed separately."
+    "作用范围：主题影响工作台、菜单、弹窗及已接入的内容块；终端 ANSI、源码语法色和文档批注由各自模块管理。": "Scope: themes apply to the workbench, menus, dialogs and integrated content blocks. Terminal ANSI colors, syntax highlighting and document annotations are managed separately.",
+    "布局设置": "Layout settings",
+    "布局预设": "Layout presets",
+    "标准三栏": "Standard three columns",
+    "专注聊天": "Focus on chat",
+    "聊天与文件并排": "Chat beside files",
+    "显示项目导航": "Show project navigation",
+    "显示文件面板": "Show files panel",
+    "调整分屏与面板位置": "Arrange splits and panels",
+    "将当前布局设为全局默认": "Use current layout as global default",
+    "移除当前覆盖，使用全局默认": "Remove workspace override and use global default",
+    "恢复当前工作区内置布局": "Restore built-in layout for this workspace",
+    "覆盖顺序：当前工作区布局 → 全局默认布局 → 内置布局。移动和显隐会自动保存到当前工作区。": "Priority: workspace layout → global default → built-in layout. Moving or hiding panels saves a workspace override.",
+    "当前布局无效，已保留原始配置并恢复默认布局。": "The layout is invalid. Its original configuration has been retained and the default restored.",
+    "已保存全局默认；已有工作区覆盖保持优先。": "Global default saved. Existing workspace overrides retain priority."
   }
 }
