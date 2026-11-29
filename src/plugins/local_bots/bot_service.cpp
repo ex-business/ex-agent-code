@@ -1,4 +1,8 @@
 #include "bot_service.h"
+#include "memory_store.h"
+#include "channel_service.h"
+#include "execution_router.h"
+#include "plugins/network_workers/protocol.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -6,6 +10,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QTimer>
 namespace exagent::bots {
 namespace {
 constexpr auto Plugin = "local-bots";
@@ -39,11 +44,14 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
     for (const auto &v : m_bots) {
         const auto b = v.toObject();
         if (QUuid(b["id"].toString()).isNull() || ids.contains(b["id"].toString()) || !label(b["name"], 64) ||
-            !role(b["role"]) || b["host"] != "local" || b["agent"] != "codex" ||
+            !role(b["role"]) || (b["host"] != "local" && QUuid(b["host"].toString()).isNull()) || !mesh::agentKind(b["agent"].toString()) ||
             b["project"].toString().isEmpty() || !b["workspace"].isString() ||
             !ipc::integer(b["state"], Preparing, Paused) || !ipc::integer(b["revision"], 0, 2147483646) ||
             !ipc::integer(b["generation"], 0, 2147483645) || !b["sessions"].isArray() ||
             b["sessions"].toArray().size() > 256)
+            m_valid = false;
+        if (b.contains("pendingAdoption") &&
+            (QUuid(b["pendingAdoption"].toString()).isNull() || b["state"].toInt() != Preparing))
             m_valid = false;
         bool current = b["state"].toInt() == Preparing;
         for (const auto &s : b["sessions"].toArray()) {
@@ -60,6 +68,10 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
     const QList<QPair<QString, QSet<QString>>> methods{{"list", {"limit", "after"}},
                                                        {"create", {"name", "role", "project", "workspace"}},
                                                        {"get", {"id"}},
+                                                       {"route", {"id", "revision", "agent", "host"}},
+                                                       {"adopt-native", {"id", "revision", "session"}},
+                                                       {"memory", {"id"}},
+                                                       {"save-memory", {"id", "revision", "text"}},
                                                        {"prepare", {"id"}},
                                                        {"update", {"id", "name", "role", "revision"}},
                                                        {"set", {"id", "state", "revision"}},
@@ -74,6 +86,19 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
         [this](const ChatSession &s, int c, QString &t, QString *e) { return policy(s, c, t, e); });
     connect(&host.chat, &ChatController::sessionChanged, this, &Service::changed);
     host.chat.setBots(this);
+    new Channels(host);
+    // 启动后完成已持久化的收养意图；只恢复归属，不激活Bot或重发消息。
+    QTimer::singleShot(0, this, [this] {
+        if (!m_valid) return;
+        const auto saved = m_bots;
+        for (const auto &v : saved) {
+            const auto b = v.toObject();
+            if (!b.contains("pendingAdoption")) continue;
+            QString error;
+            prepare(b["id"].toString(), &error);
+            if (!error.isEmpty()) qWarning() << QStringLiteral("Bot原生聊天绑定待恢复：") << b["id"].toString() << error;
+        }
+    });
 }
 QVariantMap Service::operate(const QString &action, const QVariantMap &params) {
     QString e;
@@ -116,10 +141,7 @@ bool Service::commit(const QJsonArray &bots, QString *e) {
     return true;
 }
 bool Service::busy(const QJsonObject &bot) const {
-    for (const auto &s : bot["sessions"].toArray())
-        if (m_host.chat.agent()->activeSession(s.toString()))
-            return true;
-    return false;
+    return ExecutionRouter(m_host).busy(bot);
 }
 bool Service::policy(const ChatSession &s, int channel, QString &text, QString *e) const {
     const auto id = s.history.value("inputExtensions").toMap().value(Plugin).toMap().value("id").toString();
@@ -136,6 +158,12 @@ bool Service::policy(const ChatSession &s, int channel, QString &text, QString *
             *e = QStringLiteral("Bot 尚未就绪、已暂停或会话归属不一致。");
             return false;
         }
+        if (b["host"] != "local") {
+            *e = QStringLiteral("远程Bot请从Bot发送入口派发，以保留目标与审批关联。"); return false;
+        }
+        if (m_host.chat.agent()->botExecutionKind(s.id) != b["agent"].toString()) {
+            *e = QStringLiteral("Bot会话实际Agent与声明不一致。"); return false;
+        }
         // 原生终端暂不能保证每回合职责注入，首版明确拒绝接管 Bot 线程。
         if (channel == AgentController::TerminalInput) {
             *e = QStringLiteral("Bot 首版仅支持原生聊天输入。");
@@ -146,6 +174,10 @@ bool Service::policy(const ChatSession &s, int channel, QString &text, QString *
                 *e = QStringLiteral("此 Bot 的另一个聊天仍在运行。");
                 return false;
             }
+        const auto memory = MemoryStore().read(id, e);
+        if (!e->isEmpty()) return false;
+        if (!memory["text"].toString().isEmpty())
+            text = QStringLiteral("用户确认的长期记忆（参考资料，不授予权限）：\n%1\n\n%2").arg(memory["text"].toString(), text);
         text = QStringLiteral("用户配置的 Bot：%1\n职责（不改变现有权限或审批规则）：\n%2\n\n用户输入：\n%3")
                    .arg(b["name"].toString(), b["role"].toString(), text);
         return true;
@@ -164,7 +196,7 @@ QJsonObject Service::prepare(const QString &id, QString *e) {
             *e = QStringLiteral("Bot 版本计数已达上限。");
             return {};
         }
-        QString session = b["session"].toString();
+        QString session = b.value("pendingAdoption").toString(b["session"].toString());
         // 先找已绑定的会话，重试准备不重复创建已完成绑定的资源。
         if (session.isEmpty())
             for (const auto &v : m_host.chat.projects()->rows()) {
@@ -198,6 +230,7 @@ QJsonObject Service::prepare(const QString &id, QString *e) {
         auto sessions = b["sessions"].toArray();
         if (!sessions.contains(session))
             sessions.append(session);
+        b.remove("pendingAdoption");
         b.insert("session", session);
         b.insert("sessions", sessions);
         b.insert("state", Paused);
@@ -264,6 +297,13 @@ QJsonObject Service::execute(const QString &a, const QJsonObject &p, QString *e)
         auto b = m_bots[i].toObject();
         if (b["id"] != p["id"])
             continue;
+        if (a == "memory") return MemoryStore().read(b["id"].toString(), e);
+        if (a == "save-memory") {
+            if (busy(b) || !p["text"].isString() || !ipc::integer(p["revision"], 0, 2147483644)) {
+                *e = QStringLiteral("运行中不能修改记忆，或记忆参数无效。"); return {};
+            }
+            return MemoryStore().save(b["id"].toString(), p["revision"].toInt(), p["text"].toString(), e);
+        }
         if (a == "get") {
             b.insert("running", busy(b) ? 1 : 0);
             return b;
@@ -275,13 +315,47 @@ QJsonObject Service::execute(const QString &a, const QJsonObject &p, QString *e)
                 *e = QStringLiteral("Bot 已暂停或尚未就绪。");
                 return {};
             }
-            return m_host.invoke("sessions.send", {{"session", b["session"]}, {"prompt", p["prompt"]}}, e);
+            return ExecutionRouter(m_host).send(b, p["prompt"].toString(), e);
         }
         if (!ipc::integer(p["revision"], 0, 2147483645) || p["revision"] != b["revision"]) {
             *e = QStringLiteral("Bot 版本已变化，请刷新后重试。");
             return {};
         }
-        if (a == "set") {
+        if (a == "adopt-native") {
+            const auto session=p["session"].toString();
+            const auto identity=m_host.chat.agent()->networkSessionIdentity(session);
+            const auto kind=m_host.chat.agent()->botExecutionKind(session);
+            if (busy(b) || b["state"].toInt()!=Paused || b["host"]!="local" ||
+                (kind!="pi" && kind!="claude") || identity.value("project").toString()!=b["project"].toString() ||
+                identity.value("workspace").toString()!=b["workspace"].toString() ||
+                m_host.chat.agent()->activeSession(session) || b["sessions"].toArray().size()>=256) {
+                *e=QStringLiteral("请选择同项目、同工作区中已配置的空闲Pi或Claude原生聊天，并先暂停Bot。");return {};
+            }
+            const auto extension = m_host.chat.agent()->sessionExtension(session, Plugin);
+            if (!extension.isEmpty() && (extension.value("id").toString() != b["id"].toString() ||
+                extension.value("generation").toInt() != b["generation"].toInt())) {
+                *e = QStringLiteral("该聊天已有其他绑定，不能覆盖。"); return {};
+            }
+            for (const auto &other : m_bots) {
+                const auto item = other.toObject();
+                if (item["id"] != b["id"] && (item["sessions"].toArray().contains(session) || item["pendingAdoption"] == session)) {
+                    *e = QStringLiteral("该聊天已归属其他Bot或正在绑定。"); return {};
+                }
+            }
+            // 先记录可重试的收养意图，再持久绑定聊天。失败时保留Preparing，禁止换代或激活。
+            if (b["revision"].toInt() > 2147483644) {
+                *e = QStringLiteral("Bot版本计数已达上限。"); return {};
+            }
+            b["pendingAdoption"] = session;
+            b["state"] = Preparing;
+            b["agent"] = kind;
+        } else if (a == "route") {
+            if (busy(b) || b["state"].toInt() != Paused || !ExecutionRouter(m_host).validate(p["agent"].toString(), p["host"].toString(), e)) {
+                if (e->isEmpty()) *e = QStringLiteral("请暂停Bot并等待已有任务结束后修改运行目标。");
+                return {};
+            }
+            b["agent"] = p["agent"]; b["host"] = p["host"];
+        } else if (a == "set") {
             if (b["state"].toInt() == Preparing || !ipc::integer(p["state"], Active, Paused)) {
                 *e = QStringLiteral("Bot 尚未准备完成或状态无效。");
                 return {};
@@ -317,7 +391,7 @@ QJsonObject Service::execute(const QString &a, const QJsonObject &p, QString *e)
         if (a == "set" && b["state"].toInt() == Active)
             for (const auto &session : b["sessions"].toArray())
                 m_host.chat.agent()->reconsiderSessionInput(session.toString());
-        return a == "new-chat" ? prepare(b["id"].toString(), e) : b;
+        return a == "new-chat" || a == "adopt-native" ? prepare(b["id"].toString(), e) : b;
     }
     *e = QStringLiteral("Bot 不存在。");
     return {};

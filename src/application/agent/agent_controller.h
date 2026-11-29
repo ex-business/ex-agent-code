@@ -82,6 +82,7 @@ public:
     bool submit(const QString &text, const QString &cwd, const QVariantMap &reviewNote = {});
     QString submitWorker(const QString &session, const QString &text);
     QString submitIndependent(const QString &session, const QString &text);
+    QString botExecutionKind(const QString &session) const;
     QVariantMap networkSessionIdentity(const QString &session) const;
     QVariantMap networkWorkerDescriptor(const QString &session) const;
     QVariantMap networkWorkerReport(const QString &session,const QString &run) const;

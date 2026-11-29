@@ -34,6 +34,8 @@ int runCli(QStringList args)
                   "  ssh.hosts | ssh.add | ssh.probe | ssh.bind | ssh.check | ssh.worktree | ssh.workspaces\n"
                   "  ssh.run | ssh.read | ssh.runs | ssh.request | ssh.disconnect\n"
                   "  bots.list | bots.create | bots.get | bots.prepare | bots.update | bots.set | bots.open | bots.new-chat | bots.send\n"
+                  "  bots.memory | bots.save-memory | bots.route | bots.adopt-native | bots.channel-list | bots.channel-add | bots.channel-set\n"
+                  "  bots.channel-start | bots.channel-stop | bots.channel-status | bots.channel-events | bots.channel-retry\n"
                   "  plugins.list | plugins.inspect | plugins.install | plugins.upgrade | plugins.get\n"
                   "  plugins.approve | plugins.enable | plugins.rollback | plugins.invoke | plugins.panels | plugins.panel\n"
                   "  plugins.request | plugins.workers | plugins.stop-worker | plugins.sources | plugins.add-source\n"

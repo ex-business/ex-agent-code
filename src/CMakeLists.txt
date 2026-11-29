@@ -67,6 +67,9 @@ qt_add_qml_module(ex_agent_chat
         plugins/network_workers/agent_bridge.cpp
         plugins/ssh_workspace/ssh_service.h plugins/ssh_workspace/ssh_service.cpp
         plugins/local_bots/bot_service.h plugins/local_bots/bot_service.cpp
+        plugins/local_bots/memory_store.h plugins/local_bots/memory_store.cpp
+        plugins/local_bots/execution_router.h plugins/local_bots/execution_router.cpp
+        plugins/local_bots/channel_service.h plugins/local_bots/channel_service.cpp
         plugins/code_plugins/git_acquisition.h plugins/code_plugins/git_acquisition.cpp
         plugins/code_plugins/acquisition.h plugins/code_plugins/acquisition.cpp
         plugins/code_plugins/package.h plugins/code_plugins/package.cpp

@@ -9,11 +9,12 @@ WorkbenchDialog {
     id: root
     objectName: "botManager"
     required property ChatController controller
-    title: "本机 Bot"
+    title: "Bot"
     anchors.centerIn: Overlay.overlay
     modal: true
     sizeClass: WorkbenchDialog.Wide
     standardButtons: Dialog.Close
+    Item { BotExtensionsDialog { id: extensions; service: root.controller.bots } }
     property var entries: []
     property string cursor
     property string errorText
@@ -120,6 +121,7 @@ WorkbenchDialog {
                     DialogAction { visible: row.modelData.state === 0; text: Design.UiText.get("继续准备"); onClicked: if (root.api("prepare", {id: row.modelData.id})) root.refresh() }
                     DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get("打开聊天"); onClicked: if (root.api("open", {id: row.modelData.id})) root.close() }
                     DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get(row.modelData.state === 1 ? "暂停" : "恢复"); onClicked: root.state(row.modelData) }
+                    DialogAction { text: Design.UiText.get("记忆与连接"); onClicked: extensions.begin(row.modelData.id) }
                     DialogAction { text: Design.UiText.get("编辑职责"); onClicked: root.edit(row.modelData) }
                     DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get("新聊天"); onClicked: { newChat.entry = row.modelData; root.errorText = ""; newChat.open() } }
                 }
