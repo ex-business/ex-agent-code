@@ -13,7 +13,7 @@ Rectangle {
     property int count: 1
     signal activated()
     radius: 12
-    color: Design.Theme.dark ? "#252525" : "#f5f5f6"
+    color: Design.Theme.code
     border.color: pointer.containsMouse || activeFocus ? Design.Theme.secondary : Design.Theme.border
     clip: true
     scale: Design.Theme.motionEnabled && pointer.pressed ? 0.98 : 1

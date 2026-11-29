@@ -39,9 +39,14 @@ ComboBox {
         }
     }
     delegate: ItemDelegate {
+        id: option
         required property int index
-        width: select.width - 8; height: 30
+        width: select.width - 8; height: Math.max(30, Design.Theme.controlHeight - 4)
         text: select.translateOptions ? Design.UiText.get(select.textAt(index)) : select.textAt(index); highlighted: select.highlightedIndex === index
-        background: Rectangle { radius: 4; color: parent.highlighted ? select.palette.button : "transparent" }
+        contentItem: Text {
+            text: option.text; textFormat: Text.PlainText; font: select.font
+            color: select.palette.text; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle { radius: 4; color: option.highlighted ? select.palette.button : "transparent" }
     }
 }

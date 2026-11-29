@@ -103,7 +103,7 @@ WorkbenchDialog {
         }
     }
     WorkbenchDialog {
-        id: command
+        id: remoteCommandDialog
         title: "远程运行"; anchors.centerIn: Overlay.overlay; modal: true; sizeClass: WorkbenchDialog.Wide; standardButtons: Dialog.Close
         property string workspaceId
         property string runId
@@ -129,30 +129,30 @@ WorkbenchDialog {
             })
             if (!result) reading = false
         }
-        Timer { interval: 1200; repeat: true; running: command.visible && !command.launching && !!command.runId && (command.state < 2 || (command.state <= 3 && command.offset < command.logSize)); onTriggered: command.read() }
+        Timer { interval: 1200; repeat: true; running: remoteCommandDialog.visible && !remoteCommandDialog.launching && !!remoteCommandDialog.runId && (remoteCommandDialog.state < 2 || (remoteCommandDialog.state <= 3 && remoteCommandDialog.offset < remoteCommandDialog.logSize)); onTriggered: remoteCommandDialog.read() }
         contentItem: ColumnLayout {
             DialogTextArea { id: script; Layout.fillWidth: true; placeholderText: Design.UiText.get("在此远程工作区执行的 Shell 命令") }
             RowLayout {
                 DialogAction {
-                    text: Design.UiText.get("执行"); primary: true; enabled: !!script.text.trim() && (!command.runId || command.state === 2 || command.state === 3) && !command.reading && !command.launching
+                    text: Design.UiText.get("执行"); primary: true; enabled: !!script.text.trim() && (!remoteCommandDialog.runId || remoteCommandDialog.state === 2 || remoteCommandDialog.state === 3) && !remoteCommandDialog.reading && !remoteCommandDialog.launching
                     onClicked: {
-                        command.output = ""; command.offset = 0; command.logSize = 0
-                        const token = command.generation
-                        command.launching = true
-                        const result = root.launch("run", {workspace: command.workspaceId, script: script.text}, value => {
-                            if (token !== command.generation) return
-                            command.launching = false
-                            command.state = value ? value.state : 4; command.read()
+                        remoteCommandDialog.output = ""; remoteCommandDialog.offset = 0; remoteCommandDialog.logSize = 0
+                        const token = remoteCommandDialog.generation
+                        remoteCommandDialog.launching = true
+                        const result = root.launch("run", {workspace: remoteCommandDialog.workspaceId, script: script.text}, value => {
+                            if (token !== remoteCommandDialog.generation) return
+                            remoteCommandDialog.launching = false
+                            remoteCommandDialog.state = value ? value.state : 4; remoteCommandDialog.read()
                         })
-                        if (result) { command.runId = result.run; command.state = 0 }
-                        else command.launching = false
+                        if (result) { remoteCommandDialog.runId = result.run; remoteCommandDialog.state = 0 }
+                        else remoteCommandDialog.launching = false
                     }
                 }
-                DialogAction { text: Design.UiText.get("重连读取"); enabled: !!command.runId && !command.reading; onClicked: command.read() }
-                Label { text: Design.UiText.get(["已登记", "运行中", "已完成", "执行失败", "待核对"][command.state]); color: Design.Theme.secondary }
+                DialogAction { text: Design.UiText.get("重连读取"); enabled: !!remoteCommandDialog.runId && !remoteCommandDialog.reading; onClicked: remoteCommandDialog.read() }
+                Label { text: Design.UiText.get(["已登记", "运行中", "已完成", "执行失败", "待核对"][remoteCommandDialog.state]); color: Design.Theme.secondary }
             }
             Label { text: root.errorText; visible: !!text; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.danger }
-            Design.CodeBlock { Layout.fillWidth: true; code: command.output; language: "text"; controller: root.controller; maximumCodeHeight: Math.max(80, Math.min(240, command.maximumBodyHeight - 190)) }
+            Design.CodeBlock { Layout.fillWidth: true; code: remoteCommandDialog.output; language: "text"; controller: root.controller; maximumCodeHeight: Math.max(80, Math.min(240, remoteCommandDialog.maximumBodyHeight - 190)) }
         }
     }
     contentItem: ScrollView {
@@ -193,7 +193,7 @@ WorkbenchDialog {
                         DialogAction {text:Design.UiText.get("交互终端");enabled:workspaceRow.modelData.state===1;onClicked:{const spec=root.api("terminal",{workspace:workspaceRow.modelData.id});if(spec)root.terminalRequested(spec)}}
                         DialogAction { text: Design.UiText.get("重新检查"); onClicked: root.launch("check", {workspace: workspaceRow.modelData.id}, value => root.refresh()) }
                         DialogAction { text: Design.UiText.get("任务工作树"); enabled: workspaceRow.modelData.state === 1; onClicked: { worktree.source = workspaceRow.modelData.id; worktree.open() } }
-                        DialogAction { text: Design.UiText.get("运行命令"); enabled: workspaceRow.modelData.state === 1; onClicked: { command.generation++; command.reading = false; command.launching = false; command.logSize = 0; command.workspaceId = workspaceRow.modelData.id; command.runId = ""; command.offset = 0; command.output = ""; command.state = 4; script.text = ""; command.open() } }
+                        DialogAction { text: Design.UiText.get("运行命令"); enabled: workspaceRow.modelData.state === 1; onClicked: { remoteCommandDialog.generation++; remoteCommandDialog.reading = false; remoteCommandDialog.launching = false; remoteCommandDialog.logSize = 0; remoteCommandDialog.workspaceId = workspaceRow.modelData.id; remoteCommandDialog.runId = ""; remoteCommandDialog.offset = 0; remoteCommandDialog.output = ""; remoteCommandDialog.state = 4; script.text = ""; remoteCommandDialog.open() } }
                     }
                 }
             }
@@ -203,7 +203,7 @@ WorkbenchDialog {
                     required property var modelData
                     Layout.fillWidth: true
                     text: Design.UiText.get("查看运行") + " · " + modelData.id.slice(0, 8) + " · " + modelData.scriptPreview.slice(0, 40)
-                    onClicked: { command.generation++; command.reading = false; command.launching = false; command.logSize = 0; command.workspaceId = modelData.workspace; command.runId = modelData.id; command.offset = 0; command.output = ""; command.state = modelData.state; script.text = ""; command.open(); command.read() }
+                    onClicked: { remoteCommandDialog.generation++; remoteCommandDialog.reading = false; remoteCommandDialog.launching = false; remoteCommandDialog.logSize = 0; remoteCommandDialog.workspaceId = modelData.workspace; remoteCommandDialog.runId = modelData.id; remoteCommandDialog.offset = 0; remoteCommandDialog.output = ""; remoteCommandDialog.state = modelData.state; script.text = ""; remoteCommandDialog.open(); remoteCommandDialog.read() }
                 }
             }
         }

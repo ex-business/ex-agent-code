@@ -13,7 +13,7 @@ AbstractButton {
     hoverEnabled: true
     Accessible.name: tooltip
     ToolTip.visible: hovered; ToolTip.text: tooltip; ToolTip.delay: 450
-    contentItem: Item { Design.Icon { anchors.centerIn: parent; name: control.iconName; width: 19; height: 19; color: control.enabled ? "#ffffff" : "#777777" } }
-    background: Rectangle { radius: 18; color: control.down ? "#696969" : control.hovered || control.activeFocus ? "#555555" : "#363636"; border.color: control.activeFocus ? "#ffffff" : "#555555" }
+    contentItem: Item { Design.Icon { anchors.centerIn: parent; name: control.iconName; width: 19; height: 19; color: control.enabled ? Design.Theme.mediaTokens.text : Design.Theme.mediaTokens.muted } }
+    background: Rectangle { radius: 18; color: control.down ? Design.Theme.mediaTokens.selected : control.hovered || control.activeFocus ? Design.Theme.mediaTokens.border : Design.Theme.mediaTokens.surface; border.color: control.activeFocus ? Design.Theme.mediaTokens.text : Design.Theme.mediaTokens.border }
     HoverHandler { cursorShape: Qt.PointingHandCursor; enabled: control.enabled }
 }

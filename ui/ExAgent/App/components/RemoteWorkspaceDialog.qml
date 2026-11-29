@@ -8,14 +8,15 @@ Design.WorkbenchDialog {
     id: root
     required property ChatController controller
     readonly property var sshService: controller.ssh
-    readonly property var remoteBackend: sshService.remote
+    // 插件尚未就绪时保持空态，不在页面初始化阶段解引用服务。
+    readonly property var remoteBackend: sshService ? sshService.remote : null
     property string hostId: ""
     property string workspaceId: ""
     property string workspaceTitle: ""
     property string observedServer: ""
     property var pairs: []
     property int page: 0
-    readonly property bool documentMatches: !!remoteBackend.document && workspaceId!=="" && remoteBackend.documentWorkspace===workspaceId
+    readonly property bool documentMatches: !!remoteBackend && !!remoteBackend.document && workspaceId!=="" && remoteBackend.documentWorkspace===workspaceId
     function fileTarget(){return {workspace:workspaceId,file:remoteBackend.documentFile}}
     title: Design.UiText.get("远程工作区")
     contentHeight: Math.min(650,maximumBodyHeight)
@@ -63,9 +64,9 @@ Design.WorkbenchDialog {
                 Design.DialogAction {text:Design.UiText.get("已合并，按此版本同步");enabled:root.documentMatches&&!!root.remoteBackend.remoteVersion;onClicked:requests.call("file-rebase",Object.assign(root.fileTarget(),{version:root.remoteBackend.remoteVersion}),r=>{})}
             }
             ScrollView {visible:root.documentMatches&&!!root.remoteBackend.remoteVersion;Layout.fillWidth:true;Layout.preferredHeight:130
-                TextArea {readOnly:true;selectByMouse:true;text:root.remoteBackend.remoteText;textFormat:TextEdit.PlainText;wrapMode:TextEdit.NoWrap;font.family:Design.Theme.monoFont;color:Design.Theme.text}
+                TextArea {readOnly:true;selectByMouse:true;text:root.remoteBackend ? root.remoteBackend.remoteText : "";textFormat:TextEdit.PlainText;wrapMode:TextEdit.NoWrap;font.family:Design.Theme.monoFont;color:Design.Theme.text}
             }
-            Label {visible:root.documentMatches;text:root.workspaceTitle+" / "+root.remoteBackend.documentFile;textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;color:Design.Theme.secondary}
+            Label {visible:root.documentMatches;text:root.remoteBackend ? root.workspaceTitle+" / "+root.remoteBackend.documentFile : "";textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;color:Design.Theme.secondary}
             Label {text:root.documentMatches?root.remoteBackend.detail:Design.UiText.get("请选择此工作区的文件；其他工作区草稿已保留。");wrapMode:Text.Wrap;Layout.fillWidth:true;color:Design.Theme.secondary}
             Item {visible:!root.documentMatches;Layout.fillHeight:true}
             Loader {

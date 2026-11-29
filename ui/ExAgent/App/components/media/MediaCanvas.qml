@@ -8,7 +8,7 @@ Item {
     id: canvas
     required property Design.MediaSession session
     property bool interactive: false
-    property color surfaceColor: Design.Theme.dark ? "#141414" : "#f4f4f5"
+    property color surfaceColor: Design.Theme.code
     property real decodedScale: 1
     // 矢量资源按显示倍率重新栅格化；普通图片与序列仍沿用原有解码预算。
     readonly property bool vectorImage: !!session.attachment.vector

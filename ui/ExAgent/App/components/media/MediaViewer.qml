@@ -27,7 +27,7 @@ FocusScope {
         title: "保存原始图片"; fileMode: FileDialog.SaveFile
         onAccepted: viewer.controller.saveMedia(viewer.block, resourceId, attachmentUrl, selectedFile)
     }
-    Rectangle { anchors.fill: parent; color: viewer.overlayMode ? "transparent" : "#181818" }
+    Rectangle { anchors.fill: parent; color: viewer.overlayMode ? "transparent" : Design.Theme.mediaTokens.background }
     Design.MediaCanvas {
         id: canvas
         anchors.fill: parent; anchors.topMargin: 76
@@ -38,7 +38,7 @@ FocusScope {
         id: sequencePanel
         visible: playback.sequence
         anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
-        height: sequenceContent.implicitHeight + 20; color: "#242424"
+        height: sequenceContent.implicitHeight + 20; color: Design.Theme.mediaTokens.surface
         ColumnLayout {
             id: sequenceContent
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; spacing: 6
@@ -64,8 +64,8 @@ FocusScope {
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: 70
-        width: toast.implicitWidth + 28; height: 34; radius: 17; color: "#ee3b3b3b"; visible: savedTimer.running
-        Text { id: toast; anchors.centerIn: parent; text: "原始图片已保存"; color: "white"; font.pixelSize: 12 }
+        width: toast.implicitWidth + 28; height: 34; radius: 17; color: Design.Theme.mediaTokens.surface; visible: savedTimer.running
+        Text { id: toast; anchors.centerIn: parent; text: "原始图片已保存"; color: Design.Theme.mediaTokens.text; font.pixelSize: 12 }
     }
     Timer { id: savedTimer; interval: 2200 }
     Connections { target: viewer.controller; function onMediaSaved(path: string) { if (viewer.visible) savedTimer.restart() } }

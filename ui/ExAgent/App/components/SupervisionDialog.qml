@@ -81,7 +81,7 @@ WorkbenchDialog {
             placeholderText: Design.UiText.get("交给 worker 的任务")
         }
         RowLayout {
-            CheckBox { id: gate; text: Design.UiText.get("派发前等待决策") }
+            Design.DialogCheckBox { id: gate; text: Design.UiText.get("派发前等待决策") }
             Item { Layout.fillWidth: true }
             DialogAction {
                 text: Design.UiText.get("创建任务"); primary: true

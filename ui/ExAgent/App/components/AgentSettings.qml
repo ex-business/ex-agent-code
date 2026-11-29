@@ -117,14 +117,9 @@ WorkbenchDialog {
                 : access.currentIndex > 0 ? Design.UiText.get("写入文件前，请先绑定工作区。") : Design.UiText.get("普通聊天 · 未绑定工作区")
         }
         Rectangle { visible: mode.currentIndex > 0; Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.tokens.panelMid; Layout.topMargin: 4 }
-        CheckBox {
+        Design.DialogCheckBox {
             id: attachHistory; padding: 0; spacing: 8
-            indicator: Rectangle {
-                implicitWidth: 16; implicitHeight: 16; radius: 4; y: (attachHistory.height - height) / 2
-                color: attachHistory.checked ? root.palette.windowText : root.palette.base
-                border.color: attachHistory.visualFocus ? root.palette.highlight : root.palette.mid
-                Text { anchors.centerIn: parent; text: "✓"; visible: attachHistory.checked; color: root.palette.window }
-            }
+
             visible: mode.currentIndex > 0 && root.turns.length > 0; text: Design.UiText.get("随下条消息发送所选历史")
         }
         RowLayout {

@@ -23,9 +23,9 @@ Window {
         selectTab(i)
         if (floating.visible && floatingId === id) { floating.raise(); floating.requestActivate(); return }
         showConsole()
-        if (consoleModel.ownsInput && primary.supported) {
+        if (consoleModel.ownsInput && primaryPane.supported) {
             interactive.checked = true
-            Qt.callLater(() => primary.focusTerminal())
+            Qt.callLater(() => primaryPane.focusTerminal())
         }
     }
     required property string workspace
@@ -54,7 +54,7 @@ Window {
         if (selectedId !== original) {
             pinnedId = original
             interactive.checked = true
-            Qt.callLater(() => primary.focusTerminal())
+            Qt.callLater(() => primaryPane.focusTerminal())
         }
     }
     Window {
@@ -103,7 +103,7 @@ Window {
         })
     }
     onWorkspaceChanged: if (visible && !scope.checked) consoleModel.scan(workspace)
-    Timer { interval: 700; running: root.visible; repeat: true; onTriggered: consoleModel.poll(!primary.visible) }
+    Timer { interval: 700; running: root.visible; repeat: true; onTriggered: consoleModel.poll(!primaryPane.visible) }
     SplitView {
         id: split
         anchors.fill: parent
@@ -216,10 +216,10 @@ Window {
                 }
                 TerminalAction { darkChrome: true; glyph: "terminal"; checkable: true;
                     id: interactive
-                    visible: primary.supported && consoleModel.ownsInput
+                    visible: primaryPane.supported && consoleModel.ownsInput
                     enabled: consoleModel.current.state === 1
                     text: checked ? "交互" : "记录"
-                    onToggled: if (checked) Qt.callLater(() => primary.focusTerminal())
+                    onToggled: if (checked) Qt.callLater(() => primaryPane.focusTerminal())
                 }
                 TerminalAction { darkChrome: true; glyph: "sidebar"
                     text: root.pinnedId ? "合并视图" : "分屏"
@@ -238,7 +238,7 @@ Window {
                         floating.show(); floating.raise(); floating.requestActivate()
                     }
                 }
-                TerminalAction { darkChrome: true; glyph: "search"; text: "搜索回滚"; visible: !primary.visible; enabled: !!root.selectedId; onClicked: savedHistory.open() }
+                TerminalAction { darkChrome: true; glyph: "search"; text: "搜索回滚"; visible: !primaryPane.visible; enabled: !!root.selectedId; onClicked: savedHistory.open() }
             }
             TerminalHistoryDialog { id: savedHistory; backend: consoleModel; terminalId: root.selectedId; parent: Overlay.overlay }
             SplitView {
@@ -247,7 +247,7 @@ Window {
                 id: paneSplit
                 visible: root.visible && interactive.checked && interactive.visible && ((interactive.enabled && root.selectedId !== root.floatingId) || (!!root.pinnedId && root.pinnedId !== root.floatingId))
                 TerminalPane {
-                    id: primary
+                    id: primaryPane
                     SplitView.fillWidth: true; SplitView.minimumWidth: 120
                     visible: parent && root.visible && interactive.checked && interactive.visible && interactive.enabled && root.selectedId !== root.floatingId
                     terminalId: root.selectedId; backend: consoleModel; caption: consoleModel.current.title || ""

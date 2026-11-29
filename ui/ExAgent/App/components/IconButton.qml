@@ -24,6 +24,6 @@ AbstractButton {
         color: root.down ? Design.Theme.selected : root.hovered ? Design.Theme.hover : "transparent"
     }
     contentItem: Item {
-        Design.Icon { anchors.centerIn: parent; name: root.iconName; color: root.iconColor; width: root.iconSize; height: root.iconSize }
+        Design.Icon { anchors.centerIn: parent; name: root.iconName; color: root.enabled ? root.iconColor : Design.Theme.muted; opacity: root.enabled ? 1 : 0.45; width: root.iconSize; height: root.iconSize }
     }
 }

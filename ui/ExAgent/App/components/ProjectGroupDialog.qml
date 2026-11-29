@@ -60,7 +60,7 @@ WorkbenchDialog {
             Layout.fillWidth: true; Layout.preferredHeight: 200
             clip: true; model: panel.repositories; spacing: 4
             ScrollBar.vertical: ScrollBar {}
-            delegate: CheckBox {
+            delegate: Design.DialogCheckBox {
                 required property var modelData
                 width: ListView.view.width
                 text: modelData.name + " · " + modelData.path

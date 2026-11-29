@@ -10,6 +10,8 @@ QtObject {
     // 终端输出保持深色可读性；外框复用当前深色主题或内置石墨主题。
     readonly property var lightSurfaceTokens: AppearanceRegistry.lightSurfaceColors
     readonly property var terminalTokens: AppearanceRegistry.darkSurfaceColors
+    // 图片查看器保持深色底，控件配色跟随同一深色主题配置。
+    readonly property var mediaTokens: AppearanceRegistry.darkSurfaceColors
     function toggle() { AppearanceRegistry.theme = dark ? "light" : "dark" }
     readonly property var dialogWidths: [440, 480, 720, 960]
     readonly property int dialogPadding: metrics.dialogPadding

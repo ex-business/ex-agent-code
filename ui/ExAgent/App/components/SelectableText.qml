@@ -74,8 +74,8 @@ FocusScope {
         focus: true
         wrapMode: TextEdit.Wrap
         color: Design.Theme.text
-        selectionColor: Design.Theme.dark ? "#36557b" : "#b4d7ff"
-        selectedTextColor: Design.Theme.text
+        selectionColor: Design.Theme.tokens.panelHighlight
+        selectedTextColor: Design.Theme.tokens.panelHighlightedText
         font.family: Design.Theme.font
         font.pixelSize: 14
         Accessible.name: root.Accessible.name

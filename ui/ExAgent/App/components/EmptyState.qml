@@ -11,7 +11,7 @@ Item {
     readonly property bool compact: height < 260
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 64, 560)
+        width: Math.max(0, Math.min(parent.width - 32, 560))
         spacing: root.compact ? 4 : 14
         Rectangle {
             visible: !root.compact
@@ -23,7 +23,8 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: root.compact ? 0 : 9
-            text: "一起把想法变成代码"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+            text: Design.UiText.get("一起把想法变成代码")
             color: Design.Theme.text
             font.family: Design.Theme.font
             font.pixelSize: root.compact ? 18 : 26
@@ -32,20 +33,25 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             visible: root.height >= 154
-            text: "从一个问题、一段代码，或一个新想法开始。"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+            text: Design.UiText.get("从一个问题、一段代码，或一个新想法开始。")
             color: Design.Theme.secondary
             font.pixelSize: 13
         }
-        RowLayout {
+        GridLayout {
+            columns: root.width < 420 ? 1 : 3
+            visible: root.height >= (columns === 1 ? 330 : 220)
+            Layout.fillWidth: true
             Layout.topMargin: root.compact ? 2 : 19
             Layout.alignment: Qt.AlignHCenter
-            spacing: 10
+            rowSpacing: 8; columnSpacing: 10
             Repeater {
                 model: ["解释项目结构", "帮我检查代码", "一起设计新功能"]
                 delegate: Button {
                     id: suggestion
                     required property string modelData
-                    text: modelData
+                    Layout.fillWidth: true
+                    text: Design.UiText.get(modelData)
                     onClicked: root.promptSelected(modelData)
                     background: Rectangle { radius: 10; color: suggestion.hovered ? Design.Theme.hover : "transparent"; border.color: Design.Theme.border }
                     contentItem: Text { text: suggestion.text; color: Design.Theme.secondary; font.pixelSize: 12; horizontalAlignment: Text.AlignHCenter }
@@ -57,7 +63,7 @@ Item {
             id: previewButton
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 4
-            text: "预览消息样式  →"
+            text: Design.UiText.get("预览消息样式") + "  →"
             flat: true
             onClicked: root.previewRequested()
             contentItem: Text { text: previewButton.text; color: previewButton.hovered ? Design.Theme.text : Design.Theme.muted; font.pixelSize: 12 }

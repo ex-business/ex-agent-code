@@ -15,14 +15,15 @@ WorkbenchDialog {
     property bool clipped: false
     property string readError: ""
     property string notice: ""
-    readonly property color historyForeground: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelText : darkSurface ? "#e3e8ef" : "#24272c"
-    readonly property color historyMuted: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelPlaceholderText : darkSurface ? "#a2abb8" : "#737a84"
-    readonly property color historyBase: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelBase : darkSurface ? "#171c23" : "#fafafb"
-    readonly property color historyBorder: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelMid : darkSurface ? "#424c59" : "#d9dce1"
-    readonly property color historyHighlight: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelHighlight : darkSurface ? "#88a9ca" : "#526d89"
-    readonly property color historySelected: darkSurface === Design.Theme.dark ? Design.Theme.tokens.panelHighlightedText : darkSurface ? "#14202d" : "#ffffff"
+    readonly property color historyForeground: surfaceTokens.panelText
+    readonly property color historyMuted: surfaceTokens.panelPlaceholderText
+    readonly property color historyBase: surfaceTokens.panelBase
+    readonly property color historyBorder: surfaceTokens.panelMid
+    readonly property color historyHighlight: surfaceTokens.panelHighlight
+    readonly property color historySelected: surfaceTokens.panelHighlightedText
     title: Design.UiText.get("搜索终端回滚")
-    anchors.centerIn: parent
+    parent: Overlay.overlay
+    anchors.centerIn: Overlay.overlay
     modal: true
     sizeClass: WorkbenchDialog.Wide
     standardButtons: Dialog.Close
@@ -92,7 +93,7 @@ WorkbenchDialog {
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
             text: root.readError || root.notice || Design.UiText.get("最近 20000 行回滚及当前屏幕；自动折行合并，最多 4 MiB")
-            color: root.readError ? "#efaa92" : root.historyMuted
+            color: root.readError ? Design.Theme.terminalTokens.warning : root.historyMuted
             font.pixelSize: 12
         }
         Label { visible: root.clipped && !root.readError; text: Design.UiText.get("已达到读取上限，仅搜索本次加载的尾部内容"); color: root.historyMuted; font.pixelSize: 12 }

@@ -96,9 +96,9 @@ WorkbenchDialog {
                 text: (root.selected.owner || "") + (root.selected.scope ? "\n"+Design.UiText.get("计费范围：")+root.selected.scope : "") + (root.selected.limits ? "\n"+root.limitText(root.selected.limits) : "") }
             Label { text: Design.UiText.get("下一轮模型") }
             DialogInput { id: nextModel; Layout.fillWidth: true; maximumLength: 128; placeholderText: root.selected.kind === 3 ? Design.UiText.get("OpenAI API 模型 ID") : Design.UiText.get("Codex 默认模型") }
-            CheckBox {
+            Design.DialogCheckBox {
                 id: automatic; text: Design.UiText.get("新一轮遇限额时自动选择已验证的候选账号"); Layout.fillWidth: true
-                indicator: Rectangle { implicitWidth: 16; implicitHeight: 16; radius: 4; y: (automatic.height-height)/2; color: automatic.checked ? root.palette.windowText : root.palette.base; border.color: root.palette.mid; Text { anchors.centerIn: parent; text: "✓"; visible: automatic.checked; color: root.palette.window } }
+
             }
             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.tokens.panelPlaceholderText; font.pixelSize: 12
                 text: Design.UiText.get("只选择同引擎、模型相容且已验证的账号；不重试已发送的消息。Token 为已收到的运行快照，不代表账单金额；未知套餐和缺失用量不会估算。") }

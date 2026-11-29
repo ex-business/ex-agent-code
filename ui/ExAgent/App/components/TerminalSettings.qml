@@ -10,9 +10,9 @@ WorkbenchDialog {
     id: root
     title: "终端设置"
     darkSurface: true
-    readonly property color bodyColor: Design.Theme.dark ? Design.Theme.tokens.panelText : "#e3e8ef"
-    readonly property color fieldColor: Design.Theme.dark ? Design.Theme.tokens.panelBase : "#171c23"
-    readonly property color secondaryColor: Design.Theme.dark ? Design.Theme.tokens.panelPlaceholderText : "#a2abb8"
+    readonly property color bodyColor: surfaceTokens.panelText
+    readonly property color fieldColor: surfaceTokens.panelBase
+    readonly property color secondaryColor: surfaceTokens.panelPlaceholderText
     modal: true
     sizeClass: WorkbenchDialog.Normal
     anchors.centerIn: parent
