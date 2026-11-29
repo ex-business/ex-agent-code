@@ -19,7 +19,7 @@ Rectangle {
         anchors.topMargin: 12; anchors.bottomMargin: 10
         spacing: 10
         Repeater {
-            model: ["home", "search", "clock", "bell", "globe", "grid"]
+            model: ["home", "search", "clock", "bell", "globe"]
             delegate: Design.IconButton {
                 id: button
                 required property string modelData

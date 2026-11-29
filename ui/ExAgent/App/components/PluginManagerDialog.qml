@@ -210,8 +210,16 @@ WorkbenchDialog {
         Label { visible: !!root.errorText; text: root.errorText; textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
         ListView {
             Layout.fillWidth: true; Layout.preferredHeight: Math.min(400, root.maximumBodyHeight - 90, Math.max(120, contentHeight))
+            id: pluginList
             clip: true; spacing: 12; reuseItems: true; model: root.entries
             ScrollBar.vertical: ScrollBar {}
+            Column {
+                parent: pluginList
+                visible: pluginList.count === 0 && !root.errorText
+                anchors.centerIn: parent; width: Math.max(0, parent.width - 32); spacing: 8
+                Label { width: parent.width; text: Design.UiText.get("尚未安装插件"); horizontalAlignment: Text.AlignHCenter; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: Design.UiText.get("使用上方“Git／插件目录…”获取插件，或选择“安装或升级…”导入本地插件目录。"); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: Design.Theme.secondary; font.pixelSize: 12 }
+            }
             delegate: ColumnLayout {
                 id: row
                 required property var modelData
