@@ -67,6 +67,10 @@ def path(value):
 
 def main(p):
     action = p['action']
+    if action in ('file.read', 'file.write'):
+        return remote_file(p)
+    if action == 'peer':
+        return remote_peer(p)
     if action == 'probe':
         return {'python': sys.version.split()[0], 'git': git(pathlib.Path.home(), '--version'),
                 'home': str(pathlib.Path.home()), 'platform': sys.platform}

@@ -9,6 +9,7 @@ ColumnLayout {
     id: root
     required property EditorDocument document
     signal previewRequested()
+    signal documentAttached(var textDocument)
     signal sourceViewportChanged(int line, real fraction)
     property bool syncingViewport: false
     property bool sourceLayoutDirty: true
@@ -35,11 +36,12 @@ ColumnLayout {
     property bool locatingCursor: false
     property var boundDocument: null
     property bool showPreviewAction: true
+    property bool showLanguageTools: true
     spacing: 0
     readonly property int selectionLength: largeLoader.item ? largeLoader.item.selectionLength : Math.abs(editor.selectionEnd-editor.selectionStart)
     function clearSelection() { if(largeLoader.item)largeLoader.item.clearSelection();else editor.deselect() }
     function selectedContent() { return largeLoader.item ? largeLoader.item.selectedContent() : editor.selectedText }
-    function attachDocument() { if (root.ready && root.document && editor && editor.textDocument) { const changed=boundDocument!==root.document; if(!root.document.largeFile)root.document.attach(editor.textDocument,Design.Theme.dark); boundDocument=root.document; if(changed)Qt.callLater(root.locateCursor) } }
+    function attachDocument() { if (root.ready && root.document && editor && editor.textDocument) { const changed=boundDocument!==root.document; if(!root.document.largeFile)root.document.attach(editor.textDocument,Design.Theme.dark); boundDocument=root.document; documentAttached(editor.textDocument); if(changed)Qt.callLater(root.locateCursor) } }
     function locateCursor() {
         if (!document || !ready) return
         if(document.largeFile){if(largeLoader.item)largeLoader.item.locate();return}
@@ -80,6 +82,7 @@ ColumnLayout {
     }
     EditorLanguageTools {
         id: languageTools
+        visible: root.showLanguageTools
         Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8
         editor: editor; service: root.document && !root.document.largeFile ? root.document.languageService : null
     }

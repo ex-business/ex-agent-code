@@ -11,6 +11,12 @@ Window {
     readonly property var sleepingWorkspaces: consoleModel.sleepingWorkspaces
     readonly property var navigationTabs: consoleModel.tabHeaders
     readonly property var activityRows: consoleModel.terminalActivity
+    function launchRemote(spec) {
+        const error=consoleModel.launchAgent(spec.name,"",spec.program,spec.arguments,"")
+        if(error)return error
+        showConsole();interactive.checked=true
+        return ""
+    }
     function openActivityTab(id: string) {
         const i = consoleModel.tabHeaders.findIndex(tab => tab.id === id)
         if (i < 0) return

@@ -9,6 +9,8 @@ WorkbenchDialog {
     id: root
     objectName: "sshWorkspaces"
     required property ChatController controller
+    signal terminalRequested(var spec)
+    RemoteWorkspaceDialog {id:remote;controller:root.controller}
     title: "SSH 工作区"
     anchors.centerIn: Overlay.overlay
     modal: true; sizeClass: WorkbenchDialog.Wide; standardButtons: Dialog.Close
@@ -173,6 +175,7 @@ WorkbenchDialog {
                     Label { text: hostRow.modelData.name + " · " + hostRow.modelData.alias + " · " + Design.UiText.get(["未检查", "最近检查通过", "连接失败"][hostRow.modelData.state] || "未检查"); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
                     Flow {
                         Layout.fillWidth: true; spacing: 8
+                        DialogAction {text:Design.UiText.get("服务器配对");onClicked:remote.begin(hostRow.modelData.id,"")}
                         DialogAction { text: Design.UiText.get("检查连接"); onClicked: root.launch("probe", {host: hostRow.modelData.id}, value => root.refresh()) }
                         DialogAction { text: Design.UiText.get("关联仓库"); onClicked: { bind.hostId = hostRow.modelData.id; bind.projectId = root.controller.currentProjectId; root.errorText = ""; bind.open() } }
                         DialogAction { text: Design.UiText.get("断开传输"); onClicked: root.api("disconnect", {host: hostRow.modelData.id}) }
@@ -186,6 +189,8 @@ WorkbenchDialog {
                     Label { text: workspaceRow.modelData.path + " · " + Design.UiText.get(["待检查", "已就绪", "需重连"][workspaceRow.modelData.state] || "待核对"); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     Flow {
                         Layout.fillWidth: true; spacing: 8
+                        DialogAction {text:Design.UiText.get("远程文件与聊天");onClicked:remote.begin(workspaceRow.modelData.host,workspaceRow.modelData.id,workspaceRow.modelData.path)}
+                        DialogAction {text:Design.UiText.get("交互终端");enabled:workspaceRow.modelData.state===1;onClicked:{const spec=root.api("terminal",{workspace:workspaceRow.modelData.id});if(spec)root.terminalRequested(spec)}}
                         DialogAction { text: Design.UiText.get("重新检查"); onClicked: root.launch("check", {workspace: workspaceRow.modelData.id}, value => root.refresh()) }
                         DialogAction { text: Design.UiText.get("任务工作树"); enabled: workspaceRow.modelData.state === 1; onClicked: { worktree.source = workspaceRow.modelData.id; worktree.open() } }
                         DialogAction { text: Design.UiText.get("运行命令"); enabled: workspaceRow.modelData.state === 1; onClicked: { command.generation++; command.reading = false; command.launching = false; command.logSize = 0; command.workspaceId = workspaceRow.modelData.id; command.runId = ""; command.offset = 0; command.output = ""; command.state = 4; script.text = ""; command.open() } }

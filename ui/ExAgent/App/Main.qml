@@ -61,7 +61,7 @@ Design.WorkbenchWindow {
         }
     }
     Design.MobileAccessDialog { id: mobileDialog; controller: window.controller }
-    Design.SshWorkspaceDialog { id: sshDialog; controller: window.controller }
+    Design.SshWorkspaceDialog { id: sshDialog; controller: window.controller; onTerminalRequested: spec => {const error=consoleWindow.launchRemote(spec);if(error)sshDialog.errorText=error} }
     Design.BotManagerDialog { id: botDialog; controller: window.controller }
     Design.PluginManagerDialog { id: pluginDialog; controller: window.controller }
     Design.SupervisionDialog { id: supervisionDialog; controller: window.controller }

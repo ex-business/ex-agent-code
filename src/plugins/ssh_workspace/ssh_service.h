@@ -4,10 +4,14 @@
 namespace exagent::ssh {
 class Service final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QObject* remote READ remote CONSTANT)
   public:
     explicit Service(control::Host &host);
     ~Service() override;
+    QObject *remote() const {return m_remote;}
     QJsonObject profile(const QString &id)const{return host(id);}
+    QJsonObject workspaceProfile(const QString &id) const { return workspace(id); }
+    QString callRemote(const QJsonObject &h, QJsonObject p, std::function<void(const QJsonObject &, QString &)> done, QString *e) { return request(h,p,std::move(done),e); }
     Q_INVOKABLE QVariantMap operate(const QString &action, const QVariantMap &params = {});
 
   private:
@@ -24,5 +28,6 @@ class Service final : public QObject {
     QStringList m_finished;
     QHash<QString, QProcess *> m_processes;
     bool m_valid = true;
+    QObject *m_remote = nullptr;
 };
 } // namespace exagent::ssh

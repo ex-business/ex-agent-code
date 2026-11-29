@@ -1,4 +1,5 @@
 #include "ssh_service.h"
+#include "remote_workspace.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -56,6 +57,9 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
     QFile bridge(":/ssh-workspace/bridge.py");
     if (bridge.open(QIODevice::ReadOnly))
         m_bridge = QString::fromUtf8(bridge.readAll());
+    QFile extra(":/ssh-workspace/remote_files.py");
+    if (extra.open(QIODevice::ReadOnly)) m_bridge = QString::fromUtf8(extra.readAll()) + '\n' + m_bridge;
+    else m_bridge.clear();
     QFile file(m_file);
     if (QFileInfo(m_file).isSymLink())
         m_valid = false;
@@ -113,6 +117,7 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
         host.add("ssh." + m.first, m.second,
                  [this, a = m.first](const QJsonObject &p, QString *e) { return execute(a, p, e); });
     host.chat.setSsh(this);
+    m_remote = new RemoteWorkspace(host, *this);
 }
 Service::~Service() {
     // 退出宿主只结束本机SSH传输，已经脱离SSH的远程任务仍由远端运行目录管理。
@@ -212,8 +217,10 @@ QString Service::request(const QJsonObject &h, QJsonObject p,
                 QStringLiteral("SSH连接失败，远程运行状态待核对。") + QString::fromUtf8(*errors).left(2048);
         if (error.isEmpty() && response["ok"] != true)
             error = response["error"].toString(QStringLiteral("SSH返回无效，状态待核对。"));
-        const auto result = response["result"].toObject();
+        auto result = response["result"].toObject();
         done(result, error);
+        // 配对密钥仅交给持久化回调，不进入可轮询的请求结果或界面。
+        result.remove("secret");
         m_requests[key] = {{"id", key},
                            {"state", error.isEmpty() ? 2 : 3},
                            {"host", m_requests.value(key)["host"]},
