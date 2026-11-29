@@ -54,7 +54,6 @@ RowLayout {
         }
 
     }
-    Design.IconButton { enabled: false; opacity: 0.45; iconName: "mic"; implicitWidth: 26; implicitHeight: 30; iconColor: Design.Theme.text; tooltip: "语音输入样式展示，尚未连接" }
 
     Design.SendButton {
         running: root.agent.busy

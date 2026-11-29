@@ -33,8 +33,6 @@ RowLayout {
         tooltip: "复制回复"
         onClicked: root.copyReply()
     }
-    ReplyAction { enabled: false; opacity: 0.45; iconName: "feedback"; tooltip: "反馈样式展示，尚未连接" }
-    ReplyAction { enabled: false; opacity: 0.45; iconName: "speaker"; tooltip: "朗读样式展示，尚未连接" }
     ReplyAction {
         id: more
         iconName: "dots"

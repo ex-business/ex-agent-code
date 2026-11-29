@@ -6,38 +6,45 @@ import ExAgent.App as Design
 
 Design.ContextMenu {
     id: root
-    Design.AppearanceDialog { id: appearanceDialog }
     required property ChatController controller
     signal imageSequenceRequested()
     signal consoleRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("Agent 历史与终端…"); iconName: "terminal"; onTriggered: root.consoleRequested() }
     signal mobileRequested()
     signal sharingRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("共享 Agent…"); iconName: "link"; onTriggered: root.sharingRequested() }
-    Design.ContextMenuItem { text: Design.UiText.get("移动接入"); iconName: "grid"; enabled: !!root.controller.mobile; onTriggered: root.mobileRequested() }
     signal sshRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("SSH 工作区"); iconName: "terminal"; enabled: !!root.controller.ssh; onTriggered: root.sshRequested() }
     signal botsRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("本机 Bot"); iconName: "grid"; enabled: !!root.controller.bots; onTriggered: root.botsRequested() }
     signal pluginsRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("插件管理"); iconName: "grid"; enabled: !!root.controller.plugins; onTriggered: root.pluginsRequested() }
     signal supervisionRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("监督任务"); iconName: "activity"; enabled: root.controller.projects.writable && !root.controller.previewMode; onTriggered: root.supervisionRequested() }
     signal mailRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("会话通信"); iconName: "chat"; enabled: root.controller.projects.writable && !root.controller.previewMode; onTriggered: root.mailRequested() }
     signal organizeRequested()
     signal attachRequested()
-    Design.ContextMenuItem { text: Design.UiText.get("添加图片…"); iconName: "image"; enabled: root.controller.projects.writable; onTriggered: root.attachRequested() }
-    Design.ContextMenuItem {
-        text: Design.UiText.get("整理会话…"); iconName: "folder"
-        enabled: root.controller.projects.writable && !root.controller.previewMode && root.controller.messages.count > 0
-        onTriggered: root.organizeRequested()
+    Design.ContextMenu {
+        title: Design.UiText.get("会话")
+        Design.ContextMenuItem { text: Design.UiText.get("共享 Agent…"); iconName: "link"; onTriggered: root.sharingRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("会话通信"); iconName: "chat"; enabled: root.controller.projects.writable && !root.controller.previewMode; onTriggered: root.mailRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("添加图片…"); iconName: "image"; enabled: root.controller.projects.writable; onTriggered: root.attachRequested() }
+        Design.ContextMenuItem {
+            text: Design.UiText.get("整理会话…"); iconName: "folder"
+            enabled: root.controller.projects.writable && !root.controller.previewMode && root.controller.messages.count > 0
+            onTriggered: root.organizeRequested()
+        }
+        Design.ContextMenuItem { text: Design.UiText.get("新聊天"); iconName: "new"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : ""; onTriggered: root.controller.newSession() }
     }
-    Design.ContextMenuItem { text: Design.UiText.get("新聊天"); iconName: "new"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : ""; onTriggered: root.controller.newSession() }
-    Design.ContextMenuItem { text: Design.UiText.get("核对最近一次 Codex 执行"); enabled: !root.controller.previewMode && root.controller.projects.writable && !root.controller.agent.busy; onTriggered: root.controller.agent.reconcile() }
-    Design.ContextMenuItem { text: Design.UiText.get("打开图片序列…"); iconName: "image"; onTriggered: root.imageSequenceRequested() }
+    Design.ContextMenu {
+        title: Design.UiText.get("工作区")
+        Design.ContextMenuItem { text: Design.UiText.get("移动接入"); iconName: "grid"; enabled: !!root.controller.mobile; onTriggered: root.mobileRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("SSH 工作区"); iconName: "terminal"; enabled: !!root.controller.ssh; onTriggered: root.sshRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("打开图片序列…"); iconName: "image"; onTriggered: root.imageSequenceRequested() }
+    }
+    Design.ContextMenu {
+        title: Design.UiText.get("Agent")
+        Design.ContextMenuItem { text: Design.UiText.get("Agent 历史与终端…"); iconName: "terminal"; onTriggered: root.consoleRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("本机 Bot"); iconName: "grid"; enabled: !!root.controller.bots; onTriggered: root.botsRequested() }
+        Design.ContextMenuItem { text: Design.UiText.get("监督任务"); iconName: "activity"; enabled: root.controller.projects.writable && !root.controller.previewMode; onTriggered: root.supervisionRequested() }
+    }
     Design.ContextMenu {
         title: Design.UiText.get("调试与展示")
+        Design.ContextMenuItem { text: Design.UiText.get("核对最近一次 Codex 执行"); enabled: !root.controller.previewMode && root.controller.projects.writable && !root.controller.agent.busy; onTriggered: root.controller.agent.reconcile() }
         Design.ContextMenu {
             title: Design.UiText.get("本地会话与展示资源")
             Design.ContextMenuItem { text: Design.UiText.get("预览消息样式"); iconName: "chat"; onTriggered: root.controller.showPreview() }
@@ -77,33 +84,36 @@ Design.ContextMenu {
         }
     }
     MenuSeparator {}
-    Design.ContextMenuItem { text: Design.UiText.get("外观设置…"); iconName: "sun"; onTriggered: appearanceDialog.open() }
     Design.ContextMenu {
-        id: themeMenu
-        title: Design.UiText.get("主题")
-        Instantiator {
-            model: AppearanceRegistry.themes
-            delegate: Design.ContextMenuItem {
-                required property var modelData
-                text: (AppearanceRegistry.theme === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
-                onTriggered: AppearanceRegistry.theme = modelData.id
+        title: Design.UiText.get("设置")
+        Design.ContextMenuItem { text: Design.UiText.get("插件管理"); iconName: "grid"; enabled: !!root.controller.plugins; onTriggered: root.pluginsRequested() }
+        Design.ContextMenu {
+            id: themeMenu
+            title: Design.UiText.get("主题")
+            Instantiator {
+                model: AppearanceRegistry.themes
+                delegate: Design.ContextMenuItem {
+                    required property var modelData
+                    text: (AppearanceRegistry.theme === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
+                    onTriggered: AppearanceRegistry.theme = modelData.id
+                }
+                onObjectAdded: (index, item) => themeMenu.insertItem(index, item)
+                onObjectRemoved: (index, item) => themeMenu.removeItem(item)
             }
-            onObjectAdded: (index, item) => themeMenu.insertItem(index, item)
-            onObjectRemoved: (index, item) => themeMenu.removeItem(item)
         }
-    }
-    Design.ContextMenu {
-        id: languageMenu
-        title: Design.UiText.get("语言")
-        Instantiator {
-            model: AppearanceRegistry.languages
-            delegate: Design.ContextMenuItem {
-                required property var modelData
-                text: (AppearanceRegistry.language === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
-                onTriggered: AppearanceRegistry.language = modelData.id
+        Design.ContextMenu {
+            id: languageMenu
+            title: Design.UiText.get("语言")
+            Instantiator {
+                model: AppearanceRegistry.languages
+                delegate: Design.ContextMenuItem {
+                    required property var modelData
+                    text: (AppearanceRegistry.language === modelData.id ? "✓  " : "") + Design.UiText.get(modelData.name)
+                    onTriggered: AppearanceRegistry.language = modelData.id
+                }
+                onObjectAdded: (index, item) => languageMenu.insertItem(index, item)
+                onObjectRemoved: (index, item) => languageMenu.removeItem(item)
             }
-            onObjectAdded: (index, item) => languageMenu.insertItem(index, item)
-            onObjectRemoved: (index, item) => languageMenu.removeItem(item)
         }
     }
 }
