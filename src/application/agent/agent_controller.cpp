@@ -174,8 +174,9 @@ bool AgentController::save()
     }
     return true;
 }
-bool AgentController::configureApi(const QString &model, const QString &file, bool write)
+bool AgentController::configureApi(const QString &model, const QString &file, bool write, int terminalPolicy)
 {
+    if(terminalPolicy!=0 && terminalPolicy!=1)return false;
     auto *s=find(m_selected);
     if(s && !s->history.value("terminalSource").toMap().isEmpty()) {emit failure(QStringLiteral("此会话使用终端账号，不能设置原生API执行器。"));return false;}
     if(!s || !m_writable || busy() || authenticating() || model.trimmed().isEmpty() || model.size()>128 || !codex::threadAvailable(s->agent.value("threadId").toString())) return false;
@@ -190,6 +191,7 @@ bool AgentController::configureApi(const QString &model, const QString &file, bo
     // 自有账号类型3为Responses适配器；切换不覆盖Codex的线程标识。
     s->agent.insert("account",agent::OpenAIResponses);s->agent.insert("model",model.trimmed());s->agent.insert("credentialFile",file);
     s->agent.insert("write",write);s->agent.insert("fullAccess",false);
+    s->agent.insert("terminalPolicy",terminalPolicy);
     for(const auto &key:{"threadId","identity","boundAccount","boundCwd","responseId","apiCwd"})s->agent.remove(key);
     const auto binding=s->agent.value("profileBindings").toMap().value(accounts::reference(s->agent)).toMap();
     for(auto it=binding.begin();it!=binding.end();++it)s->agent.insert(it.key(),it.value());
@@ -499,7 +501,7 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
     }
     const auto run = newId();
     QJsonObject spec { { "conversationId", s->id }, { "runId", run }, { "prompt", effectivePrompt }, { "cwd", directory },
-        { "model", runConfig.value("model").toString() }, { "write", runConfig.value("write").toBool() }, { "fullAccess", runConfig.value("fullAccess").toBool() }, { "account", runConfig.value("account").toInt() } };
+        { "terminalPolicy",runConfig.value("terminalPolicy",0).toInt() }, { "model", runConfig.value("model").toString() }, { "write", runConfig.value("write").toBool() }, { "fullAccess", runConfig.value("fullAccess").toBool() }, { "account", runConfig.value("account").toInt() } };
     if (runConfig.value("boundAccount").toInt() == runConfig.value("account").toInt() && runConfig.value("boundCwd").toString() == directory)
         spec.insert("threadId", runConfig.value("threadId").toString());
     spec.insert("identity", runConfig.value("identity").toString());
@@ -533,9 +535,6 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
             spec.insert("images",images);
             spec.insert("designElement", QJsonObject::fromVariantMap(user.activity.value("designElement").toMap()));
         }
-    }
-    if(runConfig.value("account").toInt()==agent::OpenAIResponses && !spec.value("images").toArray().isEmpty()) {
-        emit failure(QStringLiteral("此 API 适配器暂不发送图片，请移除附件后重试。")); return false;
     }
     ChatMessage marker;
     marker.id = run;

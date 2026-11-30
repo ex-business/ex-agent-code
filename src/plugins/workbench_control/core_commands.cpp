@@ -91,12 +91,12 @@ void registerCore(Host &host)
 {
     auto &chat = host.chat;
     accounts::registerCommands(host);
-    host.add("agents.configure-api", {"model", "credentialFile", "write"}, [&chat](const QJsonObject &p, QString *error) {
-        if(!p["model"].isString() || !p["credentialFile"].isString() || !p["write"].isBool()) {
+    host.add("agents.configure-api", {"model", "credentialFile", "write", "terminalPolicy"}, [&chat](const QJsonObject &p, QString *error) {
+        if(!p["model"].isString() || !p["credentialFile"].isString() || !p["write"].isBool() || (p.contains("terminalPolicy") && (!p["terminalPolicy"].isDouble() || (p["terminalPolicy"]!=0 && p["terminalPolicy"]!=1)))) {
             *error=QStringLiteral("API 配置参数无效。"); return QJsonObject{};
         }
         const auto connection=QObject::connect(chat.agent(),&AgentController::failure,&chat,[error](const QString &reason){*error=reason;},Qt::DirectConnection);
-        const auto ok=chat.agent()->configureApi(p["model"].toString(),p["credentialFile"].toString(),p["write"].toBool());
+        const auto ok=chat.agent()->configureApi(p["model"].toString(),p["credentialFile"].toString(),p["write"].toBool(),p["terminalPolicy"].toInt(0));
         QObject::disconnect(connection);
         if(!ok && error->isEmpty())*error=QStringLiteral("当前会话不能修改 API 配置。");
         return QJsonObject{{"configured",ok}};

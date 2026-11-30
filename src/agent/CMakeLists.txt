@@ -2,8 +2,8 @@
 qt_add_library(ex_agent_runtime_contract STATIC runtime_run.h)
 target_link_libraries(ex_agent_runtime_contract PUBLIC ex_agent_domain Qt6::Core)
 qt_add_library(ex_agent_openai STATIC openai/credentials.cpp openai/credentials.h
-    openai/file_tools.cpp openai/file_tools.h openai/responses_run.cpp openai/responses_run.h)
-target_link_libraries(ex_agent_openai PUBLIC ex_agent_runtime_contract Qt6::Network)
+    openai/shell_tool.cpp openai/shell_tool.h openai/image_input.cpp openai/image_input.h openai/file_tools.cpp openai/file_tools.h openai/responses_run.cpp openai/responses_run.h)
+target_link_libraries(ex_agent_openai PUBLIC ex_agent_runtime_contract Qt6::Network Qt6::Gui)
 target_compile_options(ex_agent_openai PRIVATE -Wall -Wextra -Wpedantic)
 qt_add_library(ex_agent_codex STATIC
     ../plugins/diff_review/patch_lines.cpp ../plugins/diff_review/codex_evidence.cpp

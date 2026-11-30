@@ -28,12 +28,13 @@ WorkbenchDialog {
         mode.currentIndex = agent.account
         modelName.text = agent.model
         credentialPath.text = agent.credentialFile
+        terminalAccess.checked = agent.apiTerminalPolicy === 1
         access.currentIndex = agent.fullAccess ? 2 : agent.workspaceWrite ? 1 : 0
         feedback.text = ""
     }
     function applySettings() {
         if(mode.currentIndex === 3) {
-            if(!agent.configureApi(modelName.text, credentialPath.text, access.currentIndex === 1)) return
+            if(!agent.configureApi(modelName.text, credentialPath.text, access.currentIndex === 1, terminalAccess.checked ? 1 : 0)) return
         } else agent.configure(mode.currentIndex, modelName.text, access.currentIndex === 2 ? agent.workspaceWrite : access.currentIndex === 1, access.currentIndex === 2)
         if (attachHistory.checked && mode.currentIndex > 0 && contextPreview.text)
             agent.includeHistory(first.currentIndex,last.currentIndex)
@@ -99,6 +100,8 @@ WorkbenchDialog {
             model: root.agent.models; displayText: Design.UiText.get("选择已查询的模型")
             onActivated: modelName.text = currentText
         }
+        Design.DialogCheckBox { id: terminalAccess; visible:mode.currentIndex===3; Layout.fillWidth:true; text:Design.UiText.get("允许请求本机终端命令（每次审批）") }
+        Label { visible:mode.currentIndex===3 && terminalAccess.checked; Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get("终端以本机用户权限执行，不限于工作区；每条命令需单独批准。");color:Design.Theme.secondary }
         Label { visible: mode.currentIndex > 0; text: Design.UiText.get("执行权限"); Layout.topMargin: 4 }
         DialogSelect {
             id: access; visible: mode.currentIndex > 0; Layout.fillWidth: true

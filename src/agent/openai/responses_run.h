@@ -1,5 +1,6 @@
 #pragma once
 #include "agent/runtime_run.h"
+#include "shell_tool.h"
 #include <QJsonArray>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -24,6 +25,8 @@ private:
   void consumeEvent(const QJsonObject &e);
   void complete();
   void nextTool();
+  void toolResult(bool allowed,bool success,const QString &output);
+  QPointer<ShellTool> m_shell;
   void finish(int state, const QString &detail);
   void publish(QJsonObject e);
   void flush();

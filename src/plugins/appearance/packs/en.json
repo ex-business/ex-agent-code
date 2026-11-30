@@ -1022,6 +1022,8 @@
     "终端显示设置保存失败。": "Unable to save terminal display settings.",
     "全局终端显示": "Global terminal display",
     "字号保存后即时应用，运行中的终端继续执行。": "Font size applies after saving; running terminals continue.",
-    "代码块字号": "Code block font size"
+    "代码块字号": "Code block font size",
+    "允许请求本机终端命令（每次审批）": "Allow local terminal requests (approve each command)",
+    "终端以本机用户权限执行，不限于工作区；每条命令需单独批准。": "Commands run with local user permissions beyond the workspace; each command requires approval."
   }
 }
