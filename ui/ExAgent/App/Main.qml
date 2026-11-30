@@ -66,9 +66,10 @@ Design.WorkbenchWindow {
     Design.PluginManagerDialog { id: pluginDialog; controller: window.controller }
     Design.SupervisionDialog { id: supervisionDialog; controller: window.controller }
     Design.SessionMailDialog { id: mailDialog; controller: window.controller }
-    Design.ChatDisplaySettings { id: chatDisplaySettings }
+    Binding { target: Design.ChatPreferences; property: "projectId"; value: window.controller.currentProjectId }
+    Design.ChatDisplaySettings { id: chatDisplaySettings; projectId: window.controller.currentProjectId }
     Design.EditorTerminalSettings { id: editorTerminalSettings; workspace: workspaceController }
-    Design.ChatMenu { id: chatMenu; onChatDisplaySettingsRequested: chatDisplaySettings.open(); onEditorTerminalSettingsRequested: editorTerminalSettings.open(); onSharingRequested: mobileDialog.begin(true); onMobileRequested: mobileDialog.begin(); onSshRequested: sshDialog.begin(); onBotsRequested: botDialog.begin(); onPluginsRequested: pluginDialog.begin(); onSupervisionRequested: supervisionDialog.begin(); onMailRequested: mailDialog.begin(); onConsoleRequested: consoleWindow.showConsole(); onOrganizeRequested: transferDialog.begin(); onAttachRequested: imageAttachment.open(); controller: window.controller; onImageSequenceRequested: imageFolder.open() }
+    Design.ChatMenu { id: chatMenu; onChatDisplaySettingsRequested: chatDisplaySettings.begin(); onEditorTerminalSettingsRequested: editorTerminalSettings.open(); onSharingRequested: mobileDialog.begin(true); onMobileRequested: mobileDialog.begin(); onSshRequested: sshDialog.begin(); onBotsRequested: botDialog.begin(); onPluginsRequested: pluginDialog.begin(); onSupervisionRequested: supervisionDialog.begin(); onMailRequested: mailDialog.begin(); onConsoleRequested: consoleWindow.showConsole(); onOrganizeRequested: transferDialog.begin(); onAttachRequested: imageAttachment.open(); controller: window.controller; onImageSequenceRequested: imageFolder.open() }
     Design.BlockWindowManager { controller: window.controller; hostWindow: window }
     FileDialog {
         id: imageAttachment; title: "将图片加入会话"

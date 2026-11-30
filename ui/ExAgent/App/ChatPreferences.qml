@@ -1,16 +1,28 @@
 pragma Singleton
 import QtQuick
-import QtCore
+import ExAgent.Chat
 QtObject {
+    id: preferences
     signal displayChangeStarting()
-    property Settings storage: Settings { category: "ChatDisplay"; property int textWidth: 760; property int linePercent: 150; property int foldMode: 1; property int followMode: 1 }
-    readonly property int textWidth: Math.max(480,Math.min(1100,storage.textWidth))
-    readonly property int linePercent: Math.max(120,Math.min(200,storage.linePercent))
-    readonly property int foldMode: storage.foldMode === 2 ? 2 : 1
-    readonly property int followMode: storage.followMode === 2 ? 2 : 1
-    function setWidth(value) { displayChangeStarting(); storage.textWidth=Math.round(Math.max(480,Math.min(1100,value))); storage.sync() }
-    function setSpacing(value) { displayChangeStarting(); storage.linePercent=Math.round(Math.max(120,Math.min(200,value))); storage.sync() }
-    function setFold(value) { if ([1,2].includes(value)) { storage.foldMode=value; storage.sync() } }
-    function setFollow(value) { if ([1,2].includes(value)) { storage.followMode=value; storage.sync() } }
-    function reset() { displayChangeStarting(); storage.textWidth=760; storage.linePercent=150; storage.foldMode=1; storage.followMode=1; storage.sync() }
+    property string projectId: ""
+    property Connections notifications: Connections {
+        target: ChatConfiguration
+        function onChanging() { preferences.displayChangeStarting() }
+    }
+    onProjectIdChanged: displayChangeStarting()
+    readonly property var current: { const revision=ChatConfiguration.revision; return ChatConfiguration.snapshot(projectId).effective }
+    readonly property int textWidth: current.textWidth
+    readonly property int linePercent: current.linePercent
+    readonly property int foldMode: current.foldMode
+    readonly property int followMode: current.followMode
+    function save(key,value) {
+        const snapshot=ChatConfiguration.snapshot("")
+        snapshot.global[key]=value
+        return ChatConfiguration.apply(1,"",snapshot.global,snapshot.revision)
+    }
+    function setWidth(value) { save("textWidth",Math.round(Math.max(480,Math.min(1100,value)))) }
+    function setSpacing(value) { save("linePercent",Math.round(Math.max(120,Math.min(200,value)))) }
+    function setFold(value) { if ([1,2].includes(value)) save("foldMode",value) }
+    function setFollow(value) { if ([1,2].includes(value)) save("followMode",value) }
+    function reset() { ChatConfiguration.apply(1,"",{textWidth:760,linePercent:150,foldMode:1,followMode:1},ChatConfiguration.revision) }
 }

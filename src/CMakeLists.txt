@@ -121,6 +121,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/language_services/language_document.h plugins/language_services/language_document.cpp
         plugins/language_services/language_workspace.h plugins/language_services/language_workspace.cpp
         plugins/terminal_settings/terminal_preferences.h plugins/terminal_settings/terminal_preferences.cpp
+        plugins/ui_configuration/chat_configuration.h plugins/ui_configuration/chat_configuration.cpp
         plugins/appearance/appearance_registry.h plugins/appearance/theme_catalog.h plugins/appearance/theme_catalog.cpp
         plugins/interactive_terminal/terminal_surface.h plugins/interactive_terminal/terminal_surface.cpp
         plugins/interactive_terminal/terminal_links.h plugins/interactive_terminal/terminal_links.cpp
@@ -197,7 +198,7 @@ endif()
 find_package(yaml-cpp CONFIG REQUIRED)
 target_link_libraries(ex_agent_chat PRIVATE yaml-cpp::yaml-cpp)
 target_link_libraries(ex_agent_chat PUBLIC ex_agent_domain ex_agent_ipc ex_agent_codex ex_agent_openai ex_agent_cli Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Concurrent Qt6::WebEngineQuick Qt6::Pdf Qt6::Svg)
-target_include_directories(ex_agent_chat PRIVATE plugins/global_navigation plugins/workspace_browser plugins/design_mode)
+target_include_directories(ex_agent_chat PRIVATE plugins/ui_configuration plugins/global_navigation plugins/workspace_browser plugins/design_mode)
 target_include_directories(ex_agent_chat PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/plugins/task_links/remote" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/table" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/notebook" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers/pdf" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/git_changes" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_viewers" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/workspace_editor" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/terminal_settings" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/appearance" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/interactive_terminal" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/session_history" "${CMAKE_CURRENT_SOURCE_DIR}/application/agent" "${CMAKE_CURRENT_SOURCE_DIR}/application/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/chat" "${CMAKE_CURRENT_SOURCE_DIR}/presentation/code")
 if(APPLE)

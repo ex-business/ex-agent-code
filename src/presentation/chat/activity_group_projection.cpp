@@ -1,5 +1,5 @@
 #include "activity_group_projection.h"
-#include <QSettings>
+#include "plugins/ui_configuration/chat_configuration.h"
 #include "domain/content/content_block.h"
 namespace exagent {
 namespace {
@@ -15,7 +15,7 @@ void ActivityGroupProjection::clear() { m_groups.clear(); m_membership.clear(); 
 void ActivityGroupProjection::rebuild(const QList<ChatMessage> &messages, int firstLoaded) {
     m_groups.clear(); m_membership.fill(-1, messages.size() - firstLoaded);
     // 每次重建只读取一次显示偏好，已有组的手动状态仍优先。
-    const auto defaultExpansion = QSettings().value("ChatDisplay/foldMode", Expanded).toInt() == Collapsed ? Collapsed : Expanded;
+    const auto defaultExpansion = ChatConfiguration::instance()->snapshot({})["global"].toMap().value("foldMode", Expanded).toInt() == Collapsed ? Collapsed : Expanded;
     QHash<QString, QString> nextIds;
     QHash<QString, int> nextExpansion;
     for (int i = firstLoaded; i < messages.size();) {
