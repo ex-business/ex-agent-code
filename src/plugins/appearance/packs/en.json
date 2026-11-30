@@ -1022,6 +1022,19 @@
     "终端显示设置保存失败。": "Unable to save terminal display settings.",
     "全局终端显示": "Global terminal display",
     "字号保存后即时应用，运行中的终端继续执行。": "Font size applies after saving; running terminals continue.",
-    "代码块字号": "Code block font size"
+    "代码块字号": "Code block font size",
+    "搜索整个文件": "Search entire file",
+    "SSH主机别名（留空使用本机）": "SSH host alias (empty for local)",
+    "远程工作区绝对路径": "Remote workspace absolute path",
+    "使用已配对SSH主机；远程目录须与本地工作区对应，文件同步由SSH工作区管理。": "Use a paired SSH host. Remote and local workspaces must correspond; SSH workspace manages file synchronization.",
+    "补全模板过长。": "Completion snippet is too long.",
+    "此补全模板包含暂不支持的变量或变换。": "This snippet contains unsupported variables or transforms.",
+    "补全占位符编号无效。": "Invalid snippet tab stop number.",
+    "此补全模板包含嵌套占位符。": "Nested snippet placeholders are not supported.",
+    "补全占位符未闭合。": "Snippet placeholder is not closed.",
+    "此补全模板格式暂不支持。": "This snippet format is not supported.",
+    "此补全模板包含镜像占位符，未插入。": "Mirrored snippet placeholders are not supported; nothing was inserted.",
+    "没有找到匹配内容。": "No matching text found.",
+    "远程主机、目录或服务器路径无效。": "Invalid remote host, directory or server path."
   }
 }

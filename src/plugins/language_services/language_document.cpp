@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 namespace exagent {
@@ -48,6 +49,7 @@ LanguageDocument::LanguageDocument(EditorDocument *d, LanguageWorkspace *w)
     // 语法着色/Qt视图切换也会发出contentsChanged，但LSP版本只能随实际正文递增。
     if (now == observedText)
       return;
+    updateSnippet(now);
     observedText = now;
     ++revision;
     diagnosticRows.clear();
@@ -110,23 +112,34 @@ QVariantMap LanguageDocument::detectServer() const {
   return {{"program", program}, {"arguments", args}};
 }
 void LanguageDocument::connectServer(const QString &program,
-                                     const QString &arguments) {
+                                     const QString &arguments,const QString &host,const QString &remoteRoot) {
   if (!workspace || !doc->editable() || doc->largeFile()) {
     announce(QStringLiteral("当前文件处于只读或大文件模式，不启动语言服务。"));
     return;
   }
+  if(!host.isEmpty()){
+    const QRegularExpression alias("^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$");
+    if(!alias.match(host).hasMatch() || !remoteRoot.startsWith('/') || remoteRoot.contains(QChar::Null) || remoteRoot.contains('\n') || remoteRoot.size()>4096 || !program.startsWith('/') || program.contains(QChar::Null)){
+      announce(QStringLiteral("远程主机、目录或服务器路径无效。"));return;
+    }
+  }
   const QFileInfo file(program);
-  if (!file.isAbsolute() || !file.isFile() || !file.isExecutable() ||
-      arguments.size() > 8192) {
+  if ((host.isEmpty() && (!file.isAbsolute() || !file.isFile() || !file.isExecutable())) || arguments.size() > 8192 || arguments.contains(QChar::Null)) {
     announce(QStringLiteral("请选择有效的语言服务器绝对路径。"));
     return;
   }
   disconnectServer();
   QSettings().setValue(
       configKey(languageId),
-      QVariantMap{{"program", program}, {"arguments", arguments}});
-  connection =
-      workspace->session(program, arguments.split('\n', Qt::SkipEmptyParts));
+      QVariantMap{{"program", program}, {"arguments", arguments},{"host",host},{"remoteRoot",remoteRoot}});
+  auto command=program;auto args=arguments.split('\n',Qt::SkipEmptyParts);
+  if(!host.isEmpty()){
+    auto quote=[](QString value){value.replace("'","'\"'\"'");return "'"+value+"'";};
+    QString remote="cd "+quote(remoteRoot)+" && exec "+quote(program);
+    for(const auto &arg:args)remote+=" "+quote(arg);
+    command=QStringLiteral("/usr/bin/ssh");args={"-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","--",host,remote};
+  }
+  connection=workspace->session(command,args,host.isEmpty()?QString():QDir::cleanPath(remoteRoot));
   error.clear();
   connect(connection.get(), &LspSession::changed, this,
           [this] { emit changed(); });
@@ -141,6 +154,8 @@ void LanguageDocument::connectServer(const QString &program,
   emit changed();
 }
 void LanguageDocument::disconnectServer() {
+  cancelSnippet();
+  ++diagnosticSerial;
   changes.stop();
   if (connection) {
     if (isOpen)
@@ -170,6 +185,7 @@ void LanguageDocument::opened() {
                                                    {"languageId", languageId},
                                                    {"version", revision},
                                                    {"text", lastText}}}});
+  pullDiagnostics();
   emit changed();
 }
 void LanguageDocument::sync() {
@@ -195,6 +211,7 @@ void LanguageDocument::sync() {
       {{"textDocument", QJsonObject{{"uri", uri}, {"version", revision}}},
        {"contentChanges", QJsonArray{change}}});
   lastText = now;
+  pullDiagnostics();
 }
 bool LanguageDocument::synchronized() const {
   return connection && connection->state() == LspSession::Ready && isOpen &&
@@ -253,8 +270,7 @@ void LanguageDocument::complete(int cursor) {
                                : result.toObject().value("items").toArray();
         for (const auto &value : items) {
           const auto item = value.toObject();
-          if (item.value("insertTextFormat").toInt(1) == 2 ||
-              item.value("label").toString().isEmpty())
+          if (item.value("label").toString().isEmpty())
             continue;
           completionItems.append(item);
           completionRows.append(QVariantMap{
@@ -284,6 +300,12 @@ bool LanguageDocument::acceptCompletion(int index) {
                               {"end", lsp::position(text, completionCursor)}}},
         {"newText",
          item.value("insertText").toString(item.value("label").toString())}};
+  lsp::Snippet expanded;
+  if(item.value("insertTextFormat").toInt(1)==2){
+    expanded=lsp::snippet(edit.value("newText").toString());
+    if(!expanded.error.isEmpty()){announce(expanded.error);return false;}
+    edit["newText"]=expanded.text;
+  }
   auto edits = item.value("additionalTextEdits").toArray();
   edits.append(edit);
   QVector<lsp::Edit> parsed;
@@ -298,15 +320,60 @@ bool LanguageDocument::acceptCompletion(int index) {
   for (const auto &e : parsed)
     if (e.start < primary)
       next += e.text.size() - (e.end - e.start);
+  cancelSnippet();
   if (!doc->applyTextEdits(text, parsed)) {
     announce(doc->error());
     return false;
   }
   doc->moveCursor(next, next);
+  if(!expanded.stops.isEmpty()){
+    snippetStops=expanded.stops;snippetText=doc->text();snippetIndex=0;
+    const int base=next-expanded.text.size();
+    for(auto &stop:snippetStops){stop.start+=base;stop.end+=base;}
+    const auto stop=snippetStops.first();doc->moveCursor(stop.start,stop.end);
+  }
   completionRows.clear();
   completionItems = {};
   emit changed();
   return true;
+}
+void LanguageDocument::snippetCursor(int start,int end){if(snippetIndex>=0 && doc->text()!=snippetText)updateSnippet(doc->text());if(snippetIndex>=0 && (start<snippetStops[snippetIndex].start || end>snippetStops[snippetIndex].end))cancelSnippet();}
+void LanguageDocument::cancelSnippet(){const bool active=snippetIndex>=0;snippetStops.clear();snippetText.clear();snippetIndex=-1;if(active)emit changed();}
+bool LanguageDocument::moveSnippet(int direction){
+ if(snippetIndex<0 || snippetStops.isEmpty())return false;
+ if(direction==0){cancelSnippet();return true;}
+ const int next=snippetIndex+direction;
+ if(next<0)return true;
+ if(next>=snippetStops.size()){cancelSnippet();return true;}
+ snippetIndex=next;const auto stop=snippetStops[next];doc->moveCursor(stop.start,stop.end);return true;
+}
+void LanguageDocument::updateSnippet(const QString &text){
+ if(snippetIndex<0 || snippetIndex>=snippetStops.size())return;
+ int first=0;while(first<text.size() && first<snippetText.size() && text[first]==snippetText[first])++first;
+ int oldEnd=snippetText.size(),newEnd=text.size();
+ while(oldEnd>first && newEnd>first && snippetText[oldEnd-1]==text[newEnd-1]){--oldEnd;--newEnd;}
+ auto &active=snippetStops[snippetIndex];
+ if(first<active.start || oldEnd>active.end){cancelSnippet();return;}
+ const int delta=newEnd-oldEnd;const int oldStop=active.end;active.end+=delta;
+ for(int i=0;i<snippetStops.size();++i)if(i!=snippetIndex && snippetStops[i].start>=oldStop){snippetStops[i].start+=delta;snippetStops[i].end+=delta;}
+ snippetText=text;
+}
+void LanguageDocument::pullDiagnostics() {
+  if(!isOpen || !connection || connection->state()!=LspSession::Ready || !connection->capabilities().value("diagnosticProvider").isObject())return;
+  const auto serial=++diagnosticSerial;
+  const int version=revision;
+  const auto session=connection;
+  const auto provider=session->capabilities().value("diagnosticProvider").toObject();
+  QJsonObject params{{"textDocument",QJsonObject{{"uri",uri}}}};
+  if(provider["identifier"].isString())params["identifier"]=provider["identifier"];
+  // 每次请求完整诊断，不复用跨版本的resultId；过期连接或文档的结果不得覆盖新内容。
+  session->request("textDocument/diagnostic",params,this,[this,serial,version,session](QJsonValue value,QString reason){
+    if(serial!=diagnosticSerial || version!=revision || session!=connection || !isOpen || !synchronized())return;
+    if(!reason.isEmpty()){announce(reason);return;}
+    const auto report=value.toObject();
+    if(report["kind"]!="full" || !report["items"].isArray())return;
+    publish({{"uri",uri},{"version",version},{"diagnostics",report["items"]}});
+  });
 }
 void LanguageDocument::publish(QJsonObject p) {
   if (p.value("uri").toString() != uri || !isOpen)

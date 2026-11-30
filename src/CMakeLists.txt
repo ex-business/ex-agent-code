@@ -118,6 +118,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/workspace_editor/editor_page.h plugins/workspace_editor/editor_page.cpp
         plugins/workspace_editor/editor_view_document.h
         plugins/language_services/lsp_session.h plugins/language_services/lsp_session.cpp
+        plugins/language_services/snippet.h plugins/language_services/snippet.cpp
         plugins/language_services/text_edits.h plugins/language_services/text_edits.cpp
         plugins/language_services/language_document.h plugins/language_services/language_document.cpp
         plugins/language_services/language_workspace.h plugins/language_services/language_workspace.cpp

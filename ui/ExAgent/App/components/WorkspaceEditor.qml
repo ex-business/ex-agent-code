@@ -68,6 +68,8 @@ ColumnLayout {
     Connections { target: EditorDisplayPreferences; function onChanged(){root.sourceLayoutDirty=true} }
     Connections { target: Design.Theme; function onDarkChanged() { root.attachDocument() } }
     Shortcut { sequences: [StandardKey.Save]; enabled: (editor.activeFocus || (largeLoader.item && largeLoader.item.editingFocus)) && !!root.document; onActivated: root.document.save() }
+    Shortcut { sequence:"Shift+Tab";enabled:editor.activeFocus && !!languageTools.service && languageTools.service.snippetActive;onActivated:languageTools.service.moveSnippet(-1) }
+    Timer { id:snippetCursorTimer;interval:0;onTriggered:if(languageTools.service && !root.locatingCursor)languageTools.service.snippetCursor(editor.selectionStart,editor.selectionEnd) }
     Shortcut { sequence: Qt.platform.os === "osx" ? "Ctrl+Return" : "Ctrl+Space"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.completion() }
     Shortcut { sequence: "F12"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.definition() }
     Shortcut { sequence: "F2"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.rename() }
@@ -138,6 +140,14 @@ ColumnLayout {
                     }
                 }
             }
+            Keys.onPressed: event => {
+                if(!languageTools.service)return
+                if(event.key===Qt.Key_Tab || event.key===Qt.Key_Backtab){
+                    if(languageTools.service.moveSnippet(event.key===Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1))event.accepted=true
+                }else if(event.key===Qt.Key_Escape){if(languageTools.service.moveSnippet(0))event.accepted=true}
+            }
+            onSelectionStartChanged: if(languageTools.service && !root.locatingCursor)snippetCursorTimer.restart()
+            onSelectionEndChanged: if(languageTools.service && !root.locatingCursor)snippetCursorTimer.restart()
             onCursorPositionChanged: if (root.document && !root.document.largeFile && !root.locatingCursor) root.document.recordCaret(cursorPosition,cursorPosition)
             onActiveFocusChanged: if (activeFocus) SelectionCoordinator.activate(root)
             onSelectedTextChanged: SelectionCoordinator.changed(root)

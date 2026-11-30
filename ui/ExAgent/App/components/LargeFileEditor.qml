@@ -9,6 +9,7 @@ ColumnLayout {
     required property EditorDocument document
     readonly property EditorPage page: document ? document.page : null
     property bool ready: false
+    property bool locatingCursor: false
     readonly property int selectionLength: Math.abs(content.selectionEnd-content.selectionStart)
     readonly property bool editingFocus: content.activeFocus
     function focusEditor() { content.forceActiveFocus() }
@@ -23,7 +24,9 @@ ColumnLayout {
     Connections {
         target: root.page
         function onWindowChanged() {
-            content.cursorPosition=root.page.cursor
+            root.locatingCursor=true
+            content.select(root.page.cursor,root.page.selectionEnd)
+            root.locatingCursor=false
             const rect=content.positionToRectangle(root.page.cursor)
             const view=scroll.contentItem
             view.contentY=Math.max(0,Math.min(view.contentHeight-view.height,rect.y-view.height/3))
@@ -38,6 +41,13 @@ ColumnLayout {
             onAccepted: { root.page.goToLine(Number(text)); root.focusEditor() } }
         DialogAction { text: Design.UiText.get("下一页"); enabled: !!root.page && root.page.number<root.page.count; onClicked: { root.page.show(root.page.number+1); root.focusEditor() } }
     }
+    RowLayout {
+        Layout.fillWidth:true;Layout.leftMargin:8;Layout.rightMargin:8
+        DialogInput { id:searchText;Layout.fillWidth:true;placeholderText:Design.UiText.get("搜索整个文件");maximumLength:4096;onAccepted:root.page.findText(text,false) }
+        DialogAction {text:Design.UiText.get("上一处");enabled:searchText.text.length>0;onClicked:root.page.findText(searchText.text,true)}
+        DialogAction {text:Design.UiText.get("下一处");enabled:searchText.text.length>0;onClicked:root.page.findText(searchText.text,false)}
+    }
+    Shortcut {sequence:StandardKey.Find;enabled:root.editingFocus;onActivated:searchText.forceActiveFocus()}
     Label { text: root.page ? root.page.error : ""; visible: !!text; textFormat: Text.PlainText; color: Design.Theme.warning; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Design.EditorDisplayBinding { id: displayBinding; textEditor: content; viewport: scroll }
     ScrollView {
@@ -60,7 +70,7 @@ ColumnLayout {
             font.family: Design.Theme.monoFont; font.pixelSize: EditorDisplayPreferences.values.fontSize
             padding: 12; color: Design.Theme.text; selectionColor: Design.Theme.selected; selectedTextColor: Design.Theme.text
             background: Rectangle { color: Design.Theme.background }
-            onCursorPositionChanged: if (root.ready && root.page) root.page.recordCursor(cursorPosition)
+            onCursorPositionChanged: if (root.ready && root.page && !root.locatingCursor) root.page.recordCursor(cursorPosition)
             onActiveFocusChanged: if (activeFocus) SelectionCoordinator.activate(root)
             onSelectedTextChanged: SelectionCoordinator.changed(root)
         }

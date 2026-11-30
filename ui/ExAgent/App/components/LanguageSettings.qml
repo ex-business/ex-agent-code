@@ -9,7 +9,7 @@ WorkbenchDialog {
         property LanguageDocument service
         signal connected()
         onServiceChanged: close()
-        function begin() { if (!service) return; serverPath.text = service.configuration.program || ""; serverArgs.text = service.configuration.arguments || ""; open() }
+        function begin() { if (!service) return; serverPath.text = service.configuration.program || ""; serverArgs.text = service.configuration.arguments || ""; remoteHost.text=service.configuration.host || ""; remoteFolder.text=service.configuration.remoteRoot || ""; open() }
         parent: Overlay.overlay; anchors.centerIn: parent; title: Design.UiText.get("语言服务设置")
         modal: true; standardButtons: Dialog.NoButton
         contentItem: ScrollView {
@@ -21,6 +21,9 @@ WorkbenchDialog {
             spacing: 12
             Label { textFormat: Text.PlainText; Layout.fillWidth: true; text: setup.service ? ({go:"Go",cpp:"C++",c:"C",python:"Python",rust:"Rust",mod:"Go Module",javascript:"JavaScript",typescript:"TypeScript"}[setup.service.language] || setup.service.language) : ""; color: Design.Theme.secondary }
             Label { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("使用本机 stdio LSP 服务器；点击连接后启动，配置可复用。") }
+            DialogInput { id:remoteHost;Layout.fillWidth:true;placeholderText:Design.UiText.get("SSH主机别名（留空使用本机）");maximumLength:128 }
+            DialogInput { id:remoteFolder;Layout.fillWidth:true;visible:!!remoteHost.text;placeholderText:Design.UiText.get("远程工作区绝对路径");maximumLength:4096 }
+            Label {visible:!!remoteHost.text;Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get("使用已配对SSH主机；远程目录须与本地工作区对应，文件同步由SSH工作区管理。");color:Design.Theme.secondary}
             DialogAction {
                 text: Design.UiText.get("检测已安装服务")
                 enabled: !!setup.service
@@ -42,6 +45,6 @@ WorkbenchDialog {
                 primaryEnabled: !!serverPath.text.trim()
                 onSecondaryRequested: if (setup.service) setup.service.disconnectServer()
                 onCancelled: setup.close()
-                onPrimaryRequested: { if (setup.service) { setup.service.connectServer(serverPath.text,serverArgs.text); if (!setup.service.message && (setup.service.state===1 || setup.service.state===2)) { setup.close(); setup.connected() } } }
+                onPrimaryRequested: { if (setup.service) { setup.service.connectServer(serverPath.text,serverArgs.text,remoteHost.text,remoteFolder.text); if (!setup.service.message && (setup.service.state===1 || setup.service.state===2)) { setup.close(); setup.connected() } } }
             }
     }
