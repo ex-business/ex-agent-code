@@ -143,7 +143,8 @@ QVariantMap ChatConfiguration::snapshot(const QString &project) const {
   auto effective = global;
   for (auto i = overrides.begin(); i != overrides.end(); ++i)
     effective[i.key()] = i.value();
-  return {{"writable", m_valid},
+  return {{"defaults", defaults().toVariantMap()},
+          {"writable", m_valid},
           {"global", global.toVariantMap()},
           {"overrides", overrides.toVariantMap()},
           {"effective", effective.toVariantMap()},

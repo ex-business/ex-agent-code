@@ -994,6 +994,11 @@
     "导入配置无效：仅支持版本 1 的聊天显示白名单参数。": "Invalid import: only version 1 chat display settings are supported.",
     "请选择有效的导出目标和作用域。": "Select a valid export destination and scope.",
     "导出配置失败，原文件保留。": "Could not export settings. The original file was retained.",
-    "导出目标不能是应用内部配置文件。": "Do not export over the internal settings file."
+    "导出目标不能是应用内部配置文件。": "Do not export over the internal settings file.",
+    "使用全局值": "Use global value",
+    "配置已被其他窗口更新，当前草稿保留。请重新加载后修改。": "Configuration changed in another window. Your draft is preserved. Reload before editing.",
+    "重新加载已保存配置": "Reload saved configuration",
+    "重新加载配置": "Reload configuration",
+    "重新加载会放弃当前未保存草稿，读取最新保存的配置。": "Reloading discards your unsaved draft and loads the latest saved configuration."
   }
 }
