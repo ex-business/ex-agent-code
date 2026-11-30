@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QUuid>
+#include <algorithm>
 
 namespace exagent {
 namespace {
@@ -172,11 +173,27 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
         const auto key = session.workspaceId.isEmpty() ? "p/" + session.projectId : "w/" + session.workspaceId;
         groups[key].append(row(SessionRow, session.title, session.projectId, session.workspaceId, session.id));
     }
+    // 最近列表仅引用现有会话，不复制消息，也不改变持久化归属和更新时间。
+    auto ordered = sessions;
+    std::stable_sort(ordered.begin(), ordered.end(), [](const auto &a, const auto &b) { return a.updatedAt > b.updatedAt; });
+    QVariantList recent;
+    for (const auto &session : ordered) {
+        const auto *project = catalog.find(session.projectId);
+        if (!project) continue;
+        auto item = row(SessionRow, session.title, session.projectId, session.workspaceId, session.id);
+        const auto *workspace = catalog.workspace(session.projectId, session.workspaceId);
+        item.insert("context", project->name + (workspace ? QStringLiteral(" › ") + QFileInfo(workspace->path).fileName() : QString()));
+        item.insert("updatedAt", session.updatedAt);
+        item.insert("depth", 0);
+        recent.append(item);
+        if (recent.size() == 12) break;
+    }
     QVariantList next;
     const auto appendProject=[&](const Project &project,int depth) {
         const bool organized=!project.organization.isEmpty();
         const auto decorate=[&](QVariantMap item,int level) {
-            if(organized){item.insert("depth",level);item.insert("parentGroup",project.groupId());item.insert("organizationKind",int(project.kind()));}
+            item.insert("depth",level);
+            if(organized){item.insert("parentGroup",project.groupId());item.insert("organizationKind",int(project.kind()));}
             return item;
         };
         auto header=decorate(row(ProjectRow,project.name,project.id),depth);
@@ -185,7 +202,17 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
         header.insert("detachedFolders",detachedFolders);
         bool taskSources=false;for(const auto &w:project.workspaces)if(!folderWorkspace(&w))taskSources=true;
         header.insert("retainedOnly",detachedFolders && !taskSources);next.append(header);
-        for(const auto &v:groups.value("p/"+project.id))next.append(decorate(v.toMap(),depth+1));
+        const auto unbound = groups.value("p/" + project.id);
+        if (!unbound.isEmpty()) {
+            // 无工作树会话使用展示节点分组；节点不是实际工作区，不触发目录或资源操作。
+            const auto key = "unbound/" + project.id;
+            auto section = decorate(row(UnboundRow, QStringLiteral("未绑定工作树"), project.id), depth + 1);
+            section.insert("navigationKey", key); next.append(section);
+            for (const auto &v : unbound) {
+                auto item = decorate(v.toMap(), depth + 2);
+                item.insert("parentNavigationKey", key); next.append(item);
+            }
+        }
         for(const auto &workspace:project.workspaces) {
             const bool folder=workspace.launch.value("provider").toString()=="folder.workspace" || workspace.launch.value("provider")=="folder.detached";
             auto title=folder?workspace.launch.value("name").toString():QFileInfo(workspace.path).fileName();
@@ -193,7 +220,7 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
             if(workspace.state==WorkspaceState::Cleaned)title+=QStringLiteral("（已清理）");
             auto entry=decorate(row(WorkspaceRow,title.isEmpty()?workspace.path:title,project.id,workspace.id),depth+1);
             entry.insert("state",int(workspace.state));entry.insert("path",workspace.path);entry.insert("taskLinks",workspace.taskLinks);
-            entry.insert("projectTitle",project.name);entry.insert("launch",workspace.launch);entry.insert("checkpoint",workspace.checkpoint);
+            entry.insert("branch",workspace.branch);entry.insert("projectTitle",project.name);entry.insert("launch",workspace.launch);entry.insert("checkpoint",workspace.checkpoint);
             if(folder){const auto *source=catalog.find(workspace.launch.value("taskSource").toString());entry.insert("taskSourceTitle",source?source->name:QFileInfo(workspace.launch.value("repositoryRoot").toString()).fileName());}
             next.append(entry);
             for(const auto &v:groups.value("w/"+workspace.id))next.append(decorate(v.toMap(),depth+2));
@@ -204,8 +231,9 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
         appendProject(project,0);
         if(project.kind()==ProjectKind::Group)for(const auto &member:catalog.projects)if(member.groupId()==project.id)appendProject(member,1);
     }
-    if (m_rows == next) return;
+    if (m_rows == next && m_recent == recent) return;
     m_rows = std::move(next);
+    m_recent = std::move(recent);
     emit rowsChanged();
 }
 }

@@ -13,10 +13,11 @@ class ProjectNavigator final : public QObject {
     QML_NAMED_ELEMENT(ProjectNavigator)
     QML_UNCREATABLE("由宿主注入项目导航")
     Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged)
+    Q_PROPERTY(QVariantList recentSessions READ recentSessions NOTIFY rowsChanged)
     Q_PROPERTY(QVariantList taskProviders READ taskProviders CONSTANT)
     Q_PROPERTY(bool writable READ writable CONSTANT)
 public:
-    enum RowKind { ProjectRow = 1, WorkspaceRow, SessionRow };
+    enum RowKind { ProjectRow = 1, WorkspaceRow, SessionRow, UnboundRow };
     Q_ENUM(RowKind)
     ProjectCatalog catalog;
     std::function<QStringList(const QString &)> runningTasks;
@@ -36,6 +37,7 @@ public:
     Q_INVOKABLE QString createLaunchTemplate(const QString &project, const QString &workspace);
     ProjectNavigator() = default;
     const QVariantList &rows() const { return m_rows; }
+    const QVariantList &recentSessions() const { return m_recent; }
     bool writable() const { return m_writable; }
     void setWritable(bool value) { m_writable = value; }
     void refresh(const QList<ChatSession> &sessions);
@@ -53,7 +55,7 @@ private:
     QHash<QString, QStringList> m_preparing;
     QSet<QString> m_changing;
     QList<TaskWorkspaceProvider *> m_providers;
-    QVariantList m_rows;
+    QVariantList m_rows, m_recent;
     bool m_writable = true;
 };
 }

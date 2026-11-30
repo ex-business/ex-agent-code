@@ -13,8 +13,10 @@ Rectangle {
     property alias searchField: searchInput
     property var sleepingWorkspaces: []
     property var folded: ({})
+    property bool recentMode: false
     readonly property var resources: controller.resourceConversations
     readonly property var rows: {
+        if (recentMode) return controller.projects.recentSessions.filter(item => item.title.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()) || item.context.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()))
         const sleeping = new Set(sleepingWorkspaces)
         const all = controller.projects.rows.map(row => sleeping.has(row.path)
             ? Object.assign({},row,{title: row.title + " · 有休眠终端"}) : row)
@@ -31,13 +33,16 @@ Rectangle {
                 matches.add(item.project)
                 if (item.parentGroup) matches.add(item.parentGroup)
                 if (item.workspace) matches.add(item.workspace)
+                if (item.parentNavigationKey) matches.add(item.parentNavigationKey)
             }
         }
         return all.filter(item => {
             if (query) return item.title.toLocaleLowerCase().includes(query)
                 || (item.kind === ProjectNavigator.ProjectRow && matches.has(item.project))
                 || (item.kind === ProjectNavigator.WorkspaceRow && matches.has(item.workspace))
+                || (item.kind === ProjectNavigator.UnboundRow && matches.has(item.navigationKey))
             if (item.parentGroup && folded[item.parentGroup]) return false
+            if (item.parentNavigationKey && folded[item.parentNavigationKey]) return false
             if (archived.has(item.workspace) && item.workspace !== controller.currentWorkspaceId) return false
             if (item.kind !== ProjectNavigator.ProjectRow && folded[item.project]) return false
             return item.kind !== ProjectNavigator.SessionRow || !item.workspace || !folded[item.workspace]
@@ -114,6 +119,13 @@ Rectangle {
             placeholderText: "搜索项目、工作区或聊天"
             Keys.onEscapePressed: { clear(); visible = false }
         }
+        RowLayout {
+            Layout.fillWidth: true
+            Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: !root.recentMode; onClicked: root.recentMode = false }
+            Design.SidebarModeButton { text: Design.UiText.get("最近会话"); checked: root.recentMode; onClicked: root.recentMode = true }
+        }
+        Text { visible: !root.recentMode; Layout.fillWidth: true; text: Design.UiText.get("项目 › 任务／工作树 › 会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
+        Label { visible: root.recentMode && !root.rows.length; text: Design.UiText.get("暂无最近会话"); color: Design.Theme.secondary }
         ListView {
             id: tree
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -127,8 +139,8 @@ Rectangle {
             ScrollBar.vertical: ScrollBar { width: 4 }
             delegate: Design.ProjectTreeRow {
                 required property var modelData
-                entry: modelData; width: tree.width; height: 31
-                readonly property string key: entry.workspace || entry.project
+                entry: modelData; width: tree.width; height: root.recentMode ? 48 : 31
+                readonly property string key: entry.navigationKey || entry.workspace || entry.project
                 readonly property bool library: entry.project === "@resources"
                 writable: !library && root.controller.projects.writable
                 collapsed: !!root.folded[key]
@@ -139,7 +151,7 @@ Rectangle {
                 onToggled: root.toggle(key)
                 onOpened: {
                     if (entry.resource) root.controller.loadResourceConversation(entry.resource)
-                    else if (library) root.toggle(key)
+                    else if (library || entry.kind === ProjectNavigator.UnboundRow) root.toggle(key)
                     else if (entry.session) root.controller.selectSession(entry.session)
                     else if (entry.organizationKind === 2 && entry.kind === ProjectNavigator.ProjectRow) groupFolders.present(entry.project)
                     else {

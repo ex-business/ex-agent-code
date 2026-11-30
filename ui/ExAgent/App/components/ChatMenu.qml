@@ -11,7 +11,13 @@ Design.ContextMenu {
     signal mailRequested()
     signal attachRequested()
     signal organizeRequested()
+    signal terminalContinueRequested()
     Design.ContextMenuItem { text: Design.UiText.get("共享当前会话…"); iconName: "link"; onTriggered: root.sharingRequested() }
+    Design.ContextMenuItem {
+        text: Design.UiText.get("在终端继续"); iconName: "terminal"
+        enabled: { const selected = root.controller.currentSessionId; const busy = root.controller.agent.busy; const account = root.controller.agent.account; const binding = root.controller.agent.terminalBinding(root.controller.workspacePath); return !busy && (!!binding.threadId || !!binding.source) }
+        onTriggered: root.terminalContinueRequested()
+    }
     Design.ContextMenuItem { text: Design.UiText.get("会话通信"); iconName: "chat"; enabled: root.controller.projects.writable && !root.controller.previewMode; onTriggered: root.mailRequested() }
     Design.ContextMenuItem { text: Design.UiText.get("添加图片…"); iconName: "image"; enabled: root.controller.projects.writable; onTriggered: root.attachRequested() }
     Design.ContextMenuItem {

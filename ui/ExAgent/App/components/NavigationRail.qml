@@ -8,6 +8,7 @@ Rectangle {
     signal agentCenterRequested(var anchor)
     signal connectionsRequested(var anchor)
     signal settingsRequested(var anchor)
+    signal terminalRequested()
     signal sidebarRequested()
     signal activityRequested()
     signal jumpRequested()
@@ -48,6 +49,7 @@ Rectangle {
         }
         Design.IconButton { id: agentEntry; Layout.alignment: Qt.AlignHCenter; iconName: "activity"; tooltip: Design.UiText.get("Agent 中心"); onClicked: root.agentCenterRequested(agentEntry) }
         Design.IconButton { id: connectionsEntry; Layout.alignment: Qt.AlignHCenter; iconName: "link"; tooltip: Design.UiText.get("连接与共享"); onClicked: root.connectionsRequested(connectionsEntry) }
+        Design.IconButton { Layout.alignment: Qt.AlignHCenter; iconName: "terminal"; tooltip: Design.UiText.get("工作区终端"); onClicked: root.terminalRequested() }
         Item { Layout.fillHeight: true }
         Design.IconButton { id: settingsEntry; Layout.alignment: Qt.AlignHCenter; iconName: "settings"; tooltip: Design.UiText.get("设置"); onClicked: root.settingsRequested(settingsEntry) }
         Rectangle {

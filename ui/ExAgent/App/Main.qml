@@ -52,7 +52,6 @@ Design.WorkbenchWindow {
         id: consoleWindow
         agent: window.controller.agent
         workspace: window.controller.workspacePath
-        onHistoryChatRequested: source => { window.controller.importTerminalConversation(source); consoleWindow.close(); window.raise(); window.requestActivate() }
         onReturnRequested: conversation => {
             window.controller.selectSession(conversation)
             consoleWindow.close()
@@ -75,11 +74,18 @@ Design.WorkbenchWindow {
         onMailRequested: mailDialog.begin()
         onOrganizeRequested: transferDialog.begin()
         onAttachRequested: imageAttachment.open()
+        onTerminalContinueRequested: consoleWindow.continueChat()
+    }
+    Design.AgentHistoryDialog {
+        id: agentHistory; backend: consoleWindow.historyBackend; workspace: window.controller.workspacePath
+        onHistoryChatRequested: source => window.controller.importTerminalConversation(source)
     }
     Design.AppearanceDialog { id: appearanceDialog }
     Design.AgentCenterMenu {
         id: agentCenterMenu; controller: window.controller
-        onConsoleRequested: consoleWindow.showConsole()
+        onHistoryRequested: agentHistory.open()
+        onLaunchRequested: consoleWindow.showAgentLauncher()
+        onActivityRequested: workspaceActivity.begin()
         onBotsRequested: botDialog.begin()
         onSupervisionRequested: supervisionDialog.begin()
     }
@@ -220,6 +226,7 @@ Design.WorkbenchWindow {
             onInboxRequested: navigation.showInbox()
             onActivityRequested: workspaceActivity.begin()
             onSidebarRequested: dock.togglePanel("navigation")
+            onTerminalRequested: consoleWindow.showConsole()
             onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, anchor.width + 6, 0)
             onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
             onSettingsRequested: anchor => settingsMenu.popup(anchor, anchor.width + 6, -settingsMenu.implicitHeight)

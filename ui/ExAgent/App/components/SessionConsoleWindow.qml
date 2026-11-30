@@ -30,16 +30,23 @@ Window {
     }
     required property string workspace
     signal returnRequested(string conversation)
-    signal historyChatRequested(var source)
     required property AgentController agent
-    title: "Agent 历史与终端"
+    title: Design.UiText.get("工作区终端")
     color: Design.Theme.terminalTokens.background
     width: 960; height: 630
     minimumWidth: 610; minimumHeight: 390
     property bool historyOpen: false
+    readonly property alias historyBackend: consoleModel
+    function showAgentLauncher() { showConsole(); launcher.open() }
+    function continueChat() {
+        // 仍由原终端续接后端持有输入租约；忙碌回合不能接管。
+        const binding = agent.terminalBinding(workspace)
+        if (agent.busy || (!binding.threadId && !binding.source)) return
+        consoleModel.continueCodex(binding)
+        showConsole()
+    }
     SessionConsole { id: consoleModel; onConversationReady: binding => root.agent.syncTerminalConversation(binding) }
     AgentLauncher { id: launcher; backend: consoleModel; workspace: root.workspace }
-    AgentActivityDialog { id: activityDialog; backend: consoleModel; workspace: root.workspace }
     readonly property string selectedId: consoleModel.current.id || ""
     // 后端丢失时只展示历史，不把新 Shell 误称为原进程恢复。
     readonly property bool historicalSnapshot: consoleModel.selected >= 0 && consoleModel.current.state === SessionConsole.Ended
@@ -96,7 +103,6 @@ Window {
         consoleModel.setConsoleVisible(visible)
         if (!visible) { floating.close(); return }
         prefs.reopen = true
-        consoleModel.scan(scope.checked ? "" : workspace)
         consoleModel.poll()
         Qt.callLater(() => {
             leftPane.SplitView.preferredWidth = prefs.historyWidth
@@ -104,7 +110,6 @@ Window {
             else output.forceActiveFocus()
         })
     }
-    onWorkspaceChanged: if (visible && !scope.checked) consoleModel.scan(workspace)
     Timer { interval: 700; running: root.visible; repeat: true; onTriggered: consoleModel.poll(!primaryPane.visible) }
     SplitView {
         id: split
@@ -117,32 +122,7 @@ Window {
             SplitView.preferredWidth: prefs.historyWidth
             SplitView.minimumWidth: 150
             spacing: 7
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "会话历史"; font.pixelSize: 16; font.bold: true; color: Design.Theme.terminalTokens.text; Layout.fillWidth: true }
-                Design.IconButton { iconName: "refresh"; tooltip: "刷新会话历史"; onClicked: consoleModel.scan(scope.checked ? "" : root.workspace) }
-            }
-            TerminalAction { darkChrome: true; id: scope; glyph: "folder"; checkable: true; text: checked ? "全部工作区" : "当前工作区"; onClicked: consoleModel.scan(checked ? "" : root.workspace) }
-            ListView {
-                Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true; model: consoleModel.history
-                Label { visible: parent.count === 0; anchors.top: parent.top; anchors.topMargin: 16; text: "暂无可续接的会话"; color: Design.Theme.terminalTokens.muted; font.pixelSize: 12 }
-                delegate: ItemDelegate {
-                    id: row
-                    required property var modelData
-                    required property int index
-                    width: ListView.view.width
-                    contentItem: Text { text: row.text; color: row.enabled ? Design.Theme.terminalTokens.text : Design.Theme.terminalTokens.muted; elide: Text.ElideMiddle; font.pixelSize: 12 }
-                    background: Rectangle { radius: 6; color: row.hovered ? Design.Theme.terminalTokens.hover : "transparent" }
-                    text: modelData.agent + " · " + modelData.id.slice(0,8) + "\n" + modelData.cwd
-                    enabled: true
-                    ToolTip.visible: hovered
-                    ToolTip.text: Design.UiText.get(modelData.program ? "打开聊天历史，可在终端续接" : "打开聊天历史，CLI尚未安装")
-                    onClicked: root.historyChatRequested(modelData)
-                }
-            }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.terminalTokens.border }
-            TerminalAction { darkChrome: true; glyph: "activity"; text: "Agent 活动与仓库记忆"; enabled: !!root.workspace; onClicked: activityDialog.open() }
+            Label { text: Design.UiText.get("终端管理"); font.pixelSize: 16; font.bold: true; color: Design.Theme.terminalTokens.text }
             TerminalAction { darkChrome: true; glyph: "clock"; checkable: true;
                 text: "后台 Pi 自动休眠"
                 checked: consoleModel.hibernationEnabled
@@ -168,10 +148,9 @@ Window {
             spacing: 8
             RowLayout {
                 Layout.fillWidth: true
-                TerminalAction { darkChrome: true; glyph: "sidebar"; text: "历史"; checked: root.historyOpen; onClicked: root.historyOpen = !root.historyOpen }
+                TerminalAction { darkChrome: true; glyph: "sidebar"; text: Design.UiText.get("终端管理"); checked: root.historyOpen; onClicked: root.historyOpen = !root.historyOpen }
                 Rectangle { implicitWidth: 1; implicitHeight: 16; color: Design.Theme.terminalTokens.border }
                 Label { text: "终端"; font.bold: true; font.pixelSize: 18; color: Design.Theme.terminalTokens.text; Layout.fillWidth: true }
-                TerminalAction { darkChrome: true; glyph: "activity"; text: "启动 Agent"; onClicked: launcher.open() }
                 TerminalAction { darkChrome: true; glyph: "plus"; primary: true; text: Design.UiText.get("新终端"); onClicked: consoleModel.shell(root.workspace) }
             }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.terminalTokens.border }
@@ -198,7 +177,7 @@ Window {
                 TerminalAction { darkChrome: true; glyph: "chat"; visible: enabled
                     text: "续接当前聊天"
                     enabled: { const active = root.agent.busy; const account = root.agent.account; const binding=root.agent.terminalBinding(root.workspace); return !active && (!!binding.threadId || !!binding.source) }
-                    onClicked: consoleModel.continueCodex(root.agent.terminalBinding(root.workspace))
+                    onClicked: root.continueChat()
                     ToolTip.visible: hovered
                     ToolTip.text: Design.UiText.get(root.agent.terminalAgent && !root.agent.nativeAvailable ? "查看同步历史，回复请在对应终端输入" : "终端已结束回合会同步，退出后可回原生聊天发送")
                 }
@@ -290,7 +269,7 @@ Window {
             }
             Label {
                 Layout.fillWidth: true; elide: Text.ElideMiddle; color: Design.Theme.terminalTokens.secondary; font.pixelSize: 11
-                text: consoleModel.selected < 0 ? "选择历史会话，或新建终端"
+                text: consoleModel.selected < 0 ? Design.UiText.get("新建工作区终端，或从聊天菜单选择“在终端继续”")
                     : (consoleModel.current.state === 1 ? "运行中 · PID " + consoleModel.current.pid
                     : consoleModel.current.state === SessionConsole.Sleeping ? "已休眠 · 已保存画面"
                     : consoleModel.current.state === SessionConsole.Ended ? "历史快照 · 后端不可用" : "正在核对后端") + "　" + consoleModel.current.cwd

@@ -24,7 +24,7 @@ Rectangle {
     signal taskRequested(string provider, string title)
     signal moveHere()
     property bool canMove
-    readonly property bool group: entry.kind === ProjectNavigator.ProjectRow || entry.kind === ProjectNavigator.WorkspaceRow
+    readonly property bool group: entry.kind === ProjectNavigator.ProjectRow || entry.kind === ProjectNavigator.WorkspaceRow || entry.kind === ProjectNavigator.UnboundRow
     readonly property bool project: entry.kind === ProjectNavigator.ProjectRow
     radius: 7
     color: selected ? Design.Theme.selected : hover.hovered ? Design.Theme.hover : "transparent"
@@ -44,8 +44,12 @@ Rectangle {
         AbstractButton {
             id: label
             Layout.fillWidth: true; Layout.fillHeight: true
-            ToolTip.visible: hovered && (!!root.entry.launch?.host || !!root.entry.checkpoint?.comment)
+            ToolTip.visible: hovered && !!ToolTip.text
+            ToolTip.delay: 500
             ToolTip.text: [
+                root.entry.context || "",
+                root.entry.path || "",
+                root.entry.branch || "",
                 root.entry.launch?.host ? Design.UiText.get("运行主机") + " " + root.entry.launch.host : "",
                 root.entry.launch?.task ? Design.UiText.get("关联任务") + " " + root.entry.launch.task : "",
                 root.entry.checkpoint?.comment ? Design.UiText.get("进度") + " · "
@@ -59,19 +63,23 @@ Rectangle {
                 spacing: 6
                 Design.Icon {
                     implicitWidth: 15; implicitHeight: 15
-                    name: root.project ? "grid" : root.group ? "folder" : "chat"
+                    name: root.project ? "grid" : root.entry.kind === ProjectNavigator.UnboundRow ? "chat" : root.group ? "branch" : "chat"
                 }
-                Text {
-                    Layout.fillWidth: true; elide: Text.ElideRight
-                    text: root.entry.title
-                    font.pixelSize: 13; font.weight: root.project ? Font.DemiBold : Font.Normal
-                    color: Design.Theme.text
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Text {
+                        Layout.fillWidth: true; elide: Text.ElideRight
+                        text: root.entry.kind === ProjectNavigator.UnboundRow ? Design.UiText.get(root.entry.title) : root.entry.title
+                        font.pixelSize: 13; font.weight: root.project ? Font.DemiBold : Font.Normal
+                        color: Design.Theme.text
+                    }
+                    Text { visible: !!root.entry.context; Layout.fillWidth: true; text: root.entry.context || ""; elide: Text.ElideMiddle; font.pixelSize: 11; color: Design.Theme.secondary }
                 }
             }
         }
         Design.IconButton {
             id: actions
-            visible: root.group && root.writable
+            visible: root.group && root.writable && root.entry.kind !== ProjectNavigator.UnboundRow
             implicitWidth: 28; implicitHeight: 26
             tooltip: root.entry.title + "操作"; iconName: "dots"
             onClicked: menu.popup()
