@@ -1,3 +1,4 @@
+#include "editor_view_document.h"
 #include "editor_page.h"
 #include "editor_document.h"
 #include <QFontDatabase>
@@ -24,7 +25,7 @@ EditorPage::EditorPage(EditorDocument *d) : QObject(d), document(d) {
 }
 EditorPage::~EditorPage() {
   if (view && view->textDocument() == &window)
-    view->setTextDocument(new QTextDocument(view));
+    attachEditorViewDocument(view, new QTextDocument(view));
 }
 int EditorPage::count() const {
   return qMax(1, (document->characterCount() + Chunk - 1) / Chunk);
@@ -35,9 +36,9 @@ void EditorPage::attach(QQuickTextDocument *v) {
   if (!v)
     return;
   if (view && view != v && view->textDocument() == &window)
-    view->setTextDocument(new QTextDocument(view));
+    attachEditorViewDocument(view, new QTextDocument(view));
   view = v;
-  view->setTextDocument(&window);
+  attachEditorViewDocument(view, &window);
   emit windowChanged();
 }
 void EditorPage::show(int number) { load(qBound(0, number - 1, count() - 1)); }

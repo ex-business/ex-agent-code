@@ -1,3 +1,4 @@
+#include "editor_view_document.h"
 #include "editor_document.h"
 #include "editor_page.h"
 #include "presentation/code/syntax_highlighter.h"
@@ -182,7 +183,7 @@ EditorDocument::~EditorDocument() {
     m_draftTimer.stop();
     m_watchTimer.stop();
     if (m_view && m_view->textDocument() == &m_document)
-        m_view->setTextDocument(new QTextDocument(m_view));
+        attachEditorViewDocument(m_view, new QTextDocument(m_view));
     delete m_highlighter;
     m_highlighter = nullptr;
 }
@@ -347,10 +348,10 @@ void EditorDocument::attach(QQuickTextDocument *view, bool dark) {
     if (!changedView && !changedTheme && m_highlighter)
         return;
     if (m_view && m_view != view && m_view->textDocument() == &m_document)
-        m_view->setTextDocument(new QTextDocument(m_view));
+        attachEditorViewDocument(m_view, new QTextDocument(m_view));
     m_view = view;
     if (view->textDocument() != &m_document)
-        view->setTextDocument(&m_document);
+        attachEditorViewDocument(view, &m_document);
     highlight(dark);
     // Qt Quick 换文档会重置布局格式；绑定完成后补一次全量着色，普通输入不走此路径。
     if (m_highlighter)
@@ -359,7 +360,7 @@ void EditorDocument::attach(QQuickTextDocument *view, bool dark) {
 void EditorDocument::enterLargeMode() {
     if(m_large)return;
     m_large=true;const bool loading=m_loading;m_loading=true;
-    if(m_view && m_view->textDocument()==&m_document){m_view->setTextDocument(new QTextDocument(m_view));m_view=nullptr;}
+    if(m_view && m_view->textDocument()==&m_document){attachEditorViewDocument(m_view, new QTextDocument(m_view));m_view=nullptr;}
     m_document.setLayoutEnabled(false);
     if(m_highlighter){m_highlighter->setDocument(nullptr);m_highlighter->deleteLater();m_highlighter=nullptr;}
     m_loading=loading;m_draftTimer.setInterval(2000);emit modeChanged();

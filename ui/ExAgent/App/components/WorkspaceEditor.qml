@@ -42,7 +42,7 @@ ColumnLayout {
     readonly property int selectionLength: largeLoader.item ? largeLoader.item.selectionLength : Math.abs(editor.selectionEnd-editor.selectionStart)
     function clearSelection() { if(largeLoader.item)largeLoader.item.clearSelection();else editor.deselect() }
     function selectedContent() { return largeLoader.item ? largeLoader.item.selectedContent() : editor.selectedText }
-    function attachDocument() { if (root.ready && root.document && editor && editor.textDocument) { const changed=boundDocument!==root.document; if(!root.document.largeFile)root.document.attach(editor.textDocument,Design.Theme.dark); boundDocument=root.document; documentAttached(editor.textDocument); if(changed)Qt.callLater(root.locateCursor) } }
+    function attachDocument() { if (root.ready && root.document && editor && editor.textDocument) { const changed=boundDocument!==root.document; if(!root.document.largeFile){ root.document.attach(editor.textDocument,Design.Theme.dark); displayBinding.refresh(); } boundDocument=root.document; documentAttached(editor.textDocument); if(changed)locateTimer.restart() } }
     function locateCursor() {
         if (!document || !ready) return
         if(document.largeFile){if(largeLoader.item)largeLoader.item.locate();return}
@@ -57,11 +57,15 @@ ColumnLayout {
     Connections { target: root.document; function onContentChanged() { root.sourceLayoutDirty=true } function onCursorRequested() { root.locateCursor(); root.focusEditor() } }
     function focusEditor() { if(largeLoader.item)largeLoader.item.focusEditor();else editor.forceActiveFocus() }
     Component.onCompleted: { ready=true; attachDocument() }
+    Component.onDestruction: { ready=false; displayBinding.active=false }
+    // 文档切换销毁旧视图时自动取消定位，避免延迟回调访问失效的大文件视图。
+    Timer { id:locateTimer;interval:0;onTriggered:root.locateCursor() }
     onDocumentChanged: { sourceLayoutDirty=true; attachDocument() }
     Connections {
         target: scroll.contentItem
-        function onContentYChanged() { if(root.ready && root.visible && !root.syncingViewport && root.document && !root.document.largeFile){const at=root.sourceLocation();root.sourceViewportChanged(at.line,at.fraction)} }
+        function onContentYChanged() { if(root.ready && root.visible && !root.syncingViewport && !displayBinding.restoring && root.document && !root.document.largeFile){const at=root.sourceLocation();root.sourceViewportChanged(at.line,at.fraction)} }
     }
+    Connections { target: EditorDisplayPreferences; function onChanged(){root.sourceLayoutDirty=true} }
     Connections { target: Design.Theme; function onDarkChanged() { root.attachDocument() } }
     Shortcut { sequences: [StandardKey.Save]; enabled: (editor.activeFocus || (largeLoader.item && largeLoader.item.editingFocus)) && !!root.document; onActivated: root.document.save() }
     Shortcut { sequence: Qt.platform.os === "osx" ? "Ctrl+Return" : "Ctrl+Space"; enabled: editor.activeFocus && !!languageTools.service; onActivated: languageTools.completion() }
@@ -99,19 +103,23 @@ ColumnLayout {
         text: Design.UiText.get("大文件模式：保留编辑、撤销与保存；关闭语法分析和 LSP，容量上限 8 MiB。")
         font.pixelSize: 11; color: Design.Theme.secondary; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12
     }
+    Design.EditorDisplayBinding { id: displayBinding; textEditor: editor; viewport: scroll }
     ScrollView {
         id: scroll
+        contentWidth: EditorDisplayPreferences.values.wrapMode===1 ? availableWidth : Math.max(availableWidth,editor.contentWidth+editor.leftPadding+editor.rightPadding)
         visible: !root.document || !root.document.largeFile
         Layout.fillWidth: true; Layout.fillHeight: true
         clip: true
         TextArea {
             id: editor
+            width: scroll.contentWidth
+            height: Math.max(scroll.availableHeight,contentHeight+topPadding+bottomPadding)
             objectName: "workspaceTextEditor"
             textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.NoWrap
+            wrapMode: EditorDisplayPreferences.values.wrapMode===1 ? TextEdit.Wrap : TextEdit.NoWrap
             selectByMouse: true; persistentSelection: true
             readOnly: !root.document || !root.document.editable
-            font.family: Design.Theme.monoFont; font.pixelSize: 13
+            font.family: Design.Theme.monoFont; font.pixelSize: EditorDisplayPreferences.values.fontSize
             padding: 12
             color: Design.Theme.text
             selectionColor: Design.Theme.selected; selectedTextColor: Design.Theme.text
@@ -122,8 +130,8 @@ ColumnLayout {
                     model: languageTools.service ? languageTools.service.diagnostics : []
                     Rectangle {
                         required property var modelData
-                        readonly property rect beginRect: { const revision=editor.text; const width=editor.width; return editor.positionToRectangle(modelData.start) }
-                        readonly property rect endRect: { const revision=editor.text; const width=editor.width; return editor.positionToRectangle(modelData.end) }
+                        readonly property rect beginRect: { const revision=editor.text; const width=editor.width; const font=editor.font; const height=editor.contentHeight; const wrap=editor.wrapMode; return editor.positionToRectangle(modelData.start) }
+                        readonly property rect endRect: { const revision=editor.text; const width=editor.width; const font=editor.font; const height=editor.contentHeight; const wrap=editor.wrapMode; return editor.positionToRectangle(modelData.end) }
                         x: beginRect.x; y: beginRect.y+beginRect.height-2; height: 1
                         width: Math.max(4,beginRect.y===endRect.y ? endRect.x-beginRect.x : editor.width-beginRect.x-12)
                         color: modelData.severity===1 ? Design.Theme.danger : Design.Theme.warning

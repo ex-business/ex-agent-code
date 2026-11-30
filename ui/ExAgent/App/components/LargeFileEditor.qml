@@ -16,8 +16,9 @@ ColumnLayout {
     function clearSelection() { content.deselect() }
     function locate() { if (ready && page) page.locate(document.cursorStart) }
     spacing: 4
-    function attachPage() { if (ready && page && content.textDocument) { const desired=document.cursorStart; page.attach(content.textDocument); page.locate(desired) } }
+    function attachPage() { if (ready && page && content.textDocument) { const desired=document.cursorStart; page.attach(content.textDocument); displayBinding.refresh(); page.locate(desired) } }
     Component.onCompleted: { ready=true; attachPage() }
+    Component.onDestruction: { ready=false; displayBinding.active=false }
     onPageChanged: attachPage()
     Connections {
         target: root.page
@@ -38,11 +39,15 @@ ColumnLayout {
         DialogAction { text: Design.UiText.get("下一页"); enabled: !!root.page && root.page.number<root.page.count; onClicked: { root.page.show(root.page.number+1); root.focusEditor() } }
     }
     Label { text: root.page ? root.page.error : ""; visible: !!text; textFormat: Text.PlainText; color: Design.Theme.warning; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    Design.EditorDisplayBinding { id: displayBinding; textEditor: content; viewport: scroll }
     ScrollView {
         id: scroll
+        contentWidth: EditorDisplayPreferences.values.wrapMode===1 ? availableWidth : Math.max(availableWidth,content.contentWidth+content.leftPadding+content.rightPadding)
         Layout.fillWidth: true; Layout.fillHeight: true; clip: true
         TextArea {
             id: content
+            width: scroll.contentWidth
+            height: Math.max(scroll.availableHeight,contentHeight+topPadding+bottomPadding)
             objectName: "largeFilePageEditor"
             // 分页视图不持有撤销栈，必须在 TextArea 默认处理前转交完整文档。
             Keys.priority: Keys.BeforeItem
@@ -50,9 +55,9 @@ ColumnLayout {
                 if (event.matches(StandardKey.Undo)) { root.document.undo(); event.accepted=true }
                 else if (event.matches(StandardKey.Redo)) { root.document.redo(); event.accepted=true }
             }
-            textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap
+            textFormat: TextEdit.PlainText; wrapMode: EditorDisplayPreferences.values.wrapMode===1 ? TextEdit.Wrap : TextEdit.NoWrap
             selectByMouse: true; persistentSelection: true; readOnly: !root.document.editable
-            font.family: Design.Theme.monoFont; font.pixelSize: 13
+            font.family: Design.Theme.monoFont; font.pixelSize: EditorDisplayPreferences.values.fontSize
             padding: 12; color: Design.Theme.text; selectionColor: Design.Theme.selected; selectedTextColor: Design.Theme.text
             background: Rectangle { color: Design.Theme.background }
             onCursorPositionChanged: if (root.ready && root.page) root.page.recordCursor(cursorPosition)

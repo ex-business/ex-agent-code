@@ -13,6 +13,7 @@ Design.WorkbenchDialog {
     parent: Overlay.overlay; anchors.centerIn: parent; modal: true
     standardButtons: Dialog.Close
     Design.LanguageSettings { id: language; service: dialog.workspace.document && !dialog.workspace.document.largeFile ? dialog.workspace.document.languageService : null }
+    Design.EditorDisplaySettings { id: displaySettings }
     Design.TerminalSettings { id: terminal; parent: Overlay.overlay }
     contentItem: ScrollView {
         clip: true; contentWidth: availableWidth
@@ -31,7 +32,7 @@ Design.WorkbenchDialog {
                     Design.DialogAction {
                         text: Design.UiText.get("打开设置")
                         enabled: modelData.id !== 0 || !!language.service
-                        onClicked: { if (modelData.id === 0) language.begin(); else terminal.open() }
+                        onClicked: { if (modelData.id === 0) language.begin(); else if(modelData.id===3) displaySettings.begin(); else terminal.open() }
                     }
                 }
             }
