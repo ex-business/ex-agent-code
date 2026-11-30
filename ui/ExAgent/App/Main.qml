@@ -69,7 +69,33 @@ Design.WorkbenchWindow {
     Binding { target: Design.ChatPreferences; property: "projectId"; value: window.controller.currentProjectId }
     Design.ChatDisplaySettings { id: chatDisplaySettings; projectId: window.controller.currentProjectId }
     Design.EditorTerminalSettings { id: editorTerminalSettings; workspace: workspaceController }
-    Design.ChatMenu { id: chatMenu; onChatDisplaySettingsRequested: chatDisplaySettings.begin(); onEditorTerminalSettingsRequested: editorTerminalSettings.open(); onSharingRequested: mobileDialog.begin(true); onMobileRequested: mobileDialog.begin(); onSshRequested: sshDialog.begin(); onBotsRequested: botDialog.begin(); onPluginsRequested: pluginDialog.begin(); onSupervisionRequested: supervisionDialog.begin(); onMailRequested: mailDialog.begin(); onConsoleRequested: consoleWindow.showConsole(); onOrganizeRequested: transferDialog.begin(); onAttachRequested: imageAttachment.open(); controller: window.controller; onImageSequenceRequested: imageFolder.open() }
+    Design.ChatMenu {
+        id: chatMenu; controller: window.controller
+        onSharingRequested: mobileDialog.begin(true)
+        onMailRequested: mailDialog.begin()
+        onOrganizeRequested: transferDialog.begin()
+        onAttachRequested: imageAttachment.open()
+    }
+    Design.AppearanceDialog { id: appearanceDialog }
+    Design.AgentCenterMenu {
+        id: agentCenterMenu; controller: window.controller
+        onConsoleRequested: consoleWindow.showConsole()
+        onBotsRequested: botDialog.begin()
+        onSupervisionRequested: supervisionDialog.begin()
+    }
+    Design.ConnectionsMenu {
+        id: connectionsMenu; controller: window.controller
+        onMobileRequested: mobileDialog.begin()
+        onSshRequested: sshDialog.begin()
+    }
+    Design.WorkbenchSettingsMenu {
+        id: settingsMenu; controller: window.controller
+        onAppearanceRequested: appearanceDialog.open()
+        onChatDisplaySettingsRequested: chatDisplaySettings.begin()
+        onEditorTerminalSettingsRequested: editorTerminalSettings.open()
+        onPluginsRequested: pluginDialog.begin()
+        onImageSequenceRequested: imageFolder.open()
+    }
     Design.BlockWindowManager { controller: window.controller; hostWindow: window }
     FileDialog {
         id: imageAttachment; title: "将图片加入会话"
@@ -194,6 +220,9 @@ Design.WorkbenchWindow {
             onInboxRequested: navigation.showInbox()
             onActivityRequested: workspaceActivity.begin()
             onSidebarRequested: dock.togglePanel("navigation")
+            onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, anchor.width + 6, 0)
+            onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
+            onSettingsRequested: anchor => settingsMenu.popup(anchor, anchor.width + 6, -settingsMenu.implicitHeight)
         }
         Design.DockSurface {
             id: dock

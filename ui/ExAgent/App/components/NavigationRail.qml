@@ -5,7 +5,9 @@ import ExAgent.App as Design
 
 Rectangle {
     id: root
-    Design.AppearanceDialog { id: appearanceDialog }
+    signal agentCenterRequested(var anchor)
+    signal connectionsRequested(var anchor)
+    signal settingsRequested(var anchor)
     signal sidebarRequested()
     signal activityRequested()
     signal jumpRequested()
@@ -44,8 +46,10 @@ Rectangle {
                 }
             }
         }
+        Design.IconButton { id: agentEntry; Layout.alignment: Qt.AlignHCenter; iconName: "activity"; tooltip: Design.UiText.get("Agent 中心"); onClicked: root.agentCenterRequested(agentEntry) }
+        Design.IconButton { id: connectionsEntry; Layout.alignment: Qt.AlignHCenter; iconName: "link"; tooltip: Design.UiText.get("连接与共享"); onClicked: root.connectionsRequested(connectionsEntry) }
         Item { Layout.fillHeight: true }
-        Design.IconButton { Layout.alignment: Qt.AlignHCenter; iconName: "sun"; tooltip: Design.UiText.get("外观设置"); onClicked: appearanceDialog.open() }
+        Design.IconButton { id: settingsEntry; Layout.alignment: Qt.AlignHCenter; iconName: "settings"; tooltip: Design.UiText.get("设置"); onClicked: root.settingsRequested(settingsEntry) }
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: 25; implicitHeight: 25; radius: 13; color: Design.Theme.accent

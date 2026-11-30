@@ -4,6 +4,10 @@
   "id": "en",
   "name": "English",
   "strings": {
+    "查看器": "Viewers",
+    "Agent 中心": "Agent center",
+    "连接与共享": "Connections and sharing",
+    "共享当前会话…": "Share current chat…",
     "原生 Agent 设置": "Native Agent settings",
     "使用原会话与本机 CLI 登录；原生聊天和终端互斥输入，不重放中断任务。": "Use the original session and local CLI login. Native chat and terminal share exclusive input; interrupted work is never replayed.",
     "CLI 可执行文件绝对路径": "Absolute path to the CLI executable",
