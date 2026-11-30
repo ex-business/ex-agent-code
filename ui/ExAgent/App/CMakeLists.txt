@@ -10,7 +10,7 @@ qt_add_qml_module(ex_agent_workbench
         components/SshRequestQueue.qml components/RemoteAgentPanel.qml components/RemoteWorkspaceDialog.qml
         components/DialogTextArea.qml components/BotManagerDialog.qml
         components/BotExtensionsDialog.qml components/BotSessionBar.qml
-        components/PluginManagerDialog.qml
+        components/PluginSettingsDialog.qml components/PluginManagerDialog.qml
         components/CodePluginView.qml
         components/PluginSourceDialog.qml
         components/SupervisionDialog.qml

@@ -69,6 +69,7 @@ WorkbenchDialog {
     }
     Item {
         CodePluginView { id: codeView }
+        PluginSettingsDialog { id: settingsView; service: root.pluginService }
         PluginSourceDialog { id: sources; controller: root.controller; isInstalled: root.installed; onInstalled: root.refresh() }
     }
     FolderDialog {
@@ -246,6 +247,11 @@ WorkbenchDialog {
                 Label { text: row.modelData.capabilities.join(" · ") || Design.UiText.get("静态数据贡献"); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
                 Flow {
                     Layout.fillWidth: true; spacing: 8
+                    DialogAction {
+                        visible: row.modelData.state === 1 && row.modelData.hasSettings
+                        text: Design.UiText.get("设置")
+                        onClicked: root.errorText = settingsView.begin(row.modelData.id,row.modelData.hash)
+                    }
                     DialogAction { visible: row.modelData.authorization === 0; text: Design.UiText.get("同意能力并启用"); onClicked: root.approve(row.modelData) }
                     DialogAction { visible: row.modelData.state === 2 && row.modelData.authorization === 1; text: Design.UiText.get("启用"); onClicked: root.api("enable", {id: row.modelData.id, hash: row.modelData.hash, enabled: 1}) }
                     DialogAction { visible: row.modelData.state === 1; text: Design.UiText.get("禁用"); onClicked: root.api("enable", {id: row.modelData.id, enabled: 0}) }

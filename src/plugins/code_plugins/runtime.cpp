@@ -212,6 +212,9 @@ QJsonObject Runtime::call(const QString &plugin, const QString &hash,
       *error = QStringLiteral("插件调用已不在活动版本内。");
     return {};
   }
+  // 自身偏好读取不产生宿主副作用，失败时不应误判为待核对操作。
+  if (method == "settings.read")
+    return m_manager.invokeCapability(plugin, hash, method, params, error);
   row.remove("_params");
   row["effectPossible"] = 1;
   if (!write(row)) {

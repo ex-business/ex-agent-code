@@ -1,5 +1,6 @@
 #include "plugin_manager.h"
 #include "manifest.h"
+#include "settings_contract.h"
 #include "plugins/code_plugins/acquisition.h"
 #include "plugins/code_plugins/package.h"
 #include "plugins/code_plugins/runtime.h"
@@ -26,6 +27,8 @@ QJsonObject summary(QJsonObject row) {
   QJsonArray versions;
   for (const auto &v : row.take("releases").toArray())
     versions.append(v.toObject()["version"]);
+  row.remove("settingsValues");
+  row.insert("hasSettings", manifest.contains("settings"));
   row.insert("name", manifest["name"]);
   row.insert("version", manifest["version"]);
   row.insert("capabilities", manifest["capabilities"]);
@@ -104,6 +107,8 @@ Manager::Manager(control::Host &host) : QObject(&host), m_host(host) {
       {"install", {"directory"}},
       {"upgrade", {"directory"}},
       {"get", {"id"}},
+      {"settings", {"id", "hash"}},
+      {"save-settings", {"id", "hash", "values", "revision"}},
       {"approve", {"id", "hash", "grants"}},
       {"enable", {"id", "hash", "enabled"}},
       {"rollback", {"id", "version"}},
@@ -263,6 +268,45 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
     if (row["id"] != p["id"])
       continue;
     const auto manifest = row["manifest"].toObject();
+    if (action == "settings" || action == "save-settings") {
+      // 所有读写绑定当前已授权版本；旧版本偏好保留，但不隐式迁移到新契约。
+      if (p["hash"] != row["hash"] || authorized(row["id"].toString(), row["hash"].toString(), error).isEmpty()) {
+        if (error->isEmpty()) *error = QStringLiteral("插件版本已变化，请重新打开设置。");
+        return {};
+      }
+      const auto schema = manifest["settings"].toObject();
+      if (schema.isEmpty()) { *error = QStringLiteral("此插件没有设置贡献。"); return {}; }
+      if (row.contains("settingsValues") && !row["settingsValues"].isObject()) {
+        *error=QStringLiteral("插件设置存储损坏，原数据保留。"); return {};
+      }
+      auto versions = row["settingsValues"].toObject();
+      if (versions.contains(row["hash"].toString())) {
+        const auto entry=versions[row["hash"].toString()];
+        if (!entry.isObject() || entry.toObject().size()!=2 ||
+            !entry.toObject()["values"].isObject() ||
+            !ipc::integer(entry.toObject()["revision"],1,1000000000)) {
+          *error=QStringLiteral("插件设置存储损坏，原数据保留。"); return {};
+        }
+      }
+      auto saved = versions[row["hash"].toString()].toObject();
+      auto values = saved.isEmpty() ? settingDefaults(schema) : saved["values"].toObject();
+      const int revision = saved["revision"].toInt();
+      if (!validateSettingValues(schema, values, error)) return {};
+      if (action == "save-settings") {
+        if (!ipc::integer(p["revision"],0,1000000000) || p["revision"].toInt()!=revision || revision>=1000000000) {
+          *error=QStringLiteral("插件设置已变化，请重新打开后修改。"); return {};
+        }
+        if (!p["values"].isObject() || !validateSettingValues(schema,p["values"].toObject(),error)) {
+          if (error->isEmpty()) *error=QStringLiteral("插件设置必须是对象。"); return {};
+        }
+        values=p["values"].toObject();
+        versions.insert(row["hash"].toString(),QJsonObject{{"revision",revision+1},{"values",values}});
+        row.insert("settingsValues",versions);
+        auto next=m_entries; next[i]=row;
+        if (!commit(next,error)) return {};
+      }
+      return {{"schema",schema},{"values",values},{"revision",revision+(action=="save-settings" ? 1 : 0)}};
+    }
     if (action == "get") {
       auto result = summary(row);
       result.insert("manifest", manifest);
@@ -409,6 +453,12 @@ QJsonObject Manager::invokeCapability(const QString &id, const QString &digest,
   auto manifest = authorized(id, digest, error);
   if (manifest.isEmpty())
     return {};
+  // 只读设置能力由宿主绑定调用方身份，禁止传入其他插件或版本标识。
+  if (method == "settings.read") {
+    if (!params.isEmpty()) { *error=QStringLiteral("读取自身设置不接受参数。"); return {}; }
+    const auto result=execute("settings",{{"id",id},{"hash",digest}},error);
+    return error->isEmpty() ? QJsonObject{{"values",result["values"]},{"revision",result["revision"]}} : QJsonObject{};
+  }
   if (!strings(manifest["capabilities"].toArray()).contains(method) ||
       method.startsWith("plugins.")) {
     *error = QStringLiteral("插件未获准使用此宿主方法。");

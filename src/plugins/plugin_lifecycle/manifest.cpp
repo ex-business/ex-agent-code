@@ -1,4 +1,5 @@
 #include "manifest.h"
+#include "settings_contract.h"
 #include "domain/ipc/protocol.h"
 #include <QDir>
 #include <QFile>
@@ -13,7 +14,7 @@ QJsonObject validateManifest(const QJsonObject &input, QString *error) {
   const QSet<QString> fields{"apiVersion",   "id",        "name",
                              "version",      "execution", "description",
                              "capabilities", "commands",  "panels",
-                             "worker",       "files"};
+                             "worker",       "files", "settings"};
   const QRegularExpression identifier("^[a-z][a-z0-9-]{0,63}$"),
       version(
           "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$");
@@ -112,6 +113,7 @@ QJsonObject validateManifest(const QJsonObject &input, QString *error) {
       return fail(QStringLiteral("插件面板声明无效或超过容量限制。"));
     ids.insert(panel["id"].toString());
   }
+  if (!validateSettings(input["settings"], error)) return {};
   return input;
 }
 QJsonObject readManifest(const QString &directory, QString *error) {

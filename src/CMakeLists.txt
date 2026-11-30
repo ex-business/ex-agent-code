@@ -82,6 +82,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/code_plugins/ui_session.h plugins/code_plugins/ui_session.cpp
         plugins/code_plugins/resource_budget.cpp
         plugins/code_plugins/runtime.h plugins/code_plugins/runtime.cpp
+        plugins/plugin_lifecycle/settings_contract.cpp plugins/plugin_lifecycle/settings_contract.h
         plugins/plugin_lifecycle/manifest.cpp plugins/plugin_lifecycle/plugin_manager.h plugins/plugin_lifecycle/plugin_manager.cpp
         plugins/workbench_control/core_commands.cpp plugins/workbench_control/skill_commands.cpp
         plugins/workbench_control/automation_service.h plugins/workbench_control/automation_service.cpp

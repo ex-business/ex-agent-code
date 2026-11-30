@@ -952,6 +952,20 @@
     "本机 Bot": "Local bots",
     "调试与展示": "Debug and previews",
     "设置": "Settings",
-    "聊天操作": "Chat actions"
+    "聊天操作": "Chat actions",
+    "插件设置": "Plugin settings",
+    "仅此插件当前版本的全局偏好；保存后下次读取生效。不要填写密码或密钥。": "Global preferences for this plugin version only. Saved values apply on the next read. Do not enter passwords or API keys.",
+    "恢复默认值": "Restore defaults",
+    "保存设置": "Save settings",
+    "插件设置声明无效或超过支持范围。": "Plugin settings schema is invalid or exceeds supported limits.",
+    "插件设置字段不完整或包含未知字段。": "Plugin settings are incomplete or contain unknown fields.",
+    "插件设置值无效：": "Invalid plugin setting: ",
+    "插件版本已变化，请重新打开设置。": "The plugin version changed. Reopen settings.",
+    "此插件没有设置贡献。": "This plugin does not contribute settings.",
+    "插件设置已变化，请重新打开后修改。": "Settings changed. Reopen them before editing.",
+    "插件设置必须是对象。": "Plugin settings must be an object.",
+    "读取自身设置不接受参数。": "Reading own settings does not accept parameters.",
+    "插件设置存储损坏，原数据保留。": "Plugin settings storage is damaged. Original data was preserved.",
+    "整数范围：%1 至 %2": "Integer range: %1 to %2"
   }
 }

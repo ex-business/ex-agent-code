@@ -147,7 +147,7 @@ void WorkerSession::connected() {
             return;
           }
           QString error;
-          m_effect = true;
+          if (p["method"] != "settings.read") m_effect = true;
           auto result = m_hostCall(p["method"].toString(),
                                    p["params"].toObject(), &error);
           if (error.isEmpty())
