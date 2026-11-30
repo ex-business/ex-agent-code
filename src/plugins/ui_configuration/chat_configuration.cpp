@@ -17,9 +17,11 @@ constexpr int MaxBytes = 262144;
 bool valuesValid(const QJsonObject &values, bool project) {
   const QMap<QString, QPair<int, int>> ranges{{"textWidth", {480, 1100}},
                                               {"linePercent", {120, 200}},
+                                              {"codeFontSize", {10, 22}},
                                               {"foldMode", {1, 2}},
                                               {"followMode", {1, 2}}};
-  if (!project && values.size() != 4)
+  // 旧版四字段配置继续有效，新增字号缺省为13，不改写原文件。
+  if (!project && (values.size()<4 || values.size()>5 || !values.contains("textWidth") || !values.contains("linePercent") || !values.contains("foldMode") || !values.contains("followMode")))
     return false;
   for (auto i = values.begin(); i != values.end(); ++i) {
     if (!ranges.contains(i.key()) ||
@@ -68,6 +70,7 @@ bool write(const QString &path, const QJsonObject &data) {
 QJsonObject ChatConfiguration::defaults() {
   return {{"textWidth", 760},
           {"linePercent", 150},
+          {"codeFontSize", 13},
           {"foldMode", 1},
           {"followMode", 1}};
 }
@@ -138,8 +141,9 @@ void ChatConfiguration::reload() {
     emit changed();
 }
 QVariantMap ChatConfiguration::snapshot(const QString &project) const {
-  const auto global = m_data["global"].toObject(),
-             overrides = m_data["projects"].toObject()[project].toObject();
+  auto global = m_data["global"].toObject();
+  if(!global.contains("codeFontSize"))global["codeFontSize"]=13;
+  const auto overrides = m_data["projects"].toObject()[project].toObject();
   auto effective = global;
   for (auto i = overrides.begin(); i != overrides.end(); ++i)
     effective[i.key()] = i.value();
@@ -213,6 +217,8 @@ QVariantMap ChatConfiguration::previewImport(const QUrl &url) {
         QStringLiteral("导入配置无效：仅支持版本 1 的聊天显示白名单参数。"));
     return {};
   }
+  // 旧全局导入显式补默认，预览、草稿与保存必须给出同一个结果。
+  if(data["scope"]==1){auto values=data["values"].toObject();if(!values.contains("codeFontSize"))values["codeFontSize"]=13;data["values"]=values;}
   return data.toVariantMap();
 }
 bool ChatConfiguration::exportConfig(const QUrl &url, int scope,

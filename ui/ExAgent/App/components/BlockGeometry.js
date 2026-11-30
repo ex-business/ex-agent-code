@@ -4,12 +4,14 @@ var codeLineHeight = 22
 var codeHeaderHeight = 38
 var inlineCodeLimit = 330
 
-function codeViewport(lines, limit) {
-    return Math.min(limit, Math.max(1, lines) * codeLineHeight + 24)
+function codeLineHeightFor(fontSize) { return codeLineHeight+Math.round(((fontSize || 13)-13)*1.7) }
+
+function codeViewport(lines, limit, fontSize) {
+    return Math.min(limit, Math.max(1, lines) * codeLineHeightFor(fontSize) + 24)
 }
 
-function codeHeight(lines, limit) {
-    return codeHeaderHeight + codeViewport(lines, limit)
+function codeHeight(lines, limit, fontSize) {
+    return codeHeaderHeight + codeViewport(lines, limit, fontSize)
 }
 
 // 同一正文在加载器创建前后沿用同一估算；限制换行扫描量，避免占用滚动帧。

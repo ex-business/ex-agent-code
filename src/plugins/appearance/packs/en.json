@@ -1021,6 +1021,7 @@
     "终端字号必须在 10 至 24 像素之间。": "Terminal font size must be between 10 and 24 pixels.",
     "终端显示设置保存失败。": "Unable to save terminal display settings.",
     "全局终端显示": "Global terminal display",
-    "字号保存后即时应用，运行中的终端继续执行。": "Font size applies after saving; running terminals continue."
+    "字号保存后即时应用，运行中的终端继续执行。": "Font size applies after saving; running terminals continue.",
+    "代码块字号": "Code block font size"
   }
 }

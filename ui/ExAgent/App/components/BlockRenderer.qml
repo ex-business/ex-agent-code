@@ -8,6 +8,7 @@ import ExAgent.App as Design
 
 Item {
     id: root
+    readonly property int codeFontSize: { const revision=ChatConfiguration.revision; return ChatConfiguration.snapshot("").effective.codeFontSize || 13 }
     property bool runningNotice: false
     required property var block
     required property ChatController controller
@@ -104,7 +105,7 @@ Item {
         Layout.preferredHeight: {
             if (!root.showContent) return 0
             if (root.staticCode && root.block.codeLineCount !== undefined)
-                return Geometry.codeHeight(root.block.codeLineCount, Geometry.inlineCodeLimit)
+                return Geometry.codeHeight(root.block.codeLineCount, Geometry.inlineCodeLimit, root.codeFontSize)
             if (content && content.messageId === root.messageId && content.blockIndex === root.blockIndex && (content.block.blockId || "") === root.blockId && content.implicitHeight > 0) return content.implicitHeight
             if (root.rendererKind === 1 && Number(root.block.contentMode) !== 2) {
                 const key = root.messageId + ':' + (root.blockId || root.blockIndex)

@@ -25,10 +25,10 @@ Design.WorkbenchDialog {
         draft=next
     }
     function valueTitle(key) {
-        return ({textWidth:"正文最大宽度",linePercent:"正文行距",foldMode:"新工具分组默认状态",followMode:"新消息跟随"})[key] || key
+        return ({textWidth:"正文最大宽度",linePercent:"正文行距",codeFontSize:"代码块字号",foldMode:"新工具分组默认状态",followMode:"新消息跟随"})[key] || key
     }
     function valueText(key,value) {
-        if(key==="textWidth") return value+" px"
+        if(key==="textWidth" || key==="codeFontSize") return value+" px"
         if(key==="linePercent") return value+"%"
         if(key==="foldMode") return Design.UiText.get(value===1 ? "展开" : "折叠")
         return Design.UiText.get(value===1 ? "在底部时自动跟随" : "手动回到最新消息")
@@ -113,6 +113,8 @@ Design.WorkbenchDialog {
                 onResetRequested:dialog.resetValue("linePercent")
             }
             Slider { Layout.fillWidth:true;from:120;to:200;stepSize:10;value:dialog.effective("linePercent");Accessible.name:Design.UiText.get("正文行距");onMoved:dialog.set("linePercent",Math.round(value)) }
+            Design.ConfigurationValueHeader { Layout.fillWidth:true;visible:dialog.scope===1;title:"代码块字号";detail:dialog.effective("codeFontSize")+" px";canReset:dialog.draft.codeFontSize!==dialog.defaults.codeFontSize;onResetRequested:dialog.resetValue("codeFontSize") }
+            Slider { visible:dialog.scope===1;Layout.fillWidth:true;from:10;to:22;stepSize:1;value:dialog.effective("codeFontSize");Accessible.name:Design.UiText.get("代码块字号");onMoved:dialog.set("codeFontSize",Math.round(value)) }
             Design.ConfigurationValueHeader { Layout.fillWidth:true;visible:dialog.scope===1;title:"新工具分组默认状态";canReset:dialog.draft.foldMode!==dialog.defaults.foldMode;onResetRequested:dialog.resetValue("foldMode") }
             Design.DialogSelect { visible:dialog.scope===1;Layout.fillWidth:true;model:["展开","折叠"];translateOptions:true;currentIndex:dialog.effective("foldMode")-1;onActivated:dialog.set("foldMode",currentIndex+1) }
             Design.ConfigurationValueHeader { Layout.fillWidth:true;visible:dialog.scope===1;title:"新消息跟随";canReset:dialog.draft.followMode!==dialog.defaults.followMode;onResetRequested:dialog.resetValue("followMode") }

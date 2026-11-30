@@ -67,11 +67,13 @@ Rectangle {
     Connections { target: codeView; function onContentYChanged() { root.sourceViewportChanged() } }
     property int knownLineCount: -1
     readonly property int layoutLineCount: knownLineCount >= 0 ? knownLineCount : lines.lineCount
-    readonly property int lineHeight: Geometry.codeLineHeight
-    readonly property int viewportHeight: Geometry.codeViewport(layoutLineCount, maximumCodeHeight)
+    // 文字、测量、命中与选择区域共享字号和行高，保持13px默认几何。
+    readonly property int codeFontSize: { const revision=ChatConfiguration.revision; return ChatConfiguration.snapshot("").effective.codeFontSize || 13 }
+    readonly property int lineHeight: Geometry.codeLineHeightFor(codeFontSize)
+    readonly property int viewportHeight: Geometry.codeViewport(layoutLineCount,maximumCodeHeight,codeFontSize)
     readonly property int firstVisibleLine: Math.max(1, Math.floor(codeView.contentY / lineHeight) + 1)
     readonly property int lastVisibleLine: Math.min(lines.lineCount, Math.ceil((codeView.contentY + codeView.height) / lineHeight))
-    implicitHeight: shell ? codeHeader.height + viewportHeight : Geometry.codeHeight(layoutLineCount, maximumCodeHeight)
+    implicitHeight: codeHeader.height + viewportHeight
     radius: shell || headerContent ? 10 : 18
     color: shell ? Design.Theme.tokens.shellSurface : Design.Theme.code
     border.color: shell ? Design.Theme.tokens.shellBorder : Design.Theme.border
@@ -157,7 +159,7 @@ Rectangle {
         rangeFor: (position, unit) => lines.rangeAt(position, unit)
         projectRange: (start, end) => lines.select(start, end)
     }
-    FontMetrics { id: metrics; font.family: Design.Theme.monoFont; font.pixelSize: 13 }
+    FontMetrics { id: metrics; font.family: Design.Theme.monoFont; font.pixelSize: root.codeFontSize }
     Item {
         id: codeHeader
         width: parent.width
@@ -327,7 +329,7 @@ Rectangle {
                 verticalAlignment: Text.AlignVCenter
                 color: Design.Theme.text
                 font.family: Design.Theme.monoFont
-                font.pixelSize: 13
+                font.pixelSize: root.codeFontSize
                 Accessible.role: Accessible.StaticText
                 Accessible.name: "第 " + row.lineNumber + " 行：" + row.plainLine
             }
