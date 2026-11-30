@@ -1,5 +1,6 @@
 #pragma once
 #include "lsp_session.h"
+#include "snippet.h"
 #include <QJsonArray>
 #include <QSharedPointer>
 #include <QTimer>
@@ -12,6 +13,7 @@ class LanguageDocument final : public QObject {
   Q_OBJECT
   QML_ELEMENT
   QML_UNCREATABLE("由编辑文档创建")
+  Q_PROPERTY(bool snippetActive READ snippetActive NOTIFY changed)
   Q_PROPERTY(int state READ state NOTIFY changed)
   Q_PROPERTY(int completionPosition READ completionPosition NOTIFY changed)
   Q_PROPERTY(QString message READ message NOTIFY changed)
@@ -24,6 +26,7 @@ class LanguageDocument final : public QObject {
 public:
   LanguageDocument(EditorDocument *document, LanguageWorkspace *workspace);
   ~LanguageDocument() override;
+  bool snippetActive() const { return snippetIndex>=0; }
   int state() const { return connection ? connection->state() : 0; }
   int completionPosition() const { return completionCursor; }
   QString message() const {
@@ -44,10 +47,13 @@ public:
   void synchronize() { sync(); }
   bool synchronized() const;
   Q_INVOKABLE void connectServer(const QString &program,
-                                 const QString &arguments);
+                                 const QString &arguments, const QString &host = {}, const QString &remoteRoot = {});
   Q_INVOKABLE void disconnectServer();
   Q_INVOKABLE void complete(int cursor);
   Q_INVOKABLE bool acceptCompletion(int index);
+  Q_INVOKABLE bool moveSnippet(int direction);
+  Q_INVOKABLE void cancelSnippet();
+  Q_INVOKABLE void snippetCursor(int start,int end);
   Q_INVOKABLE void definition(int cursor);
   Q_INVOKABLE void openDefinition(int index);
   Q_INVOKABLE void rename(int cursor, const QString &name);
@@ -62,7 +68,13 @@ signals:
   void renameReady();
 
 private:
+  QVector<lsp::SnippetStop> snippetStops;
+  QString snippetText;
+  int snippetIndex=-1;
+  void updateSnippet(const QString &text);
   void opened();
+  void pullDiagnostics();
+  quint64 diagnosticSerial=0;
   void sync();
   bool usable(const QString &capability);
   void publish(QJsonObject params);

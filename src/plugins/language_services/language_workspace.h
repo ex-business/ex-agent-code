@@ -18,7 +18,7 @@ public:
   QString root() const { return folder; }
   void setActive(bool value);
   LanguageDocument *add(EditorDocument *document);
-  QSharedPointer<LspSession> session(QString program, QStringList arguments);
+  QSharedPointer<LspSession> session(QString program, QStringList arguments,QString remoteRoot = {});
   QString safePath(QString uri) const;
   struct RenameSnapshot {
     QHash<QString, QString> text;

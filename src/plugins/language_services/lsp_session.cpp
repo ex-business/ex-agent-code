@@ -7,8 +7,8 @@
 #include <QJsonDocument>
 #include <QUrl>
 namespace exagent {
-LspSession::LspSession(QString r, QString p, QStringList a)
-    : root(std::move(r)), program(std::move(p)), arguments(std::move(a)) {
+LspSession::LspSession(QString r, QString p, QStringList a,QString remote)
+    : remoteRoot(std::move(remote)), root(std::move(r)), program(std::move(p)), arguments(std::move(a)) {
   connect(&process, &QProcess::readyReadStandardOutput, this,
           &LspSession::read);
   connect(&process, &QProcess::readyReadStandardError, this,
@@ -60,8 +60,9 @@ void LspSession::start() {
               QJsonObject{{"dynamicRegistration", false}, {"didSave", true}}},
              {"completion",
               QJsonObject{{"completionItem",
-                           QJsonObject{{"snippetSupport", false},
+                           QJsonObject{{"snippetSupport", true},
                                        {"insertReplaceSupport", false}}}}},
+             {"diagnostic",QJsonObject{{"dynamicRegistration",false},{"relatedDocumentSupport",false}}},
              {"publishDiagnostics", QJsonObject{{"versionSupport", true}}}}},
         {"workspace",
          QJsonObject{{"applyEdit", false},
@@ -71,7 +72,7 @@ void LspSession::start() {
                       QJsonObject{{"documentChanges", true},
                                   {"resourceOperations", QJsonArray{}}}}}}};
     request("initialize",
-            {{"processId", int(QCoreApplication::applicationPid())},
+            {{"processId", remoteRoot.isEmpty() ? QJsonValue(int(QCoreApplication::applicationPid())) : QJsonValue(QJsonValue::Null)},
              {"rootUri", uri},
              {"capabilities", capabilities},
              {"workspaceFolders",
@@ -101,10 +102,20 @@ int LspSession::syncKind() const {
   auto v = caps.value("textDocumentSync");
   return v.isDouble() ? v.toInt() : v.toObject().value("change").toInt();
 }
+QJsonValue LspSession::mapUris(const QJsonValue &value,bool outbound) const {
+ if(remoteRoot.isEmpty())return value;
+ const auto from=QUrl::fromLocalFile(outbound ? root : remoteRoot).toString(QUrl::FullyEncoded);
+ const auto to=QUrl::fromLocalFile(outbound ? remoteRoot : root).toString(QUrl::FullyEncoded);
+ auto map=[&](QString text){return text==from ? to : text.startsWith(from.endsWith('/') ? from : from+"/") ? (to.endsWith('/') ? to.left(to.size()-1) : to)+"/"+text.mid(from.size()+(from.endsWith('/')?0:1)) : text;};
+ if(value.isString())return value;
+ if(value.isArray()){QJsonArray result;for(const auto &entry:value.toArray())result.append(mapUris(entry,outbound));return result;}
+ if(value.isObject()){QJsonObject result;const auto object=value.toObject();for(auto it=object.begin();it!=object.end();++it){if(it.key()=="changes" && it.value().isObject()){QJsonObject changes;const auto edits=it.value().toObject();for(auto e=edits.begin();e!=edits.end();++e)changes.insert(map(e.key()),mapUris(e.value(),outbound));result.insert(it.key(),changes);continue;}result.insert(it.key(),(it.key()=="uri" || it.key()=="rootUri" || it.key()=="targetUri") && it.value().isString() ? QJsonValue(map(it.value().toString())) : mapUris(it.value(),outbound));}return result;}
+ return value;
+}
 void LspSession::send(QJsonObject o) {
   if (status == Failed || process.state() != QProcess::Running)
     return;
-  auto bytes = QJsonDocument(o).toJson(QJsonDocument::Compact);
+  auto bytes = QJsonDocument(mapUris(o,true).toObject()).toJson(QJsonDocument::Compact);
   if (bytes.size() > 8 * 1024 * 1024 ||
       process.bytesToWrite() + bytes.size() > 16 * 1024 * 1024) {
     fail(QStringLiteral("语言服务消息超过缓冲上限。"));
@@ -189,7 +200,7 @@ void LspSession::read() {
       fail(QStringLiteral("语言服务JSON响应无效。"));
       return;
     }
-    dispatch(value.object());
+    dispatch(mapUris(value.object(),false).toObject());
   }
 }
 void LspSession::dispatch(QJsonObject o) {

@@ -36,13 +36,13 @@ LanguageDocument *LanguageWorkspace::add(EditorDocument *doc) {
   return language;
 }
 QSharedPointer<LspSession> LanguageWorkspace::session(QString program,
-                                                      QStringList args) {
+                                                      QStringList args,QString remoteRoot) {
   const auto key = QString::fromUtf8(
-      QJsonDocument(QJsonArray{program, QJsonArray::fromStringList(args)})
+      QJsonDocument(QJsonArray{program, QJsonArray::fromStringList(args),remoteRoot})
           .toJson(QJsonDocument::Compact));
   auto shared = sessions.value(key).toStrongRef();
   if (!shared || shared->state() == LspSession::Failed) {
-    shared = QSharedPointer<LspSession>::create(folder, program, args);
+    shared = QSharedPointer<LspSession>::create(folder, program, args,remoteRoot);
     sessions.insert(key, shared);
   }
   return shared;

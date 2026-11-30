@@ -13,7 +13,7 @@ class LspSession final : public QObject {
 public:
   enum State { Stopped = 0, Starting = 1, Ready = 2, Failed = 3 };
   using Reply = std::function<void(QJsonValue, QString)>;
-  LspSession(QString root, QString program, QStringList arguments);
+  LspSession(QString root, QString program, QStringList arguments, QString remoteRoot = {});
   ~LspSession() override;
   void start();
   int state() const { return status; }
@@ -34,6 +34,8 @@ private:
     Reply reply;
     qint64 started;
   };
+  QJsonValue mapUris(const QJsonValue &value,bool outbound) const;
+  QString remoteRoot;
   void send(QJsonObject object);
   void read();
   void fail(const QString &reason);

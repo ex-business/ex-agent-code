@@ -41,6 +41,18 @@ void EditorPage::attach(QQuickTextDocument *v) {
   attachEditorViewDocument(view, &window);
   emit windowChanged();
 }
+bool EditorPage::findText(const QString &query,bool backwards){
+ if(query.isEmpty() || query.size()>4096)return false;
+ // 在完整原文中查找而非只查当前分页，找到后只加载目标窗口。
+ const auto text=document->text();const int at=start+localCursor;
+ const bool repeated=query==lastSearch && at==lastMatch;
+ int found=backwards ? (at==0 && repeated ? -1 : text.lastIndexOf(query,repeated ? at-1 : at)) : text.indexOf(query,repeated ? at+1 : at);
+ if(found<0)found=backwards ? text.lastIndexOf(query) : text.indexOf(query);
+ if(found<0){message=QStringLiteral("没有找到匹配内容。");emit changed();return false;}
+ lastSearch=query;lastMatch=found;message.clear();locate(found);
+ selectionLength=qMin(int(query.size()),window.characterCount()-1-localCursor);emit windowChanged();
+ return true;
+}
 void EditorPage::show(int number) { load(qBound(0, number - 1, count() - 1)); }
 void EditorPage::goToLine(int line) {
   locate(document->lineOffset(qBound(0, line - 1, lines() - 1)));
@@ -56,6 +68,7 @@ void EditorPage::locate(int at) {
   load(qMin(at / Chunk, count() - 1), at);
 }
 void EditorPage::load(int index, int globalCursor) {
+  selectionLength=0;
   updating = true;
   page = qBound(0, index, count() - 1);
   start = page * Chunk;
