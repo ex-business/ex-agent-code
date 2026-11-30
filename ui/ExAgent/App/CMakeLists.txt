@@ -7,7 +7,7 @@ qt_add_qml_module(ex_agent_workbench
         components/SharingLifecycleSection.qml
         components/MobileAccessDialog.qml
         components/SshWorkspaceDialog.qml
-        components/SshTransferPane.qml components/SshRequestQueue.qml components/RemoteAgentPanel.qml components/RemoteWorkspaceDialog.qml
+        components/SshDeploymentPane.qml components/SshTransferPane.qml components/SshRequestQueue.qml components/RemoteAgentPanel.qml components/RemoteWorkspaceDialog.qml
         components/DialogTextArea.qml components/BotManagerDialog.qml
         components/BotExtensionsDialog.qml components/BotSessionBar.qml
         components/PluginSettingsDialog.qml components/PluginManagerDialog.qml

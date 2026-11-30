@@ -1,3 +1,6 @@
+#include <QUuid>
+#include <QSysInfo>
+#include <cstdio>
 #include "plugins/code_plugins/ui_session.h"
 #include "plugins/code_plugins/script_worker.h"
 #include "plugins/automation/background.h"
@@ -33,12 +36,28 @@
 
 int main(int argc, char *argv[])
 {
+    if(argc>=2 && QByteArray(argv[1])=="--remote-host-info") {
+        QCoreApplication cli(argc,argv);
+        const auto system=QSysInfo::kernelType()=="darwin"?QStringLiteral("Darwin"):
+            QSysInfo::kernelType()=="linux"?QStringLiteral("Linux"):QSysInfo::kernelType();
+        const auto machine=QSysInfo::currentCpuArchitecture()=="arm64"?QStringLiteral("arm64"):
+            QSysInfo::currentCpuArchitecture()=="x86_64"?QStringLiteral("x86_64"):QSysInfo::currentCpuArchitecture();
+        QJsonObject metadata{{"protocol",1},{"version","0.1.0"},{"system",system},{"machine",machine}};
+        if(argc==3 && !QUuid(QString::fromUtf8(argv[2])).isNull()){
+            cli.setOrganizationName("EX Business");cli.setApplicationName(QStringLiteral("Remote Host-")+QString::fromUtf8(argv[2]));
+            metadata.insert("endpoint",exagent::control::descriptorPath());
+        }
+        const auto info=QJsonDocument(metadata).toJson(QJsonDocument::Compact);
+        fwrite(info.constData(),1,size_t(info.size()),stdout);return 0;
+    }
     if(argc>=2 && QByteArray(argv[1])=="--plugin-worker")return exagent::plugins::runPluginWorker(argc,argv);
     if(argc>=2 && (QByteArray(argv[1])=="--automation-supervisor" || QByteArray(argv[1])=="automation-background")){
         QCoreApplication cli(argc,argv);cli.setOrganizationName("EX Business");cli.setApplicationName("EX Agent Code");
         return QByteArray(argv[1])=="--automation-supervisor"?exagent::automation::runSupervisor():exagent::automation::backgroundCli(cli.arguments().mid(2));
     }
-    if(argc>=2 && QByteArray(argv[1])=="--automation-host")qputenv("QT_QPA_PLATFORM","offscreen");
+    const bool remoteHost=argc==3 && QByteArray(argv[1])=="--remote-host" && !QUuid(QString::fromUtf8(argv[2])).isNull();
+    if(argc>=2 && QByteArray(argv[1])=="--remote-host" && !remoteHost)return 2;
+    if(remoteHost || (argc>=2 && QByteArray(argv[1])=="--automation-host"))qputenv("QT_QPA_PLATFORM","offscreen");
     if (argc >= 2 && QByteArray(argv[1]) == "control") {
         QCoreApplication cli(argc, argv);
         cli.setOrganizationName("EX Business"); cli.setApplicationName("EX Agent Code");
@@ -70,7 +89,7 @@ int main(int argc, char *argv[])
     QtWebEngineQuick::initialize();
     ProfiledApplication app(argc, argv);
     QCoreApplication::setOrganizationName("EX Business");
-    QCoreApplication::setApplicationName("EX Agent Code");
+    QCoreApplication::setApplicationName(remoteHost?QStringLiteral("Remote Host-")+QString::fromUtf8(argv[2]):QStringLiteral("EX Agent Code"));
     QCoreApplication::setApplicationVersion("0.1.0");
     if (app.arguments().contains("--migrate-history")) {
         QString error;
@@ -83,7 +102,7 @@ int main(int argc, char *argv[])
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
 
-    const bool automationHost=app.arguments().contains("--automation-host");
+    const bool automationHost=remoteHost || app.arguments().contains("--automation-host");
     app.setProperty("automationHost",automationHost);QString handoffError;
     auto foregroundLease=automationHost?std::unique_ptr<QLockFile>{}:exagent::automation::foregroundLease(&handoffError);
     if(!handoffError.isEmpty()){qCritical().noquote()<<handoffError;return 2;}

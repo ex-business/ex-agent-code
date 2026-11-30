@@ -1,6 +1,7 @@
 #include "ssh_service.h"
 #include "remote_workspace.h"
 #include "file_transfer.h"
+#include "deployment.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -61,6 +62,12 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
     QFile extra(":/ssh-workspace/remote_files.py");
     if (extra.open(QIODevice::ReadOnly)) m_bridge = QString::fromUtf8(extra.readAll()) + '\n' + m_bridge;
     else m_bridge.clear();
+    QFile deployment(":/ssh-workspace/remote_deploy.py");
+    if(deployment.open(QIODevice::ReadOnly))m_bridge=QString::fromUtf8(deployment.readAll())+'\n'+m_bridge;
+    else m_bridge.clear();
+    QFile remoteHost(":/ssh-workspace/remote_host.py");
+    if(remoteHost.open(QIODevice::ReadOnly))m_bridge=QString::fromUtf8(remoteHost.readAll())+'\n'+m_bridge;
+    else m_bridge.clear();
     QFile file(m_file);
     if (QFileInfo(m_file).isSymLink())
         m_valid = false;
@@ -120,6 +127,7 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
     host.chat.setSsh(this);
     m_remote = new RemoteWorkspace(host, *this);
     new FileTransfer(host, *this);
+    new Deployment(host, *this);
 }
 Service::~Service() {
     // 退出宿主只结束本机SSH传输，已经脱离SSH的远程任务仍由远端运行目录管理。

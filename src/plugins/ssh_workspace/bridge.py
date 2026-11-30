@@ -67,6 +67,10 @@ def path(value):
 
 def main(p):
     action = p['action']
+    if action in ('deploy.start', 'deploy.status', 'deploy.stop'):
+        return remote_host(p)
+    if action in ('deploy.prepare', 'deploy.verify'):
+        return remote_deploy(p)
     if action in ('file.read', 'file.write'):
         return remote_file(p)
     if action == 'peer':

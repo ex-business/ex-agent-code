@@ -26,12 +26,15 @@ Design.WorkbenchDialog {
     Design.SshRequestQueue {id:requests;service:root.controller.ssh}
     contentItem:ColumnLayout {
         implicitHeight:Math.min(650,root.maximumBodyHeight)
-        RowLayout {
+        Flow {
+            Layout.fillWidth:true;spacing:6
             Design.DialogAction {text:Design.UiText.get("服务器配对");primary:root.page===0;onClicked:root.page=0}
             Design.DialogAction {text:Design.UiText.get("远程聊天");primary:root.page===1;onClicked:root.page=1}
+            Design.DialogAction {text:Design.UiText.get("版本安装");primary:root.page===4;enabled:!!root.workspaceId;onClicked:root.page=4}
             Design.DialogAction {text:Design.UiText.get("文件传输");primary:root.page===3;enabled:!!root.workspaceId;onClicked:root.page=3}
             Design.DialogAction {text:Design.UiText.get("远程文件");primary:root.page===2;enabled:!!root.workspaceId;onClicked:root.page=2}
         }
+        Design.SshDeploymentPane {visible:root.page===4;Layout.fillWidth:true;Layout.fillHeight:true;service:root.sshService;workspace:root.workspaceId}
         Design.SshTransferPane {visible:root.page===3;Layout.fillWidth:true;Layout.fillHeight:true;service:root.sshService;workspace:root.workspaceId}
         Label {visible:!!requests.errorText;text:requests.errorText;textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;color:Design.Theme.danger}
         ColumnLayout {
