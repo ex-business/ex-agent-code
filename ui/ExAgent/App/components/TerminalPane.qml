@@ -27,6 +27,7 @@ Rectangle {
         TerminalSurface {
             id: surface
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 8
+            fontSize: TerminalPreferences.values.fontSize
             theme: TerminalPreferences.values.theme
             target: root.visible ? root.terminalId : ""
             ToolTip { id: pasteNotice; timeout: 3000 }

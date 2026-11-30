@@ -96,6 +96,15 @@ TerminalSurface::TerminalSurface(QQuickItem *parent)
   m_ch = fm.height();
   m_ascent = fm.ascent();
 }
+void TerminalSurface::setFontSize(int size) {
+  if(size<10 || size>24 || size==m_font.pixelSize())return;
+  // 字体度量与PTY网格同步更新，保留后端进程和已有屏幕内容。
+  m_font.setPixelSize(size);
+  const QFontMetrics metrics(m_font);
+  m_cw=qMax(1,metrics.horizontalAdvance('M'));m_ch=metrics.height();m_ascent=metrics.ascent();
+  m_selectionStart={-1,-1};m_selectionEnd={-1,-1};
+  resizeGrid();update();emit fontSizeChanged();
+}
 TerminalSurface::~TerminalSurface() {
 #ifdef Q_OS_MACOS
   if (m_client)

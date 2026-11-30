@@ -8,6 +8,7 @@ namespace exagent {
 class TerminalSurface : public QQuickPaintedItem {
   Q_OBJECT
   QML_ELEMENT
+  Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY fontSizeChanged)
   Q_PROPERTY(QString target READ target WRITE setTarget NOTIFY targetChanged)
   Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   Q_PROPERTY(bool supported READ supported CONSTANT)
@@ -17,6 +18,8 @@ public:
   QString target() const { return m_target; }
   QString error() const { return m_error; }
   bool supported() const;
+  int fontSize() const { return m_font.pixelSize(); }
+  void setFontSize(int size);
   void setTarget(const QString &id);
   void paint(QPainter *painter) override;
   Q_PROPERTY(QVariantMap theme READ theme WRITE setTheme NOTIFY themeChanged)
@@ -32,6 +35,7 @@ public:
   Q_PROPERTY(QString contextLink READ contextLink NOTIFY contextLinkChanged)
   QString contextLink() const { return m_contextLink; }
 signals:
+  void fontSizeChanged();
   void themeChanged();
   void contextLinkChanged();
   void contextMenuRequested(qreal x, qreal y);

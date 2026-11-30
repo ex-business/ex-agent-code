@@ -8,10 +8,23 @@
 
 namespace exagent {
 QVariantMap TerminalPreferences::values() const {
-    return {{"shell",m_settings.value("terminal/shell",qEnvironmentVariable("SHELL",QStringLiteral("/bin/sh")))},
+    return {{"fontSize",qBound(10,m_settings.value("terminal/fontSize",14).toInt(),24)},
+            {"shell",m_settings.value("terminal/shell",qEnvironmentVariable("SHELL",QStringLiteral("/bin/sh")))},
             {"arguments",m_settings.value("terminal/arguments",QStringLiteral("-l"))},
             {"commands",m_settings.value("terminal/commands",QStringLiteral("git status\npwd"))},
             {"theme",m_settings.value("terminal/theme").toMap()}};
+}
+QString TerminalPreferences::saveFontSize(int size) {
+    if(size<10 || size>24) return QStringLiteral("终端字号必须在 10 至 24 像素之间。");
+    // 显示设置独立保存，不重启Shell或改写启动参数。
+    const bool existed=m_settings.contains("terminal/fontSize");
+    const auto previous=m_settings.value("terminal/fontSize");
+    m_settings.setValue("terminal/fontSize",size);m_settings.sync();
+    if(m_settings.status()!=QSettings::NoError){
+        if(existed)m_settings.setValue("terminal/fontSize",previous);else m_settings.remove("terminal/fontSize");
+        return QStringLiteral("终端显示设置保存失败。");
+    }
+    emit changed();return {};
 }
 QString TerminalPreferences::save(const QString &shell, const QString &arguments, const QString &commands) {
     const QFileInfo info(shell);
