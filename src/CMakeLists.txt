@@ -34,7 +34,7 @@ qt_add_resources(ex_agent_chat calendar_licenses PREFIX "/automation/licenses" B
 target_include_directories(ex_agent_chat PRIVATE "${ex_libical_BINARY_DIR}/src" "${ex_libical_BINARY_DIR}/src/libical" "${ex_libical_SOURCE_DIR}/src/libical")
 qt_add_resources(ex_agent_chat notebook_kernel PREFIX "/notebook" BASE plugins/workspace_viewers/notebook FILES plugins/workspace_viewers/notebook/kernel_bridge.py)
 qt_add_resources(ex_agent_chat mobile_client PREFIX "/mobile" BASE "${CMAKE_SOURCE_DIR}/ui/mobile" FILES "${CMAKE_SOURCE_DIR}/ui/mobile/index.html" "${CMAKE_SOURCE_DIR}/ui/mobile/client.js" "${CMAKE_SOURCE_DIR}/ui/mobile/style.css" "${CMAKE_SOURCE_DIR}/ui/mobile/appearance.js" "${CMAKE_SOURCE_DIR}/ui/mobile/feed.js" "${CMAKE_SOURCE_DIR}/ui/mobile/content.js" "${CMAKE_SOURCE_DIR}/ui/mobile/attachments.js")
-qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/ssh_workspace FILES plugins/ssh_workspace/bridge.py plugins/ssh_workspace/remote_files.py)
+qt_add_resources(ex_agent_chat ssh_bridge PREFIX "/ssh-workspace" BASE plugins/ssh_workspace FILES plugins/ssh_workspace/transfer_worker.py plugins/ssh_workspace/bridge.py plugins/ssh_workspace/remote_files.py)
 qt_add_resources(ex_agent_chat "terminal_hibernation" PREFIX "/terminal-hibernation"
     BASE "plugins/session_history" FILES plugins/session_history/pi_activity.mjs plugins/session_history/pi_hibernation.mjs)
 qt_add_resources(ex_agent_chat "appearance_packs" PREFIX "/appearance" BASE plugins/appearance/packs
@@ -67,6 +67,7 @@ qt_add_qml_module(ex_agent_chat
         plugins/network_workers/ssh_transport.h plugins/network_workers/ssh_transport.cpp
         plugins/network_workers/agent_bridge.cpp
         plugins/ssh_workspace/ssh_service.h plugins/ssh_workspace/ssh_service.cpp
+        plugins/ssh_workspace/file_transfer.h plugins/ssh_workspace/file_transfer.cpp
         plugins/ssh_workspace/remote_workspace.h plugins/ssh_workspace/remote_workspace.cpp
         plugins/ssh_workspace/remote_peer.h plugins/ssh_workspace/remote_peer.cpp
         plugins/ssh_workspace/remote_agent_access.cpp

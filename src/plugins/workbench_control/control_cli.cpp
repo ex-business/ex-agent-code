@@ -34,6 +34,7 @@ int runCli(QStringList args)
                   "  ssh.hosts | ssh.add | ssh.probe | ssh.bind | ssh.check | ssh.worktree | ssh.workspaces\n"
                   "  ssh.run | ssh.read | ssh.runs | ssh.request | ssh.disconnect\n"
                   "  ssh.terminal | ssh.file-open | ssh.file-sync | ssh.file-compare | ssh.file-rebase\n"
+                  "  ssh.transfer | ssh.transfer-request | ssh.transfer-cancel\n"
                   "  ssh.pairs | ssh.pair-probe | ssh.pair-create | ssh.pair-call | ssh.peer\n"
                   "  bots.list | bots.create | bots.get | bots.prepare | bots.update | bots.set | bots.open | bots.new-chat | bots.send\n"
                   "  bots.memory | bots.save-memory | bots.route | bots.adopt-native | bots.channel-list | bots.channel-add | bots.channel-set\n"

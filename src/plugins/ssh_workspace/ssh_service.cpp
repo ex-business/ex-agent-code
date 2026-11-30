@@ -1,5 +1,6 @@
 #include "ssh_service.h"
 #include "remote_workspace.h"
+#include "file_transfer.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -118,6 +119,7 @@ Service::Service(control::Host &host) : QObject(&host), m_host(host) {
                  [this, a = m.first](const QJsonObject &p, QString *e) { return execute(a, p, e); });
     host.chat.setSsh(this);
     m_remote = new RemoteWorkspace(host, *this);
+    new FileTransfer(host, *this);
 }
 Service::~Service() {
     // 退出宿主只结束本机SSH传输，已经脱离SSH的远程任务仍由远端运行目录管理。

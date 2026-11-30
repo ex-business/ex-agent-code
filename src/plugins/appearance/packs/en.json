@@ -1056,6 +1056,18 @@
     "确认恢复线程？": "Reopen this thread?",
     "将更新GitHub审查线程，发送前重新核对归属、权限和PR版本。": "Update the GitHub review thread after checking ownership, permissions and PR version.",
     "线程权限、状态或PR版本已变化。": "Thread permissions, state or PR version changed.",
-    "已达到平台分页上限，列表可能不完整，请在平台继续查看。": "Platform pagination limit reached. The list may be incomplete; continue on GitHub."
+    "已达到平台分页上限，列表可能不完整，请在平台继续查看。": "Platform pagination limit reached. The list may be incomplete; continue on GitHub.",
+    "通过SFTP传输1GiB以内的普通文件，支持二进制；仅创建新目标，已有文件不会覆盖。两端暂存资料保留。": "Transfer regular files up to 1 GiB via SFTP, including binary files. Existing destinations are never overwritten. Staging files are retained.",
+    "上传至远程工作区": "Upload to remote workspace",
+    "下载到本机": "Download to this computer",
+    "远程仓库内相对文件路径": "File path relative to remote repository",
+    "本地文件绝对路径": "Absolute local file path",
+    "开始传输": "Start transfer",
+    "正在创建快照并传输…": "Creating snapshot and transferring…",
+    "停止传输": "Stop transfer",
+    "传输完成并通过SHA-256校验": "Transfer completed and SHA-256 verified",
+    "文件传输": "File transfer",
+    "收起校验详情": "Hide verification details",
+    "查看校验详情": "Show verification details"
   }
 }
