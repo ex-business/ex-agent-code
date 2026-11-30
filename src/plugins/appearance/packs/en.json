@@ -1019,6 +1019,8 @@
     "终端字号": "Terminal font size",
     "保存后同步终端网格尺寸，运行中的进程继续执行。": "Saving updates the terminal grid size while running processes continue.",
     "终端字号必须在 10 至 24 像素之间。": "Terminal font size must be between 10 and 24 pixels.",
-    "终端显示设置保存失败。": "Unable to save terminal display settings."
+    "终端显示设置保存失败。": "Unable to save terminal display settings.",
+    "全局终端显示": "Global terminal display",
+    "字号保存后即时应用，运行中的终端继续执行。": "Font size applies after saving; running terminals continue."
   }
 }

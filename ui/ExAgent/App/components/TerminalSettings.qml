@@ -26,27 +26,7 @@ WorkbenchDialog {
             else root.accept()
         }
     }
-    WorkbenchDialog {
-        id: displayDialog
-        modal: true
-        darkSurface: true
-        title: "终端显示"
-        sizeClass: WorkbenchDialog.Compact
-        anchors.centerIn: parent
-        footer: WorkbenchDialogActions {
-            primaryText: "保存"
-            onCancelled: displayDialog.reject()
-            onPrimaryRequested: { const error=TerminalPreferences.saveFontSize(fontSize.value); if(error) displayError.sourceText=error; else displayDialog.accept() }
-        }
-        onOpened: { fontSize.value=TerminalPreferences.values.fontSize; displayError.sourceText="" }
-        contentItem: ColumnLayout {
-            spacing: 12
-            Label { text: Design.UiText.get("终端字号")+" · "+fontSize.value+" px" }
-            Slider { id: fontSize; Layout.fillWidth: true; from: 10; to: 24; stepSize: 1; Accessible.name: Design.UiText.get("终端字号") }
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("保存后同步终端网格尺寸，运行中的进程继续执行。"); color: displayDialog.surfaceTokens.panelPlaceholderText }
-            Label { id: displayError; property string sourceText: ""; text: Design.UiText.get(sourceText); Layout.fillWidth: true; wrapMode: Text.Wrap; visible: !!text }
-        }
-    }
+    TerminalDisplaySettings { id: displayDialog }
     onOpened: {
         shell.text=TerminalPreferences.values.shell
         args.text=TerminalPreferences.values.arguments
