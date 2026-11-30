@@ -24,7 +24,8 @@ Design.WorkbenchDialog {
         list.currentIndex = kept >= 0 ? kept : results.length ? 0 : -1
     }
     function refreshTargets() {
-        targets = Targets.collect(chat.projects.rows,chat.agent.workspaceActivity(true),terminalRows,terminalTabs)
+        // 展示数据使用独立资源视图；快速跳转只提供正式项目，展示节点不是可打开的工作区。
+        targets = Targets.collect(chat.projects.rows.filter(row => !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.UnboundRow),chat.agent.workspaceActivity(true),terminalRows,terminalTabs)
         updateResults(false)
     }
     function begin(fileMode: bool) {

@@ -171,13 +171,17 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
     for (const auto &session : sessions) {
         // 两类分组使用不同前缀，避免项目和工作区标识意外重合。
         const auto key = session.workspaceId.isEmpty() ? "p/" + session.projectId : "w/" + session.workspaceId;
-        groups[key].append(row(SessionRow, session.title, session.projectId, session.workspaceId, session.id));
+        auto entry = row(SessionRow, session.title, session.projectId, session.workspaceId, session.id);
+        entry.insert("sample", session.history.value("resourceId").toString().startsWith("demo-") || session.projectId == "history.section.examples");
+        groups[key].append(entry);
     }
     // 最近列表仅引用现有会话，不复制消息，也不改变持久化归属和更新时间。
     auto ordered = sessions;
     std::stable_sort(ordered.begin(), ordered.end(), [](const auto &a, const auto &b) { return a.updatedAt > b.updatedAt; });
     QVariantList recent;
     for (const auto &session : ordered) {
+        // 展示记录保留在独立资源视图，不挤占正式会话的最近列表。
+        if (session.history.value("resourceId").toString().startsWith("demo-") || session.projectId == "history.section.examples") continue;
         const auto *project = catalog.find(session.projectId);
         if (!project) continue;
         auto item = row(SessionRow, session.title, session.projectId, session.workspaceId, session.id);
@@ -193,6 +197,7 @@ void ProjectNavigator::refresh(const QList<ChatSession> &sessions)
         const bool organized=!project.organization.isEmpty();
         const auto decorate=[&](QVariantMap item,int level) {
             item.insert("depth",level);
+            item.insert("sampleGroup", project.id == "history.section.examples");
             if(organized){item.insert("parentGroup",project.groupId());item.insert("organizationKind",int(project.kind()));}
             return item;
         };

@@ -61,6 +61,7 @@ Item {
         }
         Button {
             id: previewButton
+            visible: Design.WorkbenchPreferences.developerMode === 1
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 4
             text: Design.UiText.get("预览消息样式") + "  →"

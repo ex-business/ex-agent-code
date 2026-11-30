@@ -13,14 +13,23 @@ Rectangle {
     property alias searchField: searchInput
     property var sleepingWorkspaces: []
     property var folded: ({})
-    property bool recentMode: false
+    property int navigationMode: 0 // 0正式项目、1最近会话、2展示资源。
+    readonly property bool recentMode: navigationMode === 1
+    readonly property bool resourceMode: navigationMode === 2
+    Connections { target: Design.WorkbenchPreferences; function onDeveloperModeChanged() { if (Design.WorkbenchPreferences.developerMode !== 1 && root.resourceMode) root.navigationMode = 0 } }
     readonly property var resources: controller.resourceConversations
     readonly property var rows: {
         if (recentMode) return controller.projects.recentSessions.filter(item => item.title.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()) || item.context.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()))
         const sleeping = new Set(sleepingWorkspaces)
-        const all = controller.projects.rows.map(row => sleeping.has(row.path)
+        const source = controller.projects.rows
+        const exampleProjects = new Set(source.filter(row => row.sample).map(row => row.project))
+        const exampleWorkspaces = new Set(source.filter(row => row.sample).map(row => row.workspace))
+        const exampleUnbound = new Set(source.filter(row => row.sample && !row.workspace).map(row => row.project))
+        const ordinaryUnbound = new Set(source.filter(row => row.kind === ProjectNavigator.SessionRow && !row.sample && !row.workspace).map(row => row.project))
+        for (const row of source) if (exampleProjects.has(row.project) && row.parentGroup) exampleProjects.add(row.parentGroup)
+        const all = source.filter(row => resourceMode ? (row.kind === ProjectNavigator.SessionRow ? row.sample : row.sampleGroup || (row.kind === ProjectNavigator.ProjectRow ? exampleProjects.has(row.project) : row.kind === ProjectNavigator.UnboundRow ? exampleUnbound.has(row.project) : exampleWorkspaces.has(row.workspace))) : !row.sample && !row.sampleGroup && (row.kind !== ProjectNavigator.UnboundRow || ordinaryUnbound.has(row.project))).map(row => sleeping.has(row.path)
             ? Object.assign({},row,{title: row.title + " · 有休眠终端"}) : row)
-        if (resources.length) {
+        if (resourceMode && Design.WorkbenchPreferences.developerMode === 1 && resources.length) {
             all.push({kind: ProjectNavigator.ProjectRow, project: "@resources", workspace: "", title: "历史资源"})
             for (const item of resources)
                 all.push({kind: ProjectNavigator.SessionRow, project: "@resources", workspace: "", resource: item.id, title: item.title})
@@ -119,12 +128,14 @@ Rectangle {
             placeholderText: "搜索项目、工作区或聊天"
             Keys.onEscapePressed: { clear(); visible = false }
         }
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
-            Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: !root.recentMode; onClicked: root.recentMode = false }
-            Design.SidebarModeButton { text: Design.UiText.get("最近会话"); checked: root.recentMode; onClicked: root.recentMode = true }
+            spacing: 4
+            Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: root.navigationMode === 0; onClicked: root.navigationMode = 0 }
+            Design.SidebarModeButton { text: Design.UiText.get("最近会话"); checked: root.recentMode; onClicked: root.navigationMode = 1 }
+            Design.SidebarModeButton { visible: Design.WorkbenchPreferences.developerMode === 1; text: Design.UiText.get("展示资源"); checked: root.resourceMode; onClicked: root.navigationMode = 2 }
         }
-        Text { visible: !root.recentMode; Layout.fillWidth: true; text: Design.UiText.get("项目 › 任务／工作树 › 会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
+        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目 › 任务／工作树 › 会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
         Label { visible: root.recentMode && !root.rows.length; text: Design.UiText.get("暂无最近会话"); color: Design.Theme.secondary }
         ListView {
             id: tree

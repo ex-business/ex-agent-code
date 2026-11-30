@@ -66,8 +66,6 @@ Design.WorkbenchWindow {
     Design.SupervisionDialog { id: supervisionDialog; controller: window.controller }
     Design.SessionMailDialog { id: mailDialog; controller: window.controller }
     Binding { target: Design.ChatPreferences; property: "projectId"; value: window.controller.currentProjectId }
-    Design.ChatDisplaySettings { id: chatDisplaySettings; projectId: window.controller.currentProjectId }
-    Design.EditorTerminalSettings { id: editorTerminalSettings; workspace: workspaceController }
     Design.ChatMenu {
         id: chatMenu; controller: window.controller
         onSharingRequested: mobileDialog.begin(true)
@@ -80,7 +78,6 @@ Design.WorkbenchWindow {
         id: agentHistory; backend: consoleWindow.historyBackend; workspace: window.controller.workspacePath
         onHistoryChatRequested: source => window.controller.importTerminalConversation(source)
     }
-    Design.AppearanceDialog { id: appearanceDialog }
     Design.AgentCenterMenu {
         id: agentCenterMenu; controller: window.controller
         onHistoryRequested: agentHistory.open()
@@ -94,13 +91,25 @@ Design.WorkbenchWindow {
         onMobileRequested: mobileDialog.begin()
         onSshRequested: sshDialog.begin()
     }
-    Design.WorkbenchSettingsMenu {
-        id: settingsMenu; controller: window.controller
-        onAppearanceRequested: appearanceDialog.open()
-        onChatDisplaySettingsRequested: chatDisplaySettings.begin()
-        onEditorTerminalSettingsRequested: editorTerminalSettings.open()
-        onPluginsRequested: pluginDialog.begin()
+    Design.DeveloperToolsMenu { id: developerMenu; controller: window.controller }
+    Design.SettingsPage {
+        id: settingsPage; anchors.fill: parent; anchors.topMargin: titleBar.height; z: 50
+        controller: window.controller; workspace: workspaceController; layoutHost: dock
+        onDeveloperToolsRequested: anchor => developerMenu.popup(anchor, anchor.width + 6, -developerMenu.implicitHeight)
         onImageSequenceRequested: imageFolder.open()
+    }
+    Connections {
+        target: Design.WorkbenchPreferences
+        function onDeveloperModeChanged() {
+            if (Design.WorkbenchPreferences.developerMode === 1) return
+            developerMenu.close()
+            const sample = window.controller.projects.rows.some(row => row.session === window.controller.currentSessionId && row.sample)
+            if (window.controller.previewMode || sample) {
+                const recent = window.controller.projects.recentSessions
+                if (recent.length) window.controller.selectSession(recent[0].session)
+                else window.controller.newGroupSession("inbox", "")
+            }
+        }
     }
     Design.BlockWindowManager { controller: window.controller; hostWindow: window }
     FileDialog {
@@ -133,7 +142,7 @@ Design.WorkbenchWindow {
         navigationWidth: dock.customized ? 155 : 50 + (navSlot.visible ? navSlot.width + 7 : 0)
         filesWidth: !dock.customized && fileSlot.visible ? fileSlot.width + 7 : 0
         arranging: dock.arranging
-        onArrangeRequested: { if (dock.arranging) dock.arranging = false; else dock.configure() }
+        onArrangeRequested: { if (dock.arranging) dock.arranging = false; else settingsPage.begin(1) }
         onMoveRequested: dock.chooseMove()
         onResetRequested: dock.resetLayout()
         onSidebarRequested: dock.togglePanel("navigation")
@@ -213,6 +222,7 @@ Design.WorkbenchWindow {
         onActivated: { dock.showPanel("navigation"); sidebar.showSearch() }
     }
     RowLayout {
+        visible: !settingsPage.visible
         anchors.fill: parent
         anchors.topMargin: titleBar.height
         spacing: 0
@@ -229,7 +239,7 @@ Design.WorkbenchWindow {
             onTerminalRequested: consoleWindow.showConsole()
             onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, anchor.width + 6, 0)
             onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
-            onSettingsRequested: anchor => settingsMenu.popup(anchor, anchor.width + 6, -settingsMenu.implicitHeight)
+            onSettingsRequested: anchor => settingsPage.begin(0)
         }
         Design.DockSurface {
             id: dock

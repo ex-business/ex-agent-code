@@ -176,14 +176,24 @@ ChatController::ChatController(QObject *parent)
     });
     const auto previousResource = m_projects.catalog.selectedResource;
     const bool firstOpen = m_sessions.isEmpty();
+    const bool developerMode = QSettings().value("Workbench/developerMode", 0).toInt() == 1;
     if (firstOpen) newSession();
     else {
-        const auto selected = m_projects.catalog.selectedSession;
-        selectSession(selected);
-        if (m_current < 0) selectSession(m_sessions.first().id);
+        auto selected = m_projects.catalog.selectedSession;
+        const auto ordinary = [](const ChatSession &session) { return !session.history.value("resourceId").toString().startsWith("demo-") && session.projectId != "history.section.examples"; };
+        if (!developerMode) {
+            const auto saved = std::find_if(m_sessions.begin(), m_sessions.end(), [&](const auto &session) { return session.id == selected && ordinary(session); });
+            if (saved == m_sessions.end()) {
+                const auto next = std::find_if(m_sessions.begin(), m_sessions.end(), ordinary);
+                selected = next == m_sessions.end() ? QString() : next->id;
+            }
+        }
+        if (!selected.isEmpty()) selectSession(selected);
+        if (m_current < 0) { if (developerMode) selectSession(m_sessions.first().id); else newSession(); }
     }
-    if (!previousResource.isEmpty()) loadResourceConversation(previousResource);
-    else if (firstOpen) {
+    // 默认不恢复只读展示页；关闭开发者模式不会删除历史资源。
+    if (developerMode && !previousResource.isEmpty()) loadResourceConversation(previousResource);
+    else if (developerMode && firstOpen) {
         for (const auto &entry : resourceConversations())
             if (entry.toMap().value("id") == "webchat-go") { loadResourceConversation("webchat-go"); break; }
     }

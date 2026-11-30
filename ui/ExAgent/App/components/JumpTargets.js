@@ -10,6 +10,7 @@ function collect(projectRows, activeRows, terminalRows, terminalTabs) {
             run:r.run, token:r.token, terminal:r.terminal, type:"等待处理"})
     }
     for (const r of projectRows) {
+        if (r.kind < 1 || r.kind > 3) continue
         let detail = projects.get(r.project) || ""
         if (r.kind !== 1 && paths.has(r.workspace)) detail += " · " + paths.get(r.workspace)
         results.push({title:r.title, detail:detail, project:r.project, workspace:r.workspace, session:r.session,
