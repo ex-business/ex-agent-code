@@ -14,14 +14,36 @@ ColumnLayout {
     readonly property var file: remote.section===6 && selectedFile>=0 ? remote.rows[selectedFile] : null
     spacing: 10
     TaskReviewDraft { id: draft }
+    Design.WorkbenchConfirmDialog {
+        id:threadConfirm;parent:Overlay.overlay;onOpened:detail="";property string version:"";property string threadId:"";property bool resolved:true
+        title:resolved?"确认解决线程？":"确认恢复线程？";message:"将更新GitHub审查线程，发送前重新核对归属、权限和PR版本。";contextText:(root.remote.item.url||"")+"\n"+threadId
+        onPrimaryRequested:if(root.remote.resolveThread(version,threadId,resolved))accept();else detail="线程权限、状态或PR版本已变化。"
+    }
+    Design.WorkbenchConfirmDialog {
+        id:rerunConfirm;parent:Overlay.overlay;onOpened:detail="";property string version:"";property string runId:""
+        title:"确认重跑失败任务？";message:"仅重跑所选工作流的失败任务及其依赖，可能产生CI费用；不会自动重试请求。";contextText:(root.remote.item.url||"")+"\n"+runId;primaryText:"重跑失败任务"
+        onPrimaryRequested:if(root.remote.rerunWorkflow(version,runId))accept();else detail="工作流状态或版本已变化，请重新加载。"
+    }
+    Design.WorkbenchConfirmDialog {
+        id:mergeConfirm;parent:Overlay.overlay;onOpened:detail=""
+        property string version:"";property string head:"";property int method:1
+        title:"确认合并PR？";message:"将合并已审阅的提交；平台分支保护仍然有效，失败不自动重试。";contextText:(root.remote.item.url||"")+"\n"+head;primaryText:"合并PR"
+        onPrimaryRequested:if(root.remote.mergePull(version,method))accept();else detail="PR版本或状态已变化，请刷新后重新审阅。"
+    }
     Component.onCompleted: if(remote.item.headSha)draft.bind(remote.item.url,remote.item.headSha,remote.item.baseSha)
     Connections { target: root.remote; function onChanged(){if(root.remote.item.headSha)draft.bind(root.remote.item.url,root.remote.item.headSha,root.remote.item.baseSha);if(root.selectedFile>=root.remote.rows.length)root.selectedFile=-1} function onMutationConfirmed(operation:int){if(operation===9)draft.markSubmitted()} }
     Text { Layout.fillWidth: true; text: (root.remote.item.headRef||"")+" → "+(root.remote.item.baseRef||"")+" · "+(root.remote.item.headSha||"").slice(0,12); color: Design.Theme.secondary; textFormat: Text.PlainText; elide: Text.ElideMiddle }
-    RowLayout {
+    Flow {
+        Layout.fillWidth:true;spacing:6
         Design.DialogAction { text: Design.UiText.get("文件差异"); primary: root.remote.section===6; enabled: !root.remote.busy; onClicked: {root.selectedFile=-1;root.remote.loadSection(6)} }
         Design.DialogAction { text: Design.UiText.get("已有审查"); primary: root.remote.section===7; enabled: !root.remote.busy; onClicked: root.remote.loadSection(7) }
         Design.DialogAction { text: Design.UiText.get("运行检查"); primary: root.remote.section===8; enabled: !root.remote.busy; onClicked: root.remote.loadSection(8) }
-        Item { Layout.fillWidth: true }
+        Design.DialogAction {text:Design.UiText.get("审查线程");enabled:!root.remote.busy;onClicked:{root.selectedFile=-1;root.remote.loadSection(14)}}
+        Design.DialogAction {text:root.remote.rows[root.selectedFile]?.resolved?Design.UiText.get("恢复线程…"):Design.UiText.get("解决线程…");visible:root.remote.section===14;enabled:!root.remote.busy && !root.remote.uncertain && root.selectedFile>=0 && (root.remote.rows[root.selectedFile]?.resolved ? root.remote.rows[root.selectedFile]?.canUnresolve : root.remote.rows[root.selectedFile]?.canResolve);onClicked:{threadConfirm.version=root.remote.item.version;threadConfirm.threadId=root.remote.rows[root.selectedFile].id;threadConfirm.resolved=!root.remote.rows[root.selectedFile].resolved;threadConfirm.open()}}
+        Design.DialogAction {text:Design.UiText.get("CI工作流");enabled:!root.remote.busy;onClicked:{root.selectedFile=-1;root.remote.loadSection(11)}}
+        Design.DialogAction {text:Design.UiText.get("重跑失败任务…");visible:root.remote.section===11;enabled:!root.remote.busy && !root.remote.uncertain && root.selectedFile>=0 && !!root.remote.rows[root.selectedFile]?.canRerun;onClicked:{rerunConfirm.version=root.remote.item.version;rerunConfirm.runId=root.remote.rows[root.selectedFile].id;rerunConfirm.open()}}
+        Design.DialogSelect {id:mergeMethod;Layout.preferredWidth:110;model:["Merge","Squash","Rebase"]}
+        Design.DialogAction {text:Design.UiText.get("合并PR…");enabled:!root.remote.busy && !root.remote.uncertain && root.remote.item.state===1;onClicked:{mergeConfirm.version=root.remote.item.version;mergeConfirm.head=root.remote.item.headSha;mergeConfirm.method=mergeMethod.currentIndex+1;mergeConfirm.open()}}
         Design.DialogAction { text: Design.UiText.get("加载更多"); visible: !!root.remote.next; enabled: !root.remote.busy; onClicked: root.remote.loadSection(root.remote.section,true) }
     }
     SplitView {
@@ -32,7 +54,7 @@ ColumnLayout {
             ScrollBar.vertical: ScrollBar {width:6}
             delegate: ItemDelegate {
                 id: entry; required property var modelData; required property int index
-                width: entries.width; highlighted: root.selectedFile===index && root.remote.section===6
+                width: entries.width; highlighted: root.selectedFile===index
                 implicitHeight: Math.max(44,label.implicitHeight+18)
                 contentItem: Text {id:label;text:entry.modelData.path || ((entry.modelData.author||entry.modelData.name||"")+" · "+(entry.modelData.statusLabel||""));textFormat:Text.PlainText;wrapMode:Text.Wrap;color:Design.Theme.text;font.pixelSize:12}
                 onClicked: root.selectedFile=index

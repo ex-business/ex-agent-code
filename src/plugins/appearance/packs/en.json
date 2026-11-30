@@ -1037,6 +1037,25 @@
     "没有找到匹配内容。": "No matching text found.",
     "远程主机、目录或服务器路径无效。": "Invalid remote host, directory or server path.",
     "允许请求本机终端命令（每次审批）": "Allow local terminal requests (approve each command)",
-    "终端以本机用户权限执行，不限于工作区；每条命令需单独批准。": "Commands run with local user permissions beyond the workspace; each command requires approval."
+    "终端以本机用户权限执行，不限于工作区；每条命令需单独批准。": "Commands run with local user permissions beyond the workspace; each command requires approval.",
+    "合并PR…": "Merge PR…",
+    "确认合并PR？": "Merge this PR?",
+    "将合并已审阅的提交；平台分支保护仍然有效，失败不自动重试。": "Merge the reviewed commit. Branch protection still applies; failures are not automatically retried.",
+    "合并PR": "Merge PR",
+    "PR版本或状态已变化，请刷新后重新审阅。": "PR version or state changed. Refresh and review again.",
+    "CI工作流": "CI workflows",
+    "重跑失败任务…": "Re-run failed jobs…",
+    "确认重跑失败任务？": "Re-run failed jobs?",
+    "仅重跑所选工作流的失败任务及其依赖，可能产生CI费用；不会自动重试请求。": "Re-run failed jobs and dependencies in this workflow. CI charges may apply. Requests are not automatically retried.",
+    "重跑失败任务": "Re-run failed jobs",
+    "工作流状态或版本已变化，请重新加载。": "Workflow state or version changed. Reload first.",
+    "审查线程": "Review threads",
+    "恢复线程…": "Reopen thread…",
+    "解决线程…": "Resolve thread…",
+    "确认解决线程？": "Resolve this thread?",
+    "确认恢复线程？": "Reopen this thread?",
+    "将更新GitHub审查线程，发送前重新核对归属、权限和PR版本。": "Update the GitHub review thread after checking ownership, permissions and PR version.",
+    "线程权限、状态或PR版本已变化。": "Thread permissions, state or PR version changed.",
+    "已达到平台分页上限，列表可能不完整，请在平台继续查看。": "Platform pagination limit reached. The list may be incomplete; continue on GitHub."
   }
 }

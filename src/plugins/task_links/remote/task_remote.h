@@ -59,6 +59,9 @@ public:
   Q_INVOKABLE bool submitReview(const QString &version, int event,
                                 const QString &body,
                                 const QVariantList &comments);
+  Q_INVOKABLE bool resolveThread(const QString &version,const QString &threadId,bool resolved);
+  Q_INVOKABLE bool rerunWorkflow(const QString &version,const QString &runId);
+  Q_INVOKABLE bool mergePull(const QString &version,int method);
   Q_INVOKABLE void cancel();
   Q_INVOKABLE void acknowledgeUncertain();
 signals:

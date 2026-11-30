@@ -345,7 +345,7 @@ void TaskRemote::refresh() {
 }
 void TaskRemote::loadSection(int section, bool more) {
   if (writing() || m_link.kind != PullRequest || section < Files ||
-      section > Checks || m_item.value("headSha").toString().isEmpty())
+      (section > Checks && section!=WorkflowRuns && section!=ReviewThreads) || m_item.value("headSha").toString().isEmpty())
     return;
   if (more && (m_section != section || m_next.isEmpty()))
     return;
@@ -402,7 +402,7 @@ void TaskRemote::loadSection(int section, bool more) {
                m_notice =
                    limited ? QStringLiteral(
                                  "已达到审查列表预算，请在平台查看其余内容。")
-                           : QString{};
+                           : result.value("limited").toBool() ? QStringLiteral("已达到平台分页上限，列表可能不完整，请在平台继续查看。") : QString{};
                m_state = Ready;
                emit changed();
              });
@@ -500,6 +500,30 @@ bool TaskRemote::submitReview(const QString &version, int event,
                        {"headSha", m_item.value("headSha")}});
   return writing();
 }
+bool TaskRemote::resolveThread(const QString &version,const QString &threadId,bool resolved){
+ if(busy() || uncertain() || m_section!=ReviewThreads || m_item.value("version")!=version)return false;
+ bool found=false;for(const auto &entry:m_rows)if(entry.toMap().value("id").toString()==threadId)found=true;if(!found)return false;
+ auto args=m_item;args["threadId"]=threadId;args["resolved"]=resolved;m_state=Reading;emit changed();
+ exchange(ThreadDetail,m_link,args,[this,version,args,resolved](QVariantMap thread){
+  if(thread.contains("error") || thread.value("resolved").toBool()==resolved || !thread.value(resolved?"canResolve":"canUnresolve").toBool() || m_item.value("version")!=version){fail(QStringLiteral("线程权限、状态或PR版本已变化。"));return;}
+  write(ResolveThread,{{"threadId",args.value("threadId")},{"resolved",resolved}});
+ });return true;
+}
+bool TaskRemote::rerunWorkflow(const QString &version,const QString &runId){
+ if(busy() || uncertain() || m_section!=WorkflowRuns || m_item.value("version")!=version)return false;
+ bool found=false;for(const auto &entry:m_rows)if(entry.toMap().value("id").toString()==runId)found=true;
+ if(!found)return false;
+ auto args=m_item;args["runId"]=runId;m_state=Reading;emit changed();
+ exchange(WorkflowDetail,m_link,args,[this,version,args](QVariantMap run){
+   if(run.contains("error") || !run.value("canRerun").toBool() || m_item.value("version")!=version){fail(QStringLiteral("工作流状态或版本已变化，请重新加载。"));return;}
+   write(RerunWorkflow,{{"runId",args.value("runId")},{"headSha",args.value("headSha")}});
+ });return true;
+}
+bool TaskRemote::mergePull(const QString &version,int method){
+  if(busy() || uncertain() || m_link.kind!=PullRequest || m_item.value("version")!=version || m_item.value("state").toInt()!=1 || method<1 || method>3)return false;
+  // 合并必须绑定已审阅的head；沿用跨进程锁、预检和未决账本，失败不自动重放。
+  write(MergePull,{{"headSha",m_item.value("headSha")},{"mergeMethod",method}});return writing();
+}
 void TaskRemote::write(Operation op, QVariantMap parameters) {
   const auto expected = m_item.value("version").toString();
   if (expected.isEmpty())
@@ -561,7 +585,7 @@ void TaskRemote::write(Operation op, QVariantMap parameters) {
              !result.value("rejected").toBool());
         return;
       }
-      if (op == SubmitReview) {
+      if (op == SubmitReview || op==RerunWorkflow || op==ResolveThread) {
         if (!ledger(Confirmed)) {
           fail(QStringLiteral(
                    "远端结果已确认，但动作账本无法保存，请先人工核对。"),
@@ -572,7 +596,7 @@ void TaskRemote::write(Operation op, QVariantMap parameters) {
         m_uncertain = false;
         m_state = Ready;
         m_notice =
-            QStringLiteral("审查已提交：") + result.value("id").toString();
+            op==ResolveThread ? QStringLiteral("线程状态已确认，请刷新列表。") : op==RerunWorkflow ? QStringLiteral("平台已接受重跑请求，请刷新工作流查看执行结果。") : QStringLiteral("审查已提交：") + result.value("id").toString();
         emit mutationConfirmed(op);
         emit changed();
         return;
@@ -590,6 +614,7 @@ void TaskRemote::write(Operation op, QVariantMap parameters) {
         for (const auto &key : {"title", "description"})
           if (args.contains(key) && args.value(key) != verified.value(key))
             confirmed = false;
+        if(op==MergePull && verified.value("state").toInt()!=3)confirmed=false;
         if (op == Transition && args.value("targetState").toString() !=
                                     verified.value("remoteStateId").toString())
           confirmed = false;

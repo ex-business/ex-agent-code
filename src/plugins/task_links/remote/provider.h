@@ -13,7 +13,14 @@ enum Operation {
   Files = 6,
   Reviews = 7,
   Checks = 8,
-  SubmitReview = 9
+  SubmitReview = 9,
+  MergePull = 10,
+  WorkflowRuns = 11,
+  RerunWorkflow = 12,
+  WorkflowDetail = 13,
+  ReviewThreads = 14,
+  ResolveThread = 15,
+  ThreadDetail = 16
 };
 struct Request {
   QNetworkRequest network;
