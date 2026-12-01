@@ -17,6 +17,10 @@ Rectangle {
         title: Design.UiText.get("打开目录")
         onAccepted: root.controller.projects.bindWorkspace(root.controller.currentProjectId, selectedFolder)
     }
+    function chooseWorkspace() {
+        if (!controller.currentProjectId || !controller.projects.writable || controller.previewMode) return
+        openDirectory.open()
+    }
     property string locatedPath: ""
     property bool renderedMarkdown: true
     Core.Settings {
@@ -174,7 +178,7 @@ Rectangle {
             Item { Layout.fillHeight: true }
             Label { Layout.alignment: Qt.AlignHCenter; text: Design.UiText.get("尚未打开工作区"); color: Design.Theme.text }
             Label { Layout.fillWidth: true; Layout.margins: 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: Design.UiText.get(root.controller.currentProjectId ? "打开本地目录，浏览文件并查看代码。" : "请先选择项目中的会话，再打开本地目录。"); color: Design.Theme.secondary }
-            Design.DialogAction { Layout.alignment: Qt.AlignHCenter; text: Design.UiText.get("打开目录"); enabled: !!root.controller.currentProjectId; onClicked: openDirectory.open() }
+            Design.DialogAction { Layout.alignment: Qt.AlignHCenter; text: Design.UiText.get("打开目录"); enabled: !!root.controller.currentProjectId && root.controller.projects.writable && !root.controller.previewMode; onClicked: root.chooseWorkspace() }
             Item { Layout.fillHeight: true }
         }
         // 窄栏上下排列，宽栏左右排列；打开文件始终保留目录树。

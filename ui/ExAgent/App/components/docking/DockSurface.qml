@@ -21,6 +21,7 @@ Item {
     property string recoveryNotice: ""
     property string dragging: ""
     property var destination: null
+    property int fileVisibilityIntent: 0 // 旧版布局缺少此字段时保持自动策略。
     readonly property var positions: Tree.geometry(tree, hidden.concat(arranging ? [] : suppressed),width,height,arranging,minimumSizes)
     PanelMoveDialog {
         id: moveDialog
@@ -34,7 +35,7 @@ Item {
 
     function store() {
         if (!tree || !scopeKey || inherited) return
-        prefs.setValue(scopeKey,JSON.stringify({version:1,tree,hidden,customized}))
+        prefs.setValue(scopeKey,JSON.stringify({version:1,tree,hidden,customized,fileVisibilityIntent}))
         prefs.sync()
     }
     function restore(key: string) {
@@ -69,6 +70,7 @@ Item {
         const valid = saved && saved.version === 1 && Tree.validate(saved.tree,ids)
                 && Array.isArray(saved.hidden) && saved.hidden.every(id => ids.includes(id)) && saved.hidden.length < ids.length
         dragging = ""; destination = null; arranging = false
+        fileVisibilityIntent = valid && [0,1,2].includes(saved.fileVisibilityIntent) ? saved.fileVisibilityIntent : 0
         customized = valid && saved.customized === true
         hidden = valid ? saved.hidden : initialHidden.slice()
         tree = valid ? saved.tree : makeDefault(false)
@@ -88,6 +90,7 @@ Item {
         return saved && saved.version === 1 && (Tree.validate(saved.tree,ids) || Tree.validate(saved.tree,ids.filter(id => !Object.keys(optionalTabs).includes(id))))
             && Array.isArray(saved.hidden) && new Set(saved.hidden).size === saved.hidden.length
             && saved.hidden.every(id => ids.includes(id)) && !saved.hidden.includes("chat")
+            && (saved.fileVisibilityIntent === undefined || [0,1,2].includes(saved.fileVisibilityIntent))
     }
     function applyPreset(id) {
         if (![0,1,2].includes(id)) return
@@ -95,11 +98,12 @@ Item {
         dragging = ""; destination = null; arranging = false
         tree = makeDefault(true); customized = true
         hidden = Object.keys(optionalTabs).concat(id === 1 ? ["navigation","files"] : id === 2 ? ["navigation"] : [])
+        fileVisibilityIntent = id === 1 ? 2 : 1
         store()
     }
     function saveGlobalDefault() {
         if (!validSaved({version:1,tree,hidden})) return
-        prefs.setValue("global-default",JSON.stringify({version:1,tree,hidden,customized})); prefs.sync()
+        prefs.setValue("global-default",JSON.stringify({version:1,tree,hidden,customized,fileVisibilityIntent})); prefs.sync()
         recoveryNotice = Design.UiText.get("已保存全局默认；已有工作区覆盖保持优先。")
     }
     function inheritDefault() {
@@ -116,6 +120,7 @@ Item {
             }
         }
         const valid = validSaved(saved) && Tree.validate(saved.tree,Object.keys(titles))
+        fileVisibilityIntent = valid && [0,1,2].includes(saved.fileVisibilityIntent) ? saved.fileVisibilityIntent : 0
         customized = valid && saved.customized === true
         hidden = valid ? saved.hidden : initialHidden.slice()
         tree = valid ? saved.tree : makeDefault(true)
@@ -123,22 +128,30 @@ Item {
     function resetLayout() {
         inherited = false
         dragging = ""; destination = null
+        fileVisibilityIntent = 0
         customized = false; hidden = Object.keys(optionalTabs); tree = makeDefault(true)
         store()
     }
     function showPanel(id: string) {
         inherited = false
         if (!tree) return
+        if (id === "files") fileVisibilityIntent = 1
         hidden = hidden.filter(key => key !== id)
         const next = JSON.parse(JSON.stringify(tree))
         Tree.activate(next,id)
         tree = next
         store()
     }
-    function togglePanel(id: string) {
+    function hidePanel(id: string) {
+        if (!tree) return
         inherited = false
+        if (id === "files") fileVisibilityIntent = 2
+        if (!hidden.includes(id)) hidden = hidden.concat([id])
+        store()
+    }
+    function togglePanel(id: string) {
         if (!positions.panels[id]) showPanel(id)
-        else if (!hidden.includes(id)) { hidden = hidden.concat([id]); store() }
+        else hidePanel(id)
     }
     function movePanel(source: string,target: string,side: int) {
         inherited = false

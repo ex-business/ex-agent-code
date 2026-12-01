@@ -27,8 +27,8 @@ ScrollView {
                 onClicked: pane.host.applyPreset(modelData.id)
             }
         }
-        Design.DialogCheckBox { text: Design.UiText.get("显示项目导航"); checked: !pane.host.hidden.includes("navigation"); onToggled: pane.host.togglePanel("navigation") }
-        Design.DialogCheckBox { text: Design.UiText.get("显示文件面板"); checked: !pane.host.hidden.includes("files"); onToggled: pane.host.togglePanel("files") }
+        Design.DialogCheckBox { text: Design.UiText.get("显示项目导航"); checked: !!pane.host.positions.panels["navigation"]; onToggled: { if (checked) pane.host.showPanel("navigation"); else pane.host.hidePanel("navigation") } }
+        Design.DialogCheckBox { text: Design.UiText.get("显示文件面板"); checked: !!pane.host.positions.panels["files"]; onToggled: { if (checked) pane.host.showPanel("files"); else pane.host.hidePanel("files") } }
         Design.DialogAction { text: Design.UiText.get("调整分屏与面板位置"); onClicked: { pane.host.arranging = true; pane.arrangingRequested() } }
         Design.DialogAction { text: Design.UiText.get("将当前布局设为全局默认"); onClicked: pane.host.saveGlobalDefault() }
         Design.DialogAction { text: Design.UiText.get("移除当前覆盖，使用全局默认"); onClicked: pane.host.inheritDefault() }

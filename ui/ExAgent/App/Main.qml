@@ -147,9 +147,17 @@ Design.WorkbenchWindow {
         onResetRequested: dock.resetLayout()
         onSidebarRequested: dock.togglePanel("navigation")
         onFilesRequested: window.toggleFiles()
+        canOpenWorkspace: window.controller.projects.writable && !window.controller.previewMode && !!window.controller.currentProjectId
+        onOpenWorkspaceRequested: filePanel.chooseWorkspace()
         onMenuRequested: chatMenu.popup(titleBar, Math.max(0, titleBar.width - filesWidth - 220), titleBar.height)
     }
     Design.LegacyPanelLayout { id: layoutSettings }
+    Design.EmptyWorkspacePanelPolicy {
+        id: emptyWorkspacePanel
+        hasWorkspace: !!workspaceController.rootPath
+        customized: dock.customized
+        intent: dock.fileVisibilityIntent
+    }
     function layoutScope() {
         return controller.previewMode ? "preview" : controller.currentWorkspaceId ? "workspace/" + controller.currentWorkspaceId : "project/" + controller.currentProjectId
     }
@@ -162,7 +170,6 @@ Design.WorkbenchWindow {
             b:{axis:1,fraction:1-files/(width-nav),a:{tabs:["chat"],active:"chat"},b:{tabs:["files","browser"],active:"files"}}}
     }
     function revealFiles() {
-        if (dock.suppressed.includes("files")) dock.customized = true
         dock.showPanel("files")
     }
     function toggleFiles() {
@@ -248,7 +255,8 @@ Design.WorkbenchWindow {
             minimumSizes: ({"navigation":[200,120],"chat":[360,240],"files":[260,160],"browser":[290,160]})
             optionalTabs: ({"browser":"files"})
             initialHidden: ["browser"].concat(layoutSettings.sidebarShown ? [] : ["navigation"]).concat(layoutSettings.filesShown ? [] : ["files"])
-            suppressed: !customized && window.width < 1100 ? ["files"] : []
+            // 空目录的上下文策略与窄窗口策略合并，不覆盖已保存的面板树和显式预设。
+            suppressed: emptyWorkspacePanel.suppressed || (!customized && window.width < 1100 && emptyWorkspacePanel.intent !== 1) ? ["files"] : []
             makeDefault: window.defaultPanels
             Design.DockPanel {
                 id: navSlot; host: dock; panelId: "navigation"
