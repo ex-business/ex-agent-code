@@ -20,6 +20,7 @@ Rectangle {
     color: Design.Theme.tokens.rail
     ColumnLayout {
         anchors.fill: parent; anchors.topMargin: 10; anchors.bottomMargin: 10; spacing: 5
+        Design.BrandMark { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 36; Layout.preferredHeight: 36; Layout.bottomMargin: 4 }
         Design.NavigationRailButton { Layout.alignment: Qt.AlignHCenter; caption: Design.UiText.get("项目"); iconName: "folder"; hint: Design.UiText.get("项目工作台"); checked: root.activeSection === 0; onClicked: root.projectRequested() }
         Design.NavigationRailButton { Layout.alignment: Qt.AlignHCenter; caption: Design.UiText.get("搜索"); iconName: "search"; hint: Design.UiText.get("快速跳转项目资源"); onClicked: root.jumpRequested() }
         Rectangle { Layout.alignment: Qt.AlignHCenter; implicitWidth: 26; implicitHeight: 1; color: Design.Theme.border; Layout.topMargin: 4; Layout.bottomMargin: 4 }

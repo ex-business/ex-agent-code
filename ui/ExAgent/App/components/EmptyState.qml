@@ -13,12 +13,11 @@ Item {
         anchors.centerIn: parent
         width: Math.max(0, Math.min(parent.width - 32, 560))
         spacing: root.compact ? 4 : 14
-        Rectangle {
+        Design.BrandMark {
             visible: !root.compact
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 48; implicitHeight: 48; radius: 14
-            color: Design.Theme.surface
-            Text { anchors.centerIn: parent; text: "ex"; color: Design.Theme.text; font.pixelSize: 23; font.weight: Font.DemiBold; font.letterSpacing: -1 }
+            Layout.preferredWidth: 64
+            Layout.preferredHeight: 64
         }
         Text {
             Layout.alignment: Qt.AlignHCenter

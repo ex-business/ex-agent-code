@@ -34,10 +34,10 @@ Rectangle {
             onContextMenuRequested: (x,y) => { actions.x=x; actions.y=y; actions.open() }
             Design.ContextMenu {
                 id: actions
-                Design.ContextMenuItem { text: "复制选中内容"; onTriggered: surface.copySelection() }
+                Design.ContextMenuItem { iconName: "copy"; text: "复制选中内容"; onTriggered: surface.copySelection() }
                 Design.ContextMenuItem { text: "粘贴"; onTriggered: surface.pasteClipboard() }
                 Design.ContextMenuItem { text: "打开链接"; visible: !!surface.contextLink; onTriggered: surface.openLink() }
-                Design.ContextMenuItem { text: "复制链接"; visible: !!surface.contextLink; onTriggered: surface.copyLink() }
+                Design.ContextMenuItem { iconName: "copy"; text: "复制链接"; visible: !!surface.contextLink; onTriggered: surface.copyLink() }
             }
             onPasteRejected: reason => pasteNotice.show(reason)
         }
@@ -69,7 +69,7 @@ Rectangle {
         Design.ContextMenuItem { text: "行首 · Ctrl+A"; onTriggered: { surface.sendControl(3); surface.forceActiveFocus() } }
         Design.ContextMenuItem { text: "行尾 · Ctrl+E"; onTriggered: { surface.sendControl(4); surface.forceActiveFocus() } }
     }
-        Design.ContextMenuItem { text: "终端设置…"; onTriggered: settings.open() }
+        Design.ContextMenuItem { iconName: "settings"; text: "终端设置…"; onTriggered: settings.open() }
     }
     TerminalHistoryDialog { id: history; backend: root.backend; terminalId: root.terminalId; parent: Overlay.overlay }
 }

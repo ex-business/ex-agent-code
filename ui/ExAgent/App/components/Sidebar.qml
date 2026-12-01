@@ -114,8 +114,8 @@ Rectangle {
             Design.IconButton { iconName: "plus"; tooltip: Design.UiText.get("新建项目"); enabled: root.controller.projects.writable; onClicked: projectMenu.popup()
                 Design.ContextMenu {
                     id: projectMenu
-                    Design.ContextMenuItem { text: "新建项目"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : "Ctrl+N"; onTriggered: createDialog.open() }
-                    Design.ContextMenuItem { text: "导入多仓库项目组"; enabled: !!root.controller.projectGroups; onTriggered: importGroup.open() }
+                    Design.ContextMenuItem { iconName: "plus"; text: "新建项目"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : "Ctrl+N"; onTriggered: createDialog.open() }
+                    Design.ContextMenuItem { iconName: "download"; text: "导入多仓库项目组"; enabled: !!root.controller.projectGroups; onTriggered: importGroup.open() }
                 }
             }
             Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("筛选项目资源"); onClicked: root.showSearch() }

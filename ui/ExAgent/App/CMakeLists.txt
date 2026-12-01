@@ -3,6 +3,7 @@ qt_add_qml_module(ex_agent_workbench
     STATIC
     URI ExAgent.App
     VERSION 1.0
+    RESOURCES assets/pini.png
     QML_FILES
         components/SharingLifecycleSection.qml
         components/MobileAccessDialog.qml
@@ -30,7 +31,7 @@ qt_add_qml_module(ex_agent_workbench
         components/blocks/TextBlockRenderer.qml components/blocks/CodeBlockRenderer.qml
         components/blocks/ChartBlockRenderer.qml components/blocks/ImageBlockRenderer.qml
         components/blocks/ImageSequenceRenderer.qml components/blocks/UnknownBlockRenderer.qml
-        components/Icon.qml components/IconButton.qml
+        components/BrandMark.qml components/Icon.qml components/IconButton.qml
         components/ContextMenu.qml components/ContextMenuItem.qml
         components/ProjectGroupManageDialog.qml components/ProjectGroupDialog.qml components/FolderWorkspaceDialog.qml components/Sidebar.qml components/SidebarModeButton.qml components/ProjectTreeRow.qml components/ProjectWorkbench.qml components/ProjectEntryCard.qml components/AgentApprovalDialog.qml components/WorkspaceActivityDialog.qml components/GlobalNavigation.qml components/browser/WorkspaceBrowser.qml components/browser/BrowserPages.qml components/browser/DesignPicker.qml components/JumpTargets.js components/QuickOpenDialog.qml components/NotificationInbox.qml components/NativeAgentSettings.qml components/AccountProfilesDialog.qml components/AgentSettings.qml components/ConversationTransferDialog.qml components/Composer.qml
         components/ExecutionIndicator.qml components/ComposerToolbar.qml components/MessageActions.qml

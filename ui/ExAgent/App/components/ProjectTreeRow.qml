@@ -88,7 +88,7 @@ Rectangle {
                 Design.ContextMenuItem { text: Design.UiText.get("在此新建项目会话"); iconName: "new"; onTriggered: root.newChat() }
                 Design.ContextMenuItem { visible: root.project && !root.projectGroup; height: visible ? implicitHeight : 0; text: "添加工作区…"; iconName: "folder"; onTriggered: root.bindFolder() }
                 Design.ContextMenuItem { visible: root.project && (root.projectGroup || !!root.entry.detachedFolders); height: visible ? implicitHeight : 0; text: "文件夹工作区…"; iconName: "folder"; onTriggered: root.folderWorkspace() }
-                Design.ContextMenuItem { visible: root.projectGroup; height: visible ? implicitHeight : 0; text: "管理项目组…"; onTriggered: root.manageGroup() }
+                Design.ContextMenuItem { iconName: "settings"; visible: root.projectGroup; height: visible ? implicitHeight : 0; text: "管理项目组…"; onTriggered: root.manageGroup() }
                 Instantiator {
                     model: root.group && !root.projectGroup && !root.folderWorkspaceRow && !root.entry.retainedOnly ? root.providers : []
                     delegate: Design.ContextMenuItem {

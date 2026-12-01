@@ -37,12 +37,12 @@ RowLayout {
     DialogAction { visible: !root.compact; text: Design.UiText.get("语言服务"); enabled: !!root.service; onClicked: root.settings() }
     Design.ContextMenu {
         id: actions
-        Design.ContextMenuItem { enabled: false; text: Design.UiText.get(root.service && root.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
+        Design.ContextMenuItem { iconName: "code"; enabled: false; text: Design.UiText.get(root.service && root.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
         Design.ContextMenuItem { text: Design.UiText.get("补全"); enabled: !!root.service && root.service.state === 2; onTriggered: root.completion() }
         Design.ContextMenuItem { text: Design.UiText.get("转到定义"); enabled: !!root.service && root.service.state === 2; onTriggered: root.definition() }
-        Design.ContextMenuItem { text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onTriggered: root.rename() }
+        Design.ContextMenuItem { iconName: "edit"; text: Design.UiText.get("重命名"); enabled: !!root.service && root.service.state === 2; onTriggered: root.rename() }
         Design.ContextMenuItem { text: Design.UiText.get("诊断") + (root.service ? " " + root.service.diagnostics.length : ""); enabled: !!root.service && root.service.diagnostics.length > 0; onTriggered: diagnosticsPopup.open() }
-        Design.ContextMenuItem { text: Design.UiText.get("语言服务设置"); enabled: !!root.service; onTriggered: root.settings() }
+        Design.ContextMenuItem { iconName: "code"; text: Design.UiText.get("语言服务设置"); enabled: !!root.service; onTriggered: root.settings() }
     }
     Connections {
         target: root.service

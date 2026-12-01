@@ -86,17 +86,17 @@ ColumnLayout {
         id: notebookMenu
         Design.ContextMenuItem { text:Design.UiText.get("新增代码单元格");enabled:!!root.notebook && root.notebook.editable;onTriggered:root.notebook.appendCell(1) }
         Design.ContextMenuItem { text:Design.UiText.get("新增Markdown单元格");enabled:!!root.notebook && root.notebook.editable;onTriggered:root.notebook.appendCell(2) }
-        Design.ContextMenuItem { text:Design.UiText.get("重启内核…");enabled:!!root.kernel && root.kernel.state===2;onTriggered:{restartConfirm.targetKernel=root.kernel;restartConfirm.open()} }
+        Design.ContextMenuItem { iconName: "refresh"; text:Design.UiText.get("重启内核…");enabled:!!root.kernel && root.kernel.state===2;onTriggered:{restartConfirm.targetKernel=root.kernel;restartConfirm.open()} }
         Design.ContextMenuItem { text:Design.UiText.get("停止内核");enabled:!!root.kernel && root.kernel.state!==0 && root.kernel.state!==4;onTriggered:root.kernel.shutdown() }
-        Design.ContextMenuItem { text:Design.UiText.get("复制本次运行输出");enabled:!!root.notebook;onTriggered:root.controller.copyText(root.notebook.outputJson()) }
+        Design.ContextMenuItem { iconName: "copy"; text:Design.UiText.get("复制本次运行输出");enabled:!!root.notebook;onTriggered:root.controller.copyText(root.notebook.outputJson()) }
     }
     Design.ContextMenu {
         id:cellMenu
-        Design.ContextMenuItem { text:Design.UiText.get("复制");onTriggered:if(root.notebook)root.controller.copyText(root.notebook.cellSource(root.menuCell)) }
+        Design.ContextMenuItem { iconName: "copy"; text:Design.UiText.get("复制");onTriggered:if(root.notebook)root.controller.copyText(root.notebook.cellSource(root.menuCell)) }
         Design.ContextMenuItem { text:Design.UiText.get("上移");enabled:!!root.notebook && root.notebook.editable && root.menuCell>0;onTriggered:root.notebook.moveCell(root.menuCell,-1) }
         Design.ContextMenuItem { text:Design.UiText.get("下移");enabled:!!root.notebook && root.notebook.editable && root.menuCell+1<root.notebook.cellCount;onTriggered:root.notebook.moveCell(root.menuCell,1) }
         Design.ContextMenuItem { text:Design.UiText.get("清空输出");enabled:!!root.notebook && root.notebook.editable && root.notebook.cellKind(root.menuCell)===1;onTriggered:root.notebook.clearOutputs(root.menuCell) }
-        Design.ContextMenuItem { text:Design.UiText.get("删除单元格…");destructive:true;enabled:!!root.notebook && root.notebook.editable;onTriggered:{removeConfirm.targetNotebook=root.notebook;removeConfirm.version=root.notebook.revision;removeConfirm.cell=root.menuCell;removeConfirm.open()} }
+        Design.ContextMenuItem { iconName: "trash"; text:Design.UiText.get("删除单元格…");destructive:true;enabled:!!root.notebook && root.notebook.editable;onTriggered:{removeConfirm.targetNotebook=root.notebook;removeConfirm.version=root.notebook.revision;removeConfirm.cell=root.menuCell;removeConfirm.open()} }
     }
     // 弹框不参与正文布局，弹出时统一以Overlay为视觉父项。
     Item {

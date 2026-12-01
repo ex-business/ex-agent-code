@@ -77,15 +77,15 @@ ColumnLayout {
     function showCodeActions(anchor) { actionAnchor = anchor; editorActions.popup(anchor, 0, anchor.height) }
     Design.ContextMenu {
         id: editorActions
-        Design.ContextMenuItem { enabled: false; visible: root.showLanguageTools; text: Design.UiText.get(languageTools.service && languageTools.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
-        Design.ContextMenuItem { text: Design.UiText.get("保存"); shortcutLabel: Qt.platform.os === "osx" ? "⌘S" : "Ctrl+S"; enabled: !!root.document && root.document.editable; onTriggered: { root.document.save(); root.focusEditor() } }
+        Design.ContextMenuItem { iconName: "code"; enabled: false; visible: root.showLanguageTools; text: Design.UiText.get(languageTools.service && languageTools.service.state === 2 ? "语言服务已连接" : "语言服务未连接，请先配置连接") }
+        Design.ContextMenuItem { iconName: "save"; text: Design.UiText.get("保存"); shortcutLabel: Qt.platform.os === "osx" ? "⌘S" : "Ctrl+S"; enabled: !!root.document && root.document.editable; onTriggered: { root.document.save(); root.focusEditor() } }
         Design.ContextMenuItem { text: Design.UiText.get("撤销"); enabled: !!root.document && root.document.undoAvailable; onTriggered: root.document.largeFile ? root.document.undo() : editor.undo() }
         Design.ContextMenuItem { text: Design.UiText.get("重做"); enabled: !!root.document && root.document.redoAvailable; onTriggered: root.document.largeFile ? root.document.redo() : editor.redo() }
         Design.ContextMenuItem { text: Design.UiText.get("补全"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.completion() }
         Design.ContextMenuItem { text: Design.UiText.get("转到定义"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.definition() }
-        Design.ContextMenuItem { text: Design.UiText.get("重命名"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.rename() }
+        Design.ContextMenuItem { iconName: "edit"; text: Design.UiText.get("重命名"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.state === 2; onTriggered: languageTools.rename() }
         Design.ContextMenuItem { text: Design.UiText.get("诊断"); visible: root.showLanguageTools; enabled: !!languageTools.service && languageTools.service.diagnostics.length > 0; onTriggered: languageTools.showDiagnostics() }
-        Design.ContextMenuItem { text: Design.UiText.get("语言服务设置"); visible: root.showLanguageTools; enabled: !!languageTools.service; onTriggered: languageTools.settings() }
+        Design.ContextMenuItem { iconName: "code"; text: Design.UiText.get("语言服务设置"); visible: root.showLanguageTools; enabled: !!languageTools.service; onTriggered: languageTools.settings() }
     }
     Label { visible: !!root.document && !!root.document.error; text: root.document ? Design.UiText.get(root.document.error) : ""; textFormat: Text.PlainText; color: Design.Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12 }
     RowLayout {

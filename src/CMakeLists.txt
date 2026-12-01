@@ -233,7 +233,8 @@ if(APPLE)
     target_link_libraries(ex-agent-code PRIVATE "-framework AppKit" "-framework QuartzCore")
 endif()
 set_target_properties(ex-agent-code PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "Ex-pini"
+    MACOSX_BUNDLE_BUNDLE_NAME "Pini Agent"
+    MACOSX_BUNDLE_ICON_FILE "pini.icns"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.exbusiness.agentcode"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
@@ -252,4 +253,11 @@ target_link_libraries(ex_agent_chat PRIVATE ical)
 
 if(WIN32)
  target_link_libraries(ex_agent_chat PRIVATE psapi)
+endif()
+
+# macOS 从 bundle 资源读取品牌图标；保持既有 bundle 标识和数据目录兼容。
+if(APPLE)
+    set(pini_icon "${CMAKE_SOURCE_DIR}/ui/ExAgent/App/assets/pini.icns")
+    set_source_files_properties(${pini_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(ex-agent-code PRIVATE ${pini_icon})
 endif()

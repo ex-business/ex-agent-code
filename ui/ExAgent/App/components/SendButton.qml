@@ -23,10 +23,11 @@ Item {
     Accessible.onPressAction: if (enabled) triggered()
     Rectangle { anchors.fill: parent; radius: width / 2; color: Design.Theme.accent }
     Design.Icon { x: 6; y: 6; width: 18; height: 18; name: "arrow"; visible: !root.running; color: Design.Theme.onAccent }
-    Rectangle {
+    Design.Icon {
         anchors.centerIn: parent
         visible: root.running
-        width: 10; height: 10; radius: 2
+        width: 16; height: 16
+        name: "stop"
         color: Design.Theme.onAccent
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.triggered() }

@@ -31,7 +31,7 @@ Run::Run(QJsonObject spec, QObject *parent)
         request("initialize",
             { { "clientInfo",
                 QJsonObject {
-                    { "name", "ex_agent_code" }, { "title", "Ex-pini" }, { "version", "0.1" } } } });
+                    { "name", "ex_agent_code" }, { "title", "Pini Agent" }, { "version", "0.1" } } } });
     });
 }
 void Run::report(int status)

@@ -24,7 +24,7 @@ Design.ContextMenu {
                 onTriggered: root.controller.loadResourceConversation(modelData.id)
             }
         }
-        Design.ContextMenuItem { text: Design.UiText.get("复制本地会话文件路径"); onTriggered: root.controller.copyText(root.controller.storagePath) }
+        Design.ContextMenuItem { iconName: "copy"; text: Design.UiText.get("复制本地会话文件路径"); onTriggered: root.controller.copyText(root.controller.storagePath) }
     }
     Design.ContextMenuItem {
         text: Design.UiText.get("运行后台通信任务"); iconName: "terminal"

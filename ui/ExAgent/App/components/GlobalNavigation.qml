@@ -46,7 +46,7 @@ Item {
     NotificationCenter {
         id: notices
         managesBadge: hub.chat.projects.writable
-        desktopBody: Design.UiText.get("打开 Ex-pini 查看活动")
+        desktopBody: Design.UiText.get("打开 Pini Agent 查看活动")
         onActivated: id => {
             if (guard.blocked(inbox)) return
             hub.showInbox()
