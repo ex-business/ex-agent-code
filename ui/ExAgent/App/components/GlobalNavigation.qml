@@ -31,7 +31,7 @@ Item {
             } else {
                 if (!chat.projects.rows.some(r=>r.kind === (row.workspace ? 2 : 1) &&
                         r.project === row.project && r.workspace === row.workspace)) return false
-                chat.openGroup(row.project,row.workspace)
+                chat.openProject(row.project,row.workspace)
             }
             hub.revealChat()
             const request=chat.agent.approval

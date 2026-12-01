@@ -98,13 +98,13 @@ ChatController::ChatController(QObject *parent)
     connect(&m_transfer, &ConversationTransfer::failure, this, &ChatController::setError);
     connect(&m_transfer, &ConversationTransfer::published, this, [this](const QString &selected) {
         emit conversationProjectionReset(selected);
-        if (!m_preview) selectSession(selected);
-        else {
+        if (!m_preview && m_current >= 0) selectSession(selected);
+        else if (m_preview) {
             // 异步复制期间用户已进入只读历史。新会话插入首位后重新定位后台会话下标。
             for (int i = 0; i < m_sessions.size(); ++i)
                 if (m_sessions[i].id == selected) { m_current = i; break; }
             refreshSessions();
-        }
+        } else refreshSessions();
     });
     QString error;
     m_sessions = m_repository.load(m_projects.catalog, &error);
@@ -149,8 +149,18 @@ ChatController::ChatController(QObject *parent)
         setError(error);
         return false;
     };
-    connect(&m_projects, &ProjectNavigator::catalogChanged, this, [this] { refreshSessions(); emit workspaceChanged(); });
-    connect(&m_projects, &ProjectNavigator::openGroup, this, &ChatController::openGroup);
+    connect(&m_projects, &ProjectNavigator::catalogChanged, this, [this] {
+        // 删除空项目组或解绑工作树后，项目工作台不能继续持有已失效的导航目标。
+        if (!m_preview && m_current < 0) {
+            const auto project = m_projects.catalog.find(currentProjectId());
+            if (!project) { openProject(ProjectCatalog::inboxId()); return; }
+            if (!currentWorkspaceId().isEmpty() && !m_projects.catalog.workspace(project->id, currentWorkspaceId())) {
+                openProject(project->id); return;
+            }
+        }
+        refreshSessions(); emit workspaceChanged();
+    });
+    connect(&m_projects, &ProjectNavigator::openGroup, this, &ChatController::openProject);
     connect(&m_projects, &ProjectNavigator::failure, this, &ChatController::setError);
     // 仅持有仓库写锁的宿主执行重启恢复；只读窗口看到的任务可能仍由另一实例运行。
     if (m_storageWritable) {
@@ -177,20 +187,18 @@ ChatController::ChatController(QObject *parent)
     const auto previousResource = m_projects.catalog.selectedResource;
     const bool firstOpen = m_sessions.isEmpty();
     const bool developerMode = QSettings().value("Workbench/developerMode", 0).toInt() == 1;
-    if (firstOpen) newSession();
-    else {
-        auto selected = m_projects.catalog.selectedSession;
-        const auto ordinary = [](const ChatSession &session) { return !session.history.value("resourceId").toString().startsWith("demo-") && session.projectId != "history.section.examples"; };
-        if (!developerMode) {
-            const auto saved = std::find_if(m_sessions.begin(), m_sessions.end(), [&](const auto &session) { return session.id == selected && ordinary(session); });
-            if (saved == m_sessions.end()) {
-                const auto next = std::find_if(m_sessions.begin(), m_sessions.end(), ordinary);
-                selected = next == m_sessions.end() ? QString() : next->id;
-            }
-        }
-        if (!selected.isEmpty()) selectSession(selected);
-        if (m_current < 0) { if (developerMode) selectSession(m_sessions.first().id); else newSession(); }
+    // 项目与会话独立恢复：旧索引可从上次会话推导项目，但进入项目不创建聊天。
+    auto project = m_projects.catalog.selectedProject;
+    auto workspace = m_projects.catalog.selectedWorkspace;
+    const auto ordinary = [](const ChatSession &session) { return !session.history.value("resourceId").toString().startsWith("demo-") && session.projectId != "history.section.examples"; };
+    if (!m_projects.catalog.find(project) || (!developerMode && project == "history.section.examples")) {
+        auto next = std::find_if(m_sessions.begin(), m_sessions.end(), [&](const auto &session) { return session.id == m_projects.catalog.selectedSession && (developerMode || ordinary(session)); });
+        if (next == m_sessions.end()) next = std::find_if(m_sessions.begin(), m_sessions.end(), [&](const auto &session) { return developerMode || ordinary(session); });
+        project = next == m_sessions.end() ? ProjectCatalog::inboxId() : next->projectId;
+        workspace = next == m_sessions.end() ? QString{} : next->workspaceId;
     }
+    if (!m_projects.catalog.workspace(project, workspace)) workspace.clear();
+    openProject(project, workspace);
     // 默认不恢复只读展示页；关闭开发者模式不会删除历史资源。
     if (developerMode && !previousResource.isEmpty()) loadResourceConversation(previousResource);
     else if (developerMode && firstOpen) {
@@ -352,10 +360,30 @@ QString ChatController::projectName() const
 
 QString ChatController::workspacePath() const
 {
-    if (m_current < 0 || m_preview) return {};
-    const auto &session = m_sessions[m_current];
-    const auto *workspace = m_projects.catalog.workspace(session.projectId, session.workspaceId);
+    if (m_preview) return {};
+    const auto *workspace = m_projects.catalog.workspace(currentProjectId(), currentWorkspaceId());
     return workspace ? workspace->path : QString{};
+}
+
+void ChatController::openProject(const QString &project, const QString &workspace)
+{
+    if (!m_projects.catalog.find(project) || (!workspace.isEmpty() && !m_projects.catalog.workspace(project, workspace))) {
+        setError(QStringLiteral("项目或工作区不存在。")); return;
+    }
+    // 先保留活动会话再解除界面选择；Agent按会话继续运行，不取消或重放后台回合。
+    m_current = -1;
+    m_preview = false;
+    m_previewDraft.clear();
+    m_projects.catalog.selectedProject = project;
+    m_projects.catalog.selectedWorkspace = workspace;
+    m_projects.catalog.selectedResource.clear();
+    m_messages.setContentContext({}, &m_blocks);
+    m_messages.replace({});
+    refreshSessions();
+    emit sessionChanged();
+    emit backgroundTaskChanged();
+    emit draftChanged();
+    m_saveTimer.start();
 }
 
 void ChatController::openGroup(const QString &project, const QString &workspace)
@@ -389,7 +417,7 @@ void ChatController::newSession()
     if (m_current >= 0 && !m_preview) {
         const auto session = m_sessions.at(m_current);
         newGroupSession(session.projectId, session.workspaceId);
-    } else newGroupSession(ProjectCatalog::inboxId(), {});
+    } else newGroupSession(currentProjectId().isEmpty() ? ProjectCatalog::inboxId() : currentProjectId(), currentWorkspaceId());
 }
 
 void ChatController::newGroupSession(const QString &project, const QString &workspace)
@@ -403,6 +431,8 @@ void ChatController::newGroupSession(const QString &project, const QString &work
     session.title = QStringLiteral("新聊天");
     m_sessions.prepend(session);
     m_current = 0;
+    m_projects.catalog.selectedProject = project;
+    m_projects.catalog.selectedWorkspace = workspace;
     m_projects.catalog.selectedSession = session.id;
     m_projects.catalog.selectedResource.clear();
     m_preview = false;
@@ -420,6 +450,8 @@ void ChatController::selectSession(const QString &id)
     for (int i = 0; i < m_sessions.size(); ++i) {
         if (m_sessions[i].id != id) continue;
         m_current = i;
+        m_projects.catalog.selectedProject = m_sessions[i].projectId;
+        m_projects.catalog.selectedWorkspace = m_sessions[i].workspaceId;
         m_projects.catalog.selectedSession = id;
         m_projects.catalog.selectedResource.clear();
         m_saveTimer.start();
@@ -438,7 +470,7 @@ bool ChatController::sendMessage()
 {
     const auto text = draft().trimmed();
     if (!m_storageWritable) { setError(QStringLiteral("项目目录只读，无法保存消息。")); return false; }
-    if (m_current < 0 || text.isEmpty()) return false;
+    if ((!m_preview && m_current < 0) || text.isEmpty()) return false;
     if (!m_preview && !m_agent.nativeAvailable() && !m_sessions[m_current].history.value("terminalSource").toMap().isEmpty()) {
         setError(QStringLiteral("此会话请在终端续接并输入；草稿已保留，尚未发送给Agent。"));return false;
     }

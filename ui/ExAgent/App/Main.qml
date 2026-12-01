@@ -138,9 +138,10 @@ Design.WorkbenchWindow {
         id: titleBar
         windowHandle: window
         workspace: workspaceController
-        sessionTitle: window.diagnosticLabel ? window.diagnosticLabel + " · " + window.controller.sessionTitle : [window.controller.projectName, window.controller.workspacePath.split("/").pop(), window.controller.sessionTitle].filter(Boolean).join("  ›  ")
+        sessionTitle: window.diagnosticLabel ? window.diagnosticLabel + " · " + window.controller.sessionTitle : [window.controller.projectName, window.controller.workspacePath.split("/").pop(), window.controller.currentSessionId || window.controller.previewMode ? window.controller.sessionTitle : Design.UiText.get("项目工作台")].filter(Boolean).join("  ›  ")
         navigationWidth: dock.customized ? 155 : 50 + (navSlot.visible ? navSlot.width + 7 : 0)
         filesWidth: !dock.customized && fileSlot.visible ? fileSlot.width + 7 : 0
+        conversationVisible: !!window.controller.currentSessionId || window.controller.previewMode
         arranging: dock.arranging
         onArrangeRequested: { if (dock.arranging) dock.arranging = false; else settingsPage.begin(1) }
         onMoveRequested: dock.chooseMove()
@@ -272,6 +273,7 @@ Design.WorkbenchWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
+                    Design.DialogAction { visible: !!window.controller.currentSessionId && !window.controller.previewMode; text: Design.UiText.get("返回项目工作台"); onClicked: window.controller.openProject(window.controller.currentProjectId, window.controller.currentWorkspaceId) }
                     Design.BotSessionBar { Layout.fillWidth: true; controller: window.controller; onManageRequested: botDialog.begin() }
                     Rectangle {
                         visible: window.controller.errorMessage.length > 0
@@ -292,18 +294,28 @@ Design.WorkbenchWindow {
                         Layout.fillHeight: true
                         Design.EmptyState {
                             anchors.fill: parent
-                            visible: window.controller.messages.count === 0
+                            visible: (!!window.controller.currentSessionId || window.controller.previewMode) && window.controller.messages.count === 0
                             onPromptSelected: (prompt) => composer.setPrompt(prompt)
                             onPreviewRequested: window.controller.showPreview()
                         }
                         Design.ChatScrollView {
                             id: transcript
+                            visible: !!window.controller.currentSessionId || window.controller.previewMode
                             anchors.fill: parent
                             controller: window.controller
                             onFileRequested: (path) => { window.revealFiles(); workspaceController.open(path) }
                             onImageRequested: (image) => imagePreview.openImage(image)
                         }
+                        Design.ProjectWorkbench {
+                            anchors.fill: parent
+                            visible: !window.controller.currentSessionId && !window.controller.previewMode
+                            controller: window.controller
+                            onFilesRequested: window.revealFiles()
+                            onNewProjectRequested: sidebar.createProject()
+                            onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, 0, anchor.height)
+                        }
                         Design.ChatOverview {
+                            visible: !!window.controller.currentSessionId || window.controller.previewMode
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
@@ -351,6 +363,7 @@ Design.WorkbenchWindow {
                         onFileRequested: (path) => { window.revealFiles(); workspaceController.open(path) }
                     }
                     Design.Composer {
+                        visible: !!window.controller.currentSessionId || window.controller.previewMode
                         onApprovalRequested: agentApproval.present(window.controller.agent.approval.token || "")
                         id: composer
                         Layout.fillWidth: true

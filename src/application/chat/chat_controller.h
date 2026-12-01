@@ -92,8 +92,8 @@ public:
     ConversationTransfer *transfer() { return &m_transfer; }
     ProjectNavigator *projects() { return &m_projects; }
     QString projectName() const;
-    QString currentProjectId() const { return !m_preview && m_current >= 0 ? m_sessions[m_current].projectId : QString{}; }
-    QString currentWorkspaceId() const { return !m_preview && m_current >= 0 ? m_sessions[m_current].workspaceId : QString{}; }
+    QString currentProjectId() const { return m_preview ? QString{} : m_current >= 0 ? m_sessions[m_current].projectId : m_projects.catalog.selectedProject; }
+    QString currentWorkspaceId() const { return m_preview ? QString{} : m_current >= 0 ? m_sessions[m_current].workspaceId : m_projects.catalog.selectedWorkspace; }
     QString workspacePath() const;
     QVariantList reviewNotes() const;
     Q_INVOKABLE QVariantMap reviewOrigin(const QVariantMap &anchor) const;
@@ -104,6 +104,7 @@ public:
     Q_INVOKABLE void importTerminalConversation(const QVariantMap &source);
     Q_INVOKABLE void newGroupSession(const QString &project, const QString &workspace);
     Q_INVOKABLE bool linkWorkspaceTask(const QString &project, const QString &workspace, const QString &url);
+    Q_INVOKABLE void openProject(const QString &project, const QString &workspace = {});
     Q_INVOKABLE void openGroup(const QString &project, const QString &workspace);
     Q_INVOKABLE bool moveToGroup(const QString &project, const QString &workspace);
     QString sessionTitle() const;

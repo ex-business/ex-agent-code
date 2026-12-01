@@ -119,7 +119,11 @@ void registerCore(Host &host)
     host.add("projects.create", {"name"}, [&chat](const QJsonObject &p, QString *error) {
         const auto name = p["name"].toString().trimmed();
         if (name.isEmpty() || name.size() > 120) { *error = QStringLiteral("项目名称必须为 1 至 120 个字符。"); return QJsonObject{}; }
-        if (!applyAndSave(chat, [&] { chat.projects()->createProject(name); }, error)) return QJsonObject{};
+        if (!applyAndSave(chat, [&] {
+            chat.projects()->createProject(name);
+            // 兼容既有自动化调用；图形界面创建项目不再隐式创建聊天。
+            if (error->isEmpty()) chat.newGroupSession(chat.currentProjectId(), {});
+        }, error)) return QJsonObject{};
         return QJsonObject{{"id", chat.currentProjectId()}, {"session", chat.currentSessionId()}};
     });
     host.add("workspaces.bind", {"project", "path"}, [&chat](const QJsonObject &p, QString *error) {
@@ -127,8 +131,20 @@ void registerCore(Host &host)
             || !QFileInfo(p["path"].toString()).isDir()) {
             *error = QStringLiteral("项目或工作区路径无效。"); return QJsonObject{};
         }
-        if (!applyAndSave(chat, [&] { chat.projects()->bindWorkspace(p["project"].toString(), QUrl::fromLocalFile(p["path"].toString())); }, error)) return QJsonObject{};
+        if (!applyAndSave(chat, [&] {
+            chat.projects()->bindWorkspace(p["project"].toString(), QUrl::fromLocalFile(p["path"].toString()));
+            if (error->isEmpty()) chat.openGroup(chat.currentProjectId(), chat.currentWorkspaceId());
+        }, error)) return QJsonObject{};
         return QJsonObject{{"id", chat.currentWorkspaceId()}, {"session", chat.currentSessionId()}};
+    });
+    host.add("projects.open", {"project", "workspace"}, [&chat](const QJsonObject &p, QString *error) {
+        const auto project = p["project"].toString(), workspace = p["workspace"].toString();
+        if (!chat.projects()->catalog.find(project) || (!workspace.isEmpty() && !chat.projects()->catalog.workspace(project, workspace))) {
+            *error = QStringLiteral("项目或工作区不存在。"); return QJsonObject{};
+        }
+        chat.openProject(project, workspace);
+        if (!chat.saveNow(error)) return QJsonObject{};
+        return QJsonObject{{"project",chat.currentProjectId()},{"workspace",chat.currentWorkspaceId()},{"session",chat.currentSessionId()}};
     });
     host.add("sessions.create", {"project", "workspace"}, [&chat](const QJsonObject &p, QString *error) {
         const auto project = p["project"].toString(), workspace = p["workspace"].toString();

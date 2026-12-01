@@ -46,7 +46,7 @@ WorkbenchDialog {
                         panel.error = r.ok ? "" : r.error; panel.reload()
                     }
                 }
-                DialogAction { text: Design.UiText.get("打开"); onClicked: { panel.chat.openGroup(panel.group, parent.modelData.workspace); panel.close() } }
+                DialogAction { text: Design.UiText.get("打开"); onClicked: { panel.chat.openProject(panel.group, parent.modelData.workspace); panel.close() } }
             }
         }
         Label { Layout.fillWidth: true; visible: !!panel.error; text: panel.error; wrapMode: Text.Wrap; color: Design.Theme.text; textFormat: Text.PlainText }
@@ -59,7 +59,7 @@ WorkbenchDialog {
             if(panel.detached){panel.close();return}
             const r = panel.chat.projectGroups.operate("create-folder", {group: panel.group, source: source.currentValue, name: name.text, task: task.text})
             if (!r.ok) panel.error = r.error
-            else { panel.chat.openGroup(panel.group, r.result.id); panel.close() }
+            else { panel.chat.openProject(panel.group, r.result.id); panel.close() }
         }
     }
 }

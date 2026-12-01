@@ -50,6 +50,7 @@ Rectangle {
                 || (item.kind === ProjectNavigator.ProjectRow && matches.has(item.project))
                 || (item.kind === ProjectNavigator.WorkspaceRow && matches.has(item.workspace))
                 || (item.kind === ProjectNavigator.UnboundRow && matches.has(item.navigationKey))
+            if (!resourceMode && item.kind !== ProjectNavigator.ProjectRow && item.project !== controller.currentProjectId) return false
             if (item.parentGroup && folded[item.parentGroup]) return false
             if (item.parentNavigationKey && folded[item.parentNavigationKey]) return false
             if (archived.has(item.workspace) && item.workspace !== controller.currentWorkspaceId) return false
@@ -62,6 +63,7 @@ Rectangle {
         next[key] = !next[key]
         folded = next
     }
+    function createProject() { createDialog.open() }
     function showSearch() { searchInput.visible = true; searchInput.forceActiveFocus() }
     color: Design.Theme.sidebar
     Design.ProjectGroupDialog { id: importGroup; chat: root.controller }
@@ -158,16 +160,15 @@ Rectangle {
                 canMove: !root.controller.previewMode && entry.project === root.controller.currentProjectId
                     && entry.workspace !== root.controller.currentWorkspaceId
                 selected: root.controller.previewMode ? !!entry.resource && entry.resource === root.controller.currentResourceId
-                    : !!entry.session && entry.session === root.controller.currentSessionId
+                    : entry.session ? entry.session === root.controller.currentSessionId : !root.controller.currentSessionId && entry.project === root.controller.currentProjectId && (root.controller.currentWorkspaceId ? entry.kind === ProjectNavigator.WorkspaceRow && entry.workspace === root.controller.currentWorkspaceId : entry.kind === ProjectNavigator.ProjectRow)
                 onToggled: root.toggle(key)
                 onOpened: {
                     if (entry.resource) root.controller.loadResourceConversation(entry.resource)
                     else if (library || entry.kind === ProjectNavigator.UnboundRow) root.toggle(key)
                     else if (entry.session) root.controller.selectSession(entry.session)
-                    else if (entry.organizationKind === 2 && entry.kind === ProjectNavigator.ProjectRow) groupFolders.present(entry.project)
                     else {
                         if (collapsed) root.toggle(key)
-                        root.controller.openGroup(entry.project, entry.workspace)
+                        root.controller.openProject(entry.project, entry.workspace)
                     }
                 }
                 onNewChat: { if (entry.organizationKind === 2 && entry.kind === ProjectNavigator.ProjectRow) { groupFolders.present(entry.project); return }; if (collapsed) root.toggle(key); root.controller.newGroupSession(entry.project, entry.workspace) }

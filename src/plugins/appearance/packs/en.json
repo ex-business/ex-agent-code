@@ -4,6 +4,20 @@
   "id": "en",
   "name": "English",
   "strings": {
+    "项目工作台": "Project workbench",
+    "先选择项目与工作树，再使用文件、任务、Agent 或会话。": "Choose a project and worktree first, then use files, tasks, agents or chats.",
+    "新建会话": "New chat",
+    "添加工作区目录": "Add workspace directory",
+    "浏览项目文件": "Browse project files",
+    "成员仓库": "Member repositories",
+    "进入项目工作台": "Open project workbench",
+    "还没有项目，先创建项目或添加工作区目录。": "No projects yet. Create a project or add a workspace directory.",
+    "任务与工作树": "Tasks and worktrees",
+    "暂无工作树；添加目录后可创建独立任务工作树。": "No worktrees yet. Add a directory to create isolated task worktrees.",
+    "未归档会话": "Unassigned chats",
+    "项目会话": "Project chats",
+    "此项目还没有会话，按需新建，不会自动生成聊天。": "No chats in this project yet. Create one when needed; none are generated automatically.",
+    "返回项目工作台": "Back to project workbench",
     "外观": "Appearance",
     "布局": "Layout",
     "编辑器": "Editor",
@@ -1129,6 +1143,11 @@
     "宿主已停止": "Host stopped",
     "宿主异常退出": "Host exited with an error",
     "宿主状态待核对": "Host status needs verification",
-    "请求已发送，请查询状态": "Request sent; check status"
+    "请求已发送，请查询状态": "Request sent; check status",
+    "显示更多会话": "Show more conversations",
+    "已清理": "Cleaned",
+    "当前工作树会话": "Worktree conversations",
+    "全部项目会话": "All project conversations",
+    "当前工作树还没有会话，可新建或查看全部项目会话。": "No conversations in this worktree. Create one or view all project conversations."
   }
 }

@@ -13,6 +13,7 @@ Rectangle {
     property real navigationWidth: 375
     property real filesWidth: 0
     property bool arranging: false
+    property bool conversationVisible: true
     signal arrangeRequested()
     signal resetRequested()
     signal moveRequested()
@@ -54,7 +55,7 @@ Rectangle {
             Design.IconButton { visible: root.arranging; iconName: "expand"; tooltip: Design.UiText.get("移动面板"); onClicked: root.moveRequested(); implicitWidth: 26 }
             Design.IconButton { visible: root.arranging; iconName: "refresh"; tooltip: Design.UiText.get("恢复默认布局"); onClicked: root.resetRequested(); implicitWidth: 26 }
             Design.IconButton { iconName: "sidebar"; tooltip: "显示或收起文件面板"; onClicked: root.filesRequested(); implicitWidth: 26 }
-            Design.IconButton { iconName: "dots"; tooltip: "聊天操作"; onClicked: root.menuRequested(); implicitWidth: 26 }
+            Design.IconButton { visible: root.conversationVisible; iconName: "dots"; tooltip: "聊天操作"; onClicked: root.menuRequested(); implicitWidth: 26 }
         }
         Design.WorkspaceTabs { visible: root.filesWidth > 0; Layout.preferredWidth: root.filesWidth; Layout.maximumWidth: root.filesWidth; Layout.fillWidth: false; Layout.fillHeight: true; workspace: root.workspace; windowHandle: root.windowHandle }
     }

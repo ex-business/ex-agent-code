@@ -144,7 +144,7 @@ Design.WorkbenchDialog {
         primaryEnabled: !!dialog.selected
         onPrimaryRequested: {
             const ws = dialog.selected.ws
-            dialog.chat.openGroup(ws.project,ws.workspace)
+            dialog.chat.openProject(ws.project,ws.workspace)
             if (dialog.chat.currentWorkspaceId === ws.workspace && !dialog.chat.previewMode) dialog.close()
             else dialog.notice = dialog.chat.errorMessage
         }

@@ -88,7 +88,7 @@ Control {
                         {title:"终端偏好与主题",detail:"Shell 与启动参数用于新终端；快速命令和 Ghostty／Warp 主题仍由终端模块管理。",module:4}
                     ] : root.category === 5 ? [
                         {title:"账号与用量",detail:"管理可用账号、模型和用量；当前回合不因切换设置而重放。",module:5,available:root.controller.projects.writable && !root.controller.previewMode && !root.controller.agent.terminalAgent},
-                        {title:"当前会话执行设置",detail:"只作用于当前会话；权限、模型和历史上下文沿用 Agent 模块的校验规则。",module:6,available:root.controller.projects.writable && !root.controller.previewMode && !root.controller.agent.busy}
+                        {title:"当前会话执行设置",detail:"只作用于当前会话；权限、模型和历史上下文沿用 Agent 模块的校验规则。",module:6,available:root.controller.projects.writable && !!root.controller.currentSessionId && !root.controller.previewMode && !root.controller.agent.busy}
                     ] : [
                         {title:"插件管理",detail:"安装、授权、配置与停用仍由插件宿主管理，不因打开设置扩大权限。",module:7,available:!!root.controller.plugins}
                     ]

@@ -105,6 +105,8 @@ QList<ChatSession> ProjectRepository::load(ProjectCatalog &catalog, QString *err
         }
         restored.selectedSession = root["selectedSession"].toString();
         restored.selectedResource = root["selectedResource"].toString();
+        restored.selectedProject = root["selectedProject"].toString();
+        restored.selectedWorkspace = root["selectedWorkspace"].toString();
         catalog = std::move(restored);
     }
     if (!writable && error->isEmpty()) *error = QStringLiteral("另一窗口正在使用项目目录，当前以只读方式打开。");
@@ -157,7 +159,8 @@ bool ProjectRepository::save(const ProjectCatalog &catalog, const QList<ChatSess
     }
     // 先完整写入会话，再发布索引。迁移中断后仍可从旧 sessions.json 重试。
     const auto bytes = QJsonDocument(QJsonObject{{"version", version}, {"projects", projects}, {"sessions", entries},
-        {"selectedSession", catalog.selectedSession}, {"selectedResource", catalog.selectedResource}}).toJson(QJsonDocument::Compact);
+        {"selectedSession", catalog.selectedSession}, {"selectedResource", catalog.selectedResource},
+        {"selectedProject", catalog.selectedProject}, {"selectedWorkspace", catalog.selectedWorkspace}}).toJson(QJsonDocument::Compact);
     if (m_savedIndex == bytes) return true;
     QSaveFile index(filePath());
     if (!index.open(QIODevice::WriteOnly)) { *error = QStringLiteral("无法写入项目索引。"); return false; }

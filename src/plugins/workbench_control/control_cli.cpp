@@ -21,7 +21,7 @@ int runCli(QStringList args)
     const auto method = args.isEmpty() ? QStringLiteral("help") : args.takeFirst();
     if (method == "help" || method == "--help") {
         std::puts("ex-agent-code control <method> [JSON | --stdin] [--json]\n"
-                  "  capabilities | projects.list | projects.create\n"
+                  "  capabilities | projects.list | projects.create | projects.open\n"
                   "  groups.scan | groups.scan-result | groups.cancel-scan | groups.import | groups.list | groups.create-folder | groups.archive | groups.restore | groups.remove-member | groups.delete\n"
                   "  workspaces.list | workspaces.bind | workspaces.checkpoint\n"
                   "  sessions.list | sessions.create | sessions.select | sessions.show | sessions.send | runs.show\n"

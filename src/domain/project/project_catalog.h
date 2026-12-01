@@ -45,6 +45,8 @@ struct ProjectCatalog {
   QList<Project> projects{{inboxId(), QStringLiteral("未归档"), {}}};
   QString selectedSession;
   QString selectedResource;
+  QString selectedProject;
+  QString selectedWorkspace;
   const Project *find(const QString &id) const;
   const WorkspaceBinding *workspace(const QString &projectId,
                                     const QString &id) const;
