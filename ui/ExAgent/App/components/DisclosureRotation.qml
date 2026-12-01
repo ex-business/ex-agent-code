@@ -9,5 +9,6 @@ Behavior {
         target: Design.InteractionMotion
         function onInterrupted() { if (rotationMotion.running) rotationMotion.complete() }
     }
-    NumberAnimation { id: rotationMotion; duration: Design.Theme.disclosureDuration; easing.type: Easing.OutCubic }
+    // 箭头旋转不参与布局，交由场景图推进；结束后才回写QML属性。
+    RotationAnimator { id: rotationMotion; duration: Design.Theme.disclosureDuration; easing.type: Easing.OutCubic }
 }

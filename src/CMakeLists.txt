@@ -167,6 +167,7 @@ qt_add_qml_module(ex_agent_chat
         presentation/code/syntax_highlighter.h presentation/code/syntax_highlighter.cpp
         presentation/text/text_selection_rules.h presentation/text/text_selection_rules.cpp
         presentation/text/rich_text_preparation.h presentation/text/rich_text_preparation.cpp
+        presentation/text/presentation_publish_queue.h presentation/text/presentation_publish_queue.cpp
         presentation/text/markdown_formatter.h presentation/text/markdown_formatter.cpp
         presentation/text/selection_scroll_clock.h presentation/text/selection_scroll_clock.cpp
         presentation/text/chat_selection_tracker.h presentation/text/chat_selection_tracker.cpp

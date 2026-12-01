@@ -64,10 +64,12 @@ signals:
     void layoutChanged();
 private:
     friend class PreparationQueue;
-    void schedule(bool keepVisible = false);
+    void schedule(bool keepVisible = false, bool keepPendingPrefix = false);
     void submit();
     void setState(State state);
     void apply(quint64 generation, QVariantMap value, bool cached = false);
+    void publishPending();
+    void publishValue(QVariantMap value, bool current = true);
     QString m_source, m_presentationId;
     QFont m_font;
     bool m_dark = false, m_waiting = false, m_deferUncached = false;
@@ -75,11 +77,11 @@ private:
     int m_linePercent = 150;
     int m_priority = 100;
     State m_state = Idle;
-    quint64 m_generation = 0;
+    quint64 m_generation = 0, m_pendingGeneration = 0;
     QTimer m_schedule;
     QVariantMap m_value, m_pendingValue, m_layoutHint;
     qreal m_layoutWidth = 0;
-    bool m_holdLayout = false;
+    bool m_holdLayout = false, m_publicationPending = false;
     std::shared_ptr<std::atomic_bool> m_cancel;
 };
 }

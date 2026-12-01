@@ -1,5 +1,6 @@
 #include "rich_text_preparation.h"
 #include "markdown_formatter.h"
+#include "presentation_publish_queue.h"
 #include <QCoreApplication>
 #include <QCache>
 #include <QFutureWatcher>
@@ -22,7 +23,8 @@ QString cacheKey(const Input &input) { return QString::number(qHash(input.source
 // 只在GUI线程管理队列；工作线程接收独立快照，不访问模型、QML或活控件。
 class PreparationQueue : public QObject {
 public:
-    explicit PreparationQueue(QObject *parent) : QObject(parent) {
+    explicit PreparationQueue(QObject *parent) : QObject(parent), m_publications(this) {
+        connect(&m_publications, &PresentationPublishQueue::batchPublished, this, [this] { pump(); });
         m_pool.setMaxThreadCount(2); m_pool.setThreadPriority(QThread::LowPriority);
         m_pumpTimer.setSingleShot(true);
         connect(&m_pumpTimer, &QTimer::timeout, this, [this] {
@@ -36,6 +38,10 @@ public:
             }
         });
     }
+    void publishLater(RichTextPreparation *owner) {
+        m_publications.schedule(owner, owner->m_priority, [owner] { owner->publishPending(); });
+    }
+    void forgetPublication(RichTextPreparation *owner) { m_publications.forget(owner); }
     void requestPump() { if (!m_pumpTimer.isActive()) m_pumpTimer.start(0); }
     QVariantMap layoutHint(const Input &input) const {
         const auto *cached = m_cache.object(cacheKey(input));
@@ -64,7 +70,8 @@ public:
     void retryWhenAvailable(RichTextPreparation *owner) { if (!m_waiting.contains(owner)) m_waiting.append(owner); }
 private:
     void pump() {
-        while (m_active < 2 && !m_jobs.isEmpty()) {
+        // GUI积压达到八项时暂停启动新准备，避免后台比前台消费更快而无限堆积结果。
+        while (m_active < 2 && !m_jobs.isEmpty() && m_publications.pendingCount() < 8) {
             // 每次取任务都读取当前优先级，反向时不必取消再创建同一份准备任务。
             int best = -1;
             int priority = -1;
@@ -130,6 +137,7 @@ private:
             }));
         }
     }
+    PresentationPublishQueue m_publications;
     QTimer m_pumpTimer;
     QThreadPool m_pool;
     int m_active = 0;
@@ -163,6 +171,8 @@ void RichTextPreparation::setPreparationPriority(int priority)
     m_priority = priority; emit inputChanged();
     // 提升只唤醒排队任务，不重建generation或清空已准备正文；回收中的任务保持暂停。
     if (priority >= 0 && m_waiting) m_schedule.start(0);
+    if (m_publicationPending && priority >= 0 && !m_holdLayout) queue()->publishLater(this);
+    else if (priority < 0) queue()->forgetPublication(this);
     queue()->requestPump();
 }
 // 行距进入后台输入快照和缓存键，测量与实际富文本使用同一参数。
@@ -181,8 +191,10 @@ void RichTextPreparation::setHoldLayout(bool hold)
 {
     if (m_holdLayout == hold) return;
     m_holdLayout = hold; emit inputChanged();
-    // 手势结束后一次发布当前消息的测量结果；旧代次在schedule中清空，不能串到复用后的消息。
-    if (!hold && !m_pendingValue.isEmpty()) apply(m_generation, std::exchange(m_pendingValue, {}));
+    // 槽位恢复后排队发布当前消息的测量结果；身份失效会清空旧快照，不能串到复用后的消息。
+    if (hold) queue()->forgetPublication(this);
+    else if (m_publicationPending && m_priority >= 0) queue()->publishLater(this);
+    queue()->requestPump();
 }
 void RichTextPreparation::setDeferUncached(bool defer)
 {
@@ -205,15 +217,20 @@ void RichTextPreparation::setSource(const QString &source)
     // 同一内容块追加文字时保留上次排版，复用或替换原文时立即失效。
     const bool append = !m_presentationId.isEmpty() && source.startsWith(m_source);
     m_source = source;
-    schedule(append);
+    schedule(append, append);
 }
 void RichTextPreparation::setFont(const QFont &font) { if (m_font != font) { m_font = font; schedule(); } }
 void RichTextPreparation::setDark(bool dark) { if (m_dark != dark) { m_dark = dark; schedule(); } }
 void RichTextPreparation::setMode(int mode) { if (mode >= Prose && mode <= User && mode != m_mode) { m_mode = mode; schedule(); } }
 void RichTextPreparation::setState(State state) { if (m_state != state) { m_state = state; emit stateChanged(); } }
-void RichTextPreparation::schedule(bool keepVisible)
+void RichTextPreparation::schedule(bool keepVisible, bool keepPendingPrefix)
 {
-    m_pendingValue.clear();
+    // 同一消息追加时保留已完成的前缀快照，避免新token反复取消待发布结果而饿死流式显示。
+    // 身份、字体、宽度、主题或非追加内容变化仍立即丢弃旧快照。
+    if (!keepPendingPrefix) {
+        queue()->forgetPublication(this);
+        m_pendingValue.clear(); m_publicationPending = false;
+    }
     m_layoutHint = m_source.isEmpty() ? QVariantMap{} : queue()->layoutHint({m_source, m_font, m_dark, m_mode, m_layoutWidth, m_linePercent});
     ++m_generation; if (m_cancel) m_cancel->store(true);
     m_waiting = false;
@@ -234,11 +251,25 @@ void RichTextPreparation::submit()
 void RichTextPreparation::apply(quint64 generation, QVariantMap value, bool cached)
 {
     if (generation != m_generation || !m_cancel || m_cancel->load()) return;
-    // 运动期间缓存结果但不发布高度变化，避免每完成一个后台任务就把整页重新挤动。
-    // 同宽同字体的缓存已经有最终高度；重新进入视口时直接恢复，避免先闪现 Markdown 原文。
-    if (m_holdLayout && !(cached && m_priority >= 0) && !value.isEmpty()) { m_pendingValue = std::move(value); return; }
+    // 缓存命中沿用即时恢复，避免旧消息重新入场闪现原文；新结果走限额发布出口。
+    if (cached && (!m_holdLayout || m_priority >= 0)) {
+        queue()->forgetPublication(this); m_pendingValue.clear(); m_publicationPending = false;
+        publishValue(std::move(value)); return;
+    }
+    m_pendingValue = std::move(value); m_pendingGeneration = generation; m_publicationPending = true;
+    if (!m_holdLayout && m_priority >= 0) queue()->publishLater(this);
+}
+void RichTextPreparation::publishPending()
+{
+    if (!m_publicationPending || m_holdLayout || m_priority < 0) return;
+    m_publicationPending = false;
+    publishValue(std::exchange(m_pendingValue, {}), m_pendingGeneration == m_generation);
+}
+void RichTextPreparation::publishValue(QVariantMap value, bool current)
+{
     emit layoutAboutToChange(); m_value = std::move(value); emit valueChanged();
     emit inputChanged();
-    setState(m_value.isEmpty() ? Failed : Ready); emit layoutChanged();
+    if (current) setState(m_value.isEmpty() ? Failed : Ready);
+    emit layoutChanged();
 }
 }
