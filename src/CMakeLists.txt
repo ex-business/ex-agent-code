@@ -233,7 +233,7 @@ if(APPLE)
     target_link_libraries(ex-agent-code PRIVATE "-framework AppKit" "-framework QuartzCore")
 endif()
 set_target_properties(ex-agent-code PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "EX Agent Code"
+    MACOSX_BUNDLE_BUNDLE_NAME "Ex-pini"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.exbusiness.agentcode"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"

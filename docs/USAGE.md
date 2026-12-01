@@ -1,14 +1,14 @@
-# Ex-Pine 使用说明
+# Ex-pini 使用说明
 
 ## 当前名称与运行范围
 
-品牌名称为 Ex-Pine。当前可执行程序仍显示 EX Agent Code；本轮只交付文档与品牌候选，不更换 Bundle ID、数据目录或仓库名。
+品牌名称为 Ex-pini。应用显示名称为 Ex-pini，GitHub 仓库为 ex-business/ex-pini；内部可执行目标、Bundle ID 和数据目录保留旧值。
 
 首要支持 macOS。仓库当前要求 Qt 6.12、CMake 3.25 及 C++20；macOS 预设部署目标为 27.0，因此不能直接承诺当前构建可在 macOS 26 上运行。其他系统需要分别处理依赖和发行验收。
 
 ## 启动最新 main
 
-在现有开发机双击 `EX Agent Code 最新 main.command`，或在仓库运行：
+在现有开发机双击 `Ex-pini 最新 main.command`，或在仓库运行：
 
 ```sh
 ./launch-latest-main.command
@@ -55,7 +55,7 @@ cmake --build --preset macos-debug --target ex-agent-code -j 4
 
 通过现有账号配置接入 Agent，不把 API key 放进聊天、文档或 Git。OpenAI 凭据按已有适配器配置读取；本地 Codex 登录与 OpenAI API 计费是不同渠道。使用前确认当前账号、模型、工作目录及审批权限。
 
-会话与附件在应用数据目录保存，资源结构见 [架构设计](ARCHITECTURE.md)。备份应覆盖索引和资源目录；不要在应用写入时手工移动索引。新品牌迁移尚未执行，不手工修改数据目录名。
+会话与附件在应用数据目录保存，资源结构见 [架构设计](ARCHITECTURE.md)。备份应覆盖索引和资源目录；不要在应用写入时手工移动索引。显示名称已迁移，持久化标识刻意保留，不手工修改数据目录名。
 
 ## 常见问题
 

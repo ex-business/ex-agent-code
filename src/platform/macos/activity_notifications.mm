@@ -64,7 +64,7 @@ void deliverNativeNotice(NotificationCenter *owner,const QString &id,bool sound)
             }
             receiver->setDeliveryError({});
             UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
-            content.title = @"EX Agent Code";
+            content.title = @"Ex-pini";
             content.body = receiver->desktopBody().toNSString();
             if (sound && receiver->sound()) content.sound = UNNotificationSound.defaultSound;
             // 系统锁屏只显示通用提示；会话、路径、命令和审批令牌都留在应用内。

@@ -90,6 +90,8 @@ int main(int argc, char *argv[])
     ProfiledApplication app(argc, argv);
     QCoreApplication::setOrganizationName("EX Business");
     QCoreApplication::setApplicationName(remoteHost?QStringLiteral("Remote Host-")+QString::fromUtf8(argv[2]):QStringLiteral("EX Agent Code"));
+    // 品牌显示名独立于持久化标识，保留旧项目、会话和设置目录。
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Ex-pini"));
     QCoreApplication::setApplicationVersion("0.1.0");
     if (app.arguments().contains("--migrate-history")) {
         QString error;

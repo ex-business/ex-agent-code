@@ -56,7 +56,7 @@ func main() throws {
     let applications = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
     try fm.createDirectory(at: applications, withIntermediateDirectories: true)
     // 每个提交使用独立安装目录，避免覆盖运行中的二进制以及同名旧 Bundle ID。
-    let installed = applications.appendingPathComponent("EX Agent Code Main-\(commit.prefix(12)).app")
+    let installed = applications.appendingPathComponent("Ex-pini Main-\(commit.prefix(12)).app")
     if !fm.fileExists(atPath: installed.path) {
         let staged = applications.appendingPathComponent(".EX-Main-\(UUID().uuidString).app")
         try fm.copyItem(at: built, to: staged)

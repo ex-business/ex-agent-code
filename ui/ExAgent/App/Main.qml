@@ -18,7 +18,7 @@ Design.WorkbenchWindow {
     flags: Qt.Window | (Qt.platform.os === "osx" ? Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint : 0)
     topPadding: 0
     property string diagnosticLabel: ""
-    title: diagnosticLabel ? "EX Agent Code · " + diagnosticLabel : "EX Agent Code"
+    title: diagnosticLabel ? "Ex-pini · " + diagnosticLabel : "Ex-pini"
     color: Design.Theme.background
     font.family: Design.Theme.font
     property bool layoutReady: false
