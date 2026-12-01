@@ -1,14 +1,14 @@
-# Ex-pini 使用说明
+# Pini Agent 使用说明
 
 ## 当前名称与运行范围
 
-品牌名称为 Ex-pini。应用显示名称为 Ex-pini，GitHub 仓库为 ex-business/ex-pini；内部可执行目标、Bundle ID 和数据目录保留旧值。
+品牌名称为 Pini Agent。应用显示名称为 Pini Agent，GitHub 仓库为 ex-business/ex-pini；内部可执行目标、Bundle ID 和数据目录保留旧值。
 
 首要支持 macOS。仓库当前要求 Qt 6.12、CMake 3.25 及 C++20；macOS 预设部署目标为 27.0，因此不能直接承诺当前构建可在 macOS 26 上运行。其他系统需要分别处理依赖和发行验收。
 
 ## 启动最新 main
 
-在现有开发机双击 `Ex-pini 最新 main.command`，或在仓库运行：
+在现有开发机通过“最新 main”快捷入口启动，或在仓库运行：
 
 ```sh
 ./launch-latest-main.command
