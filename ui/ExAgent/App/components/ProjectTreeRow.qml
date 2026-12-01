@@ -63,7 +63,7 @@ Rectangle {
                 spacing: 6
                 Design.Icon {
                     implicitWidth: 15; implicitHeight: 15
-                    name: root.project ? "grid" : root.entry.kind === ProjectNavigator.UnboundRow ? "chat" : root.group ? "branch" : "chat"
+                    name: root.project ? root.projectGroup ? "workspace" : "folder" : root.entry.kind === ProjectNavigator.UnboundRow ? "files" : root.group ? "branch" : "chat"
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2
@@ -85,7 +85,7 @@ Rectangle {
             onClicked: menu.popup()
             Design.ContextMenu {
                 id: menu
-                Design.ContextMenuItem { text: "在此新建聊天"; iconName: "new"; onTriggered: root.newChat() }
+                Design.ContextMenuItem { text: Design.UiText.get("在此新建项目会话"); iconName: "new"; onTriggered: root.newChat() }
                 Design.ContextMenuItem { visible: root.project && !root.projectGroup; height: visible ? implicitHeight : 0; text: "添加工作区…"; iconName: "folder"; onTriggered: root.bindFolder() }
                 Design.ContextMenuItem { visible: root.project && (root.projectGroup || !!root.entry.detachedFolders); height: visible ? implicitHeight : 0; text: "文件夹工作区…"; iconName: "folder"; onTriggered: root.folderWorkspace() }
                 Design.ContextMenuItem { visible: root.projectGroup; height: visible ? implicitHeight : 0; text: "管理项目组…"; onTriggered: root.manageGroup() }

@@ -48,7 +48,7 @@ Design.WorkbenchDialog {
     parent: Overlay.overlay; modal: true; anchors.centerIn: Overlay.overlay
     sizeClass: Design.WorkbenchDialog.Wide
     height: Math.min(460, parent.height-32)
-    title: files ? "快速打开文件" : "跳转工作树或会话"
+    title: Design.UiText.get(files ? "快速打开文件" : "快速跳转项目资源")
     contentItem: ColumnLayout {
         spacing: 8
         RowLayout {

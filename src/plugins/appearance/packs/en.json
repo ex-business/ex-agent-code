@@ -1148,6 +1148,22 @@
     "已清理": "Cleaned",
     "当前工作树会话": "Worktree conversations",
     "全部项目会话": "All project conversations",
-    "当前工作树还没有会话，可新建或查看全部项目会话。": "No conversations in this worktree. Create one or view all project conversations."
+    "当前工作树还没有会话，可新建或查看全部项目会话。": "No conversations in this worktree. Create one or view all project conversations.",
+    "快速跳转项目资源": "Quick open project resources",
+    "工作区工具": "Workspace tools",
+    "打开目录…": "Open directory…",
+    "项目任务关联": "Project task links",
+    "面板布局…": "Panel layout…",
+    "项目会话操作": "Project session actions",
+    "筛选项目资源": "Filter project resources",
+    "在此新建项目会话": "New session here",
+    "内容显示": "Content display",
+    "专注项目": "Focus on project",
+    "工作台与文件并排": "Workbench and files",
+    "收起记录": "Collapse history",
+    "会话记录": "Session history",
+    "新建项目会话": "New project session",
+    "筛选项目与工作树": "Filter projects and worktrees",
+    "项目与工作树": "Projects and worktrees"
   }
 }

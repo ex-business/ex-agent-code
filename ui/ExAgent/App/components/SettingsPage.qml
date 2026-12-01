@@ -12,7 +12,7 @@ Control {
     required property WorkspaceController workspace
     required property var layoutHost
     property int category: 0
-    readonly property var categories: ["外观", "布局", "聊天", "编辑器", "终端", "Agent", "插件"]
+    readonly property var categories: ["外观", "布局", "内容显示", "编辑器", "终端", "Agent", "插件"]
     signal developerToolsRequested(var anchor)
     signal imageSequenceRequested()
     visible: false

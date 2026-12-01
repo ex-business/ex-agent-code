@@ -86,6 +86,17 @@ Design.WorkbenchWindow {
         onBotsRequested: botDialog.begin()
         onSupervisionRequested: supervisionDialog.begin()
     }
+    Design.WorkspaceMenu {
+        id: workspaceMenu
+        hasWorkspace: !!workspaceController.rootPath
+        canChooseDirectory: window.controller.projects.writable && !window.controller.previewMode && !!window.controller.currentProjectId
+        onDirectoryRequested: filePanel.chooseWorkspace()
+        onFilesRequested: window.revealFiles()
+        onBrowserRequested: dock.showPanel("browser")
+        onTerminalRequested: consoleWindow.showConsole()
+        onTasksRequested: sidebar.showTasks()
+        onLayoutRequested: settingsPage.begin(1)
+    }
     Design.ConnectionsMenu {
         id: connectionsMenu; controller: window.controller
         onMobileRequested: mobileDialog.begin()
@@ -105,9 +116,8 @@ Design.WorkbenchWindow {
             developerMenu.close()
             const sample = window.controller.projects.rows.some(row => row.session === window.controller.currentSessionId && row.sample)
             if (window.controller.previewMode || sample) {
-                const recent = window.controller.projects.recentSessions
-                if (recent.length) window.controller.selectSession(recent[0].session)
-                else window.controller.newGroupSession("inbox", "")
+                // 离开展示模式回到项目工作台，不隐式选择或创建聊天。
+                window.controller.openProject("inbox")
             }
         }
     }
@@ -139,7 +149,7 @@ Design.WorkbenchWindow {
         windowHandle: window
         workspace: workspaceController
         sessionTitle: window.diagnosticLabel ? window.diagnosticLabel + " · " + window.controller.sessionTitle : [window.controller.projectName, window.controller.workspacePath.split("/").pop(), window.controller.currentSessionId || window.controller.previewMode ? window.controller.sessionTitle : Design.UiText.get("项目工作台")].filter(Boolean).join("  ›  ")
-        navigationWidth: dock.customized ? 155 : 50 + (navSlot.visible ? navSlot.width + 7 : 0)
+        navigationWidth: dock.customized ? 155 : navigationRail.implicitWidth + (navSlot.visible ? navSlot.width + 7 : 0)
         filesWidth: !dock.customized && fileSlot.visible ? fileSlot.width + 7 : 0
         conversationVisible: !!window.controller.currentSessionId || window.controller.previewMode
         arranging: dock.arranging
@@ -164,7 +174,7 @@ Design.WorkbenchWindow {
     }
     function defaultPanels(reset: bool): var {
         // 首次迁移沿用旧版保存的两侧宽度；之后按工作区保存分支比例。
-        const width = Math.max(1050,window.width-50)
+        const width = Math.max(1050,window.width-navigationRail.implicitWidth)
         const nav = Math.min(width*0.40,reset ? 325 : layoutSettings.navWidth || 325)
         const files = Math.min((width-nav)*0.70,reset ? 600 : layoutSettings.previewWidth || 600)
         return {axis:1,fraction:nav/width,a:{tabs:["navigation"],active:"navigation"},
@@ -222,7 +232,7 @@ Design.WorkbenchWindow {
         workspaceController.bindFolder(controller.workspacePath, controller.previewMode)
     }
 
-    Shortcut { sequences: [StandardKey.New]; onActivated: window.controller.newSession() }
+    Shortcut { sequences: [StandardKey.New]; enabled: window.controller.projects.writable; onActivated: sidebar.createProject() }
     Shortcut { sequences: [StandardKey.Copy]; enabled: SelectionCoordinator.hasSelection; onActivated: SelectionCoordinator.copy() }
     Shortcut { sequence: "Ctrl+B"; onActivated: dock.togglePanel("navigation") }
     Shortcut {
@@ -235,16 +245,19 @@ Design.WorkbenchWindow {
         anchors.topMargin: titleBar.height
         spacing: 0
         Design.NavigationRail {
-            Layout.preferredWidth: 50
+            id: navigationRail
+            Layout.preferredWidth: navigationRail.implicitWidth
             Layout.fillHeight: true
             pendingCount: workspaceActivity.pendingCount
             unread: navigation.unread
+            activeSection: agentCenterMenu.visible ? 1 : workspaceMenu.visible ? 2 : connectionsMenu.visible ? 3 : 0
+            onProjectRequested: {
+                window.controller.openProject(window.controller.currentProjectId || "inbox", window.controller.currentWorkspaceId)
+                dock.showPanel("navigation"); dock.showPanel("chat")
+            }
+            onWorkspaceRequested: anchor => workspaceMenu.popup(anchor, anchor.width + 6, 0)
             onJumpRequested: navigation.begin(false)
-            onBrowserRequested: dock.showPanel("browser")
             onInboxRequested: navigation.showInbox()
-            onActivityRequested: workspaceActivity.begin()
-            onSidebarRequested: dock.togglePanel("navigation")
-            onTerminalRequested: consoleWindow.showConsole()
             onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, anchor.width + 6, 0)
             onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
             onSettingsRequested: anchor => settingsPage.begin(0)
@@ -252,7 +265,7 @@ Design.WorkbenchWindow {
         Design.DockSurface {
             id: dock
             Layout.fillWidth: true; Layout.fillHeight: true
-            titles: ({"navigation":"项目","chat":"聊天","files":"文件","browser":Design.UiText.get("工作区浏览器")})
+            titles: ({"navigation":"项目","chat":Design.UiText.get("项目工作台"),"files":"文件","browser":Design.UiText.get("工作区浏览器")})
             minimumSizes: ({"navigation":[200,120],"chat":[360,240],"files":[260,160],"browser":[290,160]})
             optionalTabs: ({"browser":"files"})
             initialHidden: ["browser"].concat(layoutSettings.sidebarShown ? [] : ["navigation"]).concat(layoutSettings.filesShown ? [] : ["files"])

@@ -19,7 +19,7 @@ ScrollView {
         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("覆盖顺序：当前工作区布局 → 全局默认布局 → 内置布局。移动和显隐会自动保存到当前工作区。") ; color: Design.Theme.secondary }
         Label { text: Design.UiText.get("布局预设"); font.weight: Font.DemiBold }
         Repeater {
-            model: [{id:0,title:"标准三栏"},{id:1,title:"专注聊天"},{id:2,title:"聊天与文件并排"}]
+            model: [{id:0,title:"标准三栏"},{id:1,title:"专注项目"},{id:2,title:"工作台与文件并排"}]
             delegate: Design.DialogAction {
                 required property var modelData
                 Layout.fillWidth: true

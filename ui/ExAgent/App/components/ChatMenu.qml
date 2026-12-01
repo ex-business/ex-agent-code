@@ -25,5 +25,4 @@ Design.ContextMenu {
         enabled: root.controller.projects.writable && !root.controller.previewMode && root.controller.messages.count > 0
         onTriggered: root.organizeRequested()
     }
-    Design.ContextMenuItem { text: Design.UiText.get("新聊天"); iconName: "new"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : ""; onTriggered: root.controller.newSession() }
 }

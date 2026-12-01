@@ -13,21 +13,18 @@ Rectangle {
     property alias searchField: searchInput
     property var sleepingWorkspaces: []
     property var folded: ({})
-    property int navigationMode: 0 // 0正式项目、1最近会话、2展示资源。
-    readonly property bool recentMode: navigationMode === 1
+    property int navigationMode: 0 // 0正式项目、2开发者展示资源；不再提供独立聊天模式。
     readonly property bool resourceMode: navigationMode === 2
     Connections { target: Design.WorkbenchPreferences; function onDeveloperModeChanged() { if (Design.WorkbenchPreferences.developerMode !== 1 && root.resourceMode) root.navigationMode = 0 } }
     readonly property var resources: controller.resourceConversations
     readonly property var rows: {
-        if (recentMode) return controller.projects.recentSessions.filter(item => item.title.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()) || item.context.toLocaleLowerCase().includes(searchInput.text.trim().toLocaleLowerCase()))
         const sleeping = new Set(sleepingWorkspaces)
         const source = controller.projects.rows
         const exampleProjects = new Set(source.filter(row => row.sample).map(row => row.project))
         const exampleWorkspaces = new Set(source.filter(row => row.sample).map(row => row.workspace))
         const exampleUnbound = new Set(source.filter(row => row.sample && !row.workspace).map(row => row.project))
-        const ordinaryUnbound = new Set(source.filter(row => row.kind === ProjectNavigator.SessionRow && !row.sample && !row.workspace).map(row => row.project))
         for (const row of source) if (exampleProjects.has(row.project) && row.parentGroup) exampleProjects.add(row.parentGroup)
-        const all = source.filter(row => resourceMode ? (row.kind === ProjectNavigator.SessionRow ? row.sample : row.sampleGroup || (row.kind === ProjectNavigator.ProjectRow ? exampleProjects.has(row.project) : row.kind === ProjectNavigator.UnboundRow ? exampleUnbound.has(row.project) : exampleWorkspaces.has(row.workspace))) : !row.sample && !row.sampleGroup && (row.kind !== ProjectNavigator.UnboundRow || ordinaryUnbound.has(row.project))).map(row => sleeping.has(row.path)
+        const all = source.filter(row => resourceMode ? (row.kind === ProjectNavigator.SessionRow ? row.sample : row.sampleGroup || (row.kind === ProjectNavigator.ProjectRow ? exampleProjects.has(row.project) : row.kind === ProjectNavigator.UnboundRow ? exampleUnbound.has(row.project) : exampleWorkspaces.has(row.workspace))) : !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.SessionRow && row.kind !== ProjectNavigator.UnboundRow).map(row => sleeping.has(row.path)
             ? Object.assign({},row,{title: row.title + " · 有休眠终端"}) : row)
         if (resourceMode && Design.WorkbenchPreferences.developerMode === 1 && resources.length) {
             all.push({kind: ProjectNavigator.ProjectRow, project: "@resources", workspace: "", title: "历史资源"})
@@ -64,6 +61,7 @@ Rectangle {
         folded = next
     }
     function createProject() { createDialog.open() }
+    function showTasks() { taskLinks.present() }
     function showSearch() { searchInput.visible = true; searchInput.forceActiveFocus() }
     color: Design.Theme.sidebar
     Design.ProjectGroupDialog { id: importGroup; chat: root.controller }
@@ -113,32 +111,29 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Text { text: Design.UiText.get("项目"); font.pixelSize: 17; font.weight: Font.DemiBold; color: Design.Theme.text; Layout.fillWidth: true }
-            Design.IconButton { iconName: "branch"; tooltip: Design.UiText.get("关联任务"); onClicked: taskLinks.present() }
             Design.IconButton { iconName: "plus"; tooltip: Design.UiText.get("新建项目"); enabled: root.controller.projects.writable; onClicked: projectMenu.popup()
                 Design.ContextMenu {
                     id: projectMenu
-                    Design.ContextMenuItem { text: "新建项目"; onTriggered: createDialog.open() }
+                    Design.ContextMenuItem { text: "新建项目"; shortcutLabel: Qt.platform.os === "osx" ? "⌘N" : "Ctrl+N"; onTriggered: createDialog.open() }
                     Design.ContextMenuItem { text: "导入多仓库项目组"; enabled: !!root.controller.projectGroups; onTriggered: importGroup.open() }
                 }
             }
-            Design.IconButton { iconName: "new"; tooltip: Design.UiText.get("新聊天"); enabled: root.controller.projects.writable; onClicked: root.controller.newSession() }
-            Design.IconButton { iconName: "search"; tooltip: "搜索项目与聊天"; onClicked: root.showSearch() }
+            Design.IconButton { iconName: "search"; tooltip: Design.UiText.get("筛选项目资源"); onClicked: root.showSearch() }
         }
         TextField {
             id: searchInput
             visible: false; Layout.fillWidth: true
-            placeholderText: "搜索项目、工作区或聊天"
+            placeholderText: Design.UiText.get("筛选项目与工作树")
             Keys.onEscapePressed: { clear(); visible = false }
         }
         Flow {
+            visible: Design.WorkbenchPreferences.developerMode === 1
             Layout.fillWidth: true
             spacing: 4
             Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: root.navigationMode === 0; onClicked: root.navigationMode = 0 }
-            Design.SidebarModeButton { text: Design.UiText.get("最近会话"); checked: root.recentMode; onClicked: root.navigationMode = 1 }
             Design.SidebarModeButton { visible: Design.WorkbenchPreferences.developerMode === 1; text: Design.UiText.get("展示资源"); checked: root.resourceMode; onClicked: root.navigationMode = 2 }
         }
-        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目 › 任务／工作树 › 会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
-        Label { visible: root.recentMode && !root.rows.length; text: Design.UiText.get("暂无最近会话"); color: Design.Theme.secondary }
+        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目与工作树"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
         ListView {
             id: tree
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -152,7 +147,7 @@ Rectangle {
             ScrollBar.vertical: ScrollBar { width: 4 }
             delegate: Design.ProjectTreeRow {
                 required property var modelData
-                entry: modelData; width: tree.width; height: root.recentMode ? 48 : 31
+                entry: modelData; width: tree.width; height: 31
                 readonly property string key: entry.navigationKey || entry.workspace || entry.project
                 readonly property bool library: entry.project === "@resources"
                 writable: !library && root.controller.projects.writable
@@ -160,7 +155,7 @@ Rectangle {
                 canMove: !root.controller.previewMode && entry.project === root.controller.currentProjectId
                     && entry.workspace !== root.controller.currentWorkspaceId
                 selected: root.controller.previewMode ? !!entry.resource && entry.resource === root.controller.currentResourceId
-                    : entry.session ? entry.session === root.controller.currentSessionId : !root.controller.currentSessionId && entry.project === root.controller.currentProjectId && (root.controller.currentWorkspaceId ? entry.kind === ProjectNavigator.WorkspaceRow && entry.workspace === root.controller.currentWorkspaceId : entry.kind === ProjectNavigator.ProjectRow)
+                    : entry.session ? entry.session === root.controller.currentSessionId : entry.project === root.controller.currentProjectId && (root.controller.currentWorkspaceId ? entry.kind === ProjectNavigator.WorkspaceRow && entry.workspace === root.controller.currentWorkspaceId : entry.kind === ProjectNavigator.ProjectRow)
                 onToggled: root.toggle(key)
                 onOpened: {
                     if (entry.resource) root.controller.loadResourceConversation(entry.resource)

@@ -38,8 +38,6 @@ Rectangle {
             Layout.fillWidth: false
             spacing: 5
             Item { Layout.preferredWidth: Qt.platform.os === "osx" ? 82 : 8 }
-            Design.IconButton { iconName: "back"; tooltip: "返回，暂无上一项"; enabled: false; opacity: 0.4; implicitWidth: 26 }
-            Design.IconButton { iconName: "right"; tooltip: "前进，暂无下一项"; enabled: false; opacity: 0.4; implicitWidth: 26 }
             Design.IconButton { iconName: "sidebar"; tooltip: Design.UiText.get("显示或收起导航"); onClicked: root.sidebarRequested(); implicitWidth: 26 }
             Item { Layout.fillWidth: true }
         }
@@ -51,11 +49,11 @@ Rectangle {
             Design.Icon { visible: !!root.workspace.rootPath; name: "folder"; implicitWidth: 14; implicitHeight: 14 }
             Design.IconButton { visible: !root.workspace.rootPath; iconName: "folder"; tooltip: Design.UiText.get("打开目录"); enabled: root.canOpenWorkspace; implicitWidth: 26; onClicked: root.openWorkspaceRequested() }
             Text { text: root.arranging ? Design.UiText.get("拖到边缘拆分，拖到中央合并") : root.sessionTitle; Layout.fillWidth: true; elide: Text.ElideRight; color: Design.Theme.text; font.pixelSize: 12 }
-            Design.IconButton { iconName: "grid"; iconColor: root.arranging ? Design.Theme.accent : Design.Theme.secondary; tooltip: Design.UiText.get(root.arranging ? "完成面板布局" : "调整面板布局"); onClicked: root.arrangeRequested(); implicitWidth: 26 }
+            Design.IconButton { visible: root.arranging; iconName: "check"; iconColor: root.arranging ? Design.Theme.accent : Design.Theme.secondary; tooltip: Design.UiText.get(root.arranging ? "完成面板布局" : "调整面板布局"); onClicked: root.arrangeRequested(); implicitWidth: 26 }
             Design.IconButton { visible: root.arranging; iconName: "expand"; tooltip: Design.UiText.get("移动面板"); onClicked: root.moveRequested(); implicitWidth: 26 }
             Design.IconButton { visible: root.arranging; iconName: "refresh"; tooltip: Design.UiText.get("恢复默认布局"); onClicked: root.resetRequested(); implicitWidth: 26 }
-            Design.IconButton { iconName: "sidebar"; tooltip: "显示或收起文件面板"; onClicked: root.filesRequested(); implicitWidth: 26 }
-            Design.IconButton { visible: root.conversationVisible; iconName: "dots"; tooltip: "聊天操作"; onClicked: root.menuRequested(); implicitWidth: 26 }
+            Design.IconButton { iconName: "files"; tooltip: Design.UiText.get("显示或收起文件面板"); onClicked: root.filesRequested(); implicitWidth: 26 }
+            Design.IconButton { visible: root.conversationVisible; iconName: "dots"; tooltip: Design.UiText.get("项目会话操作"); onClicked: root.menuRequested(); implicitWidth: 26 }
         }
         Design.WorkspaceTabs { visible: root.filesWidth > 0; Layout.preferredWidth: root.filesWidth; Layout.maximumWidth: root.filesWidth; Layout.fillWidth: false; Layout.fillHeight: true; workspace: root.workspace; windowHandle: root.windowHandle }
     }
