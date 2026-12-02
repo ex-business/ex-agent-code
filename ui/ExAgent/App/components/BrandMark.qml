@@ -7,7 +7,7 @@ Item {
     Accessible.name: "Pini Agent"
     Image {
         anchors.fill: parent
-        source: "../assets/pini.png"
+        source: "../assets/pini.svg"
         fillMode: Image.PreserveAspectFit
         mipmap: true
     }

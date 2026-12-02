@@ -3,7 +3,7 @@ qt_add_qml_module(ex_agent_workbench
     STATIC
     URI ExAgent.App
     VERSION 1.0
-    RESOURCES assets/pini.png
+    RESOURCES assets/pini.png assets/pini.svg
     QML_FILES
         components/SharingLifecycleSection.qml
         components/MobileAccessDialog.qml
