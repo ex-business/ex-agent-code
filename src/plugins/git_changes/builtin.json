@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "git_changes",
+  "name": "Git 工作区",
+  "description": "变更、暂存、提交与推送。",
+  "configuration": "files",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

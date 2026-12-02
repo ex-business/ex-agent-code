@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "task_links",
+  "name": "工单与 PR",
+  "description": "外部任务平台关联及审查操作。",
+  "configuration": "",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

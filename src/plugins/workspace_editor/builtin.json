@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "workspace_editor",
+  "name": "代码编辑器",
+  "description": "编辑、保存、撤销与大文件分页。",
+  "configuration": "editor",
+  "dependencies": [
+    "language_services"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

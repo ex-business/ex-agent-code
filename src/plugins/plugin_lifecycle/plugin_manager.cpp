@@ -1,4 +1,5 @@
 #include "plugin_manager.h"
+#include "builtin_catalog.h"
 #include "manifest.h"
 #include "settings_contract.h"
 #include "plugins/code_plugins/acquisition.h"
@@ -29,6 +30,9 @@ QJsonObject summary(QJsonObject row) {
     versions.append(v.toObject()["version"]);
   row.remove("settingsValues");
   row.insert("hasSettings", manifest.contains("settings"));
+  row.insert("hasCommands", !manifest["commands"].toArray().isEmpty());
+  row.insert("hasPanels", !manifest["panels"].toArray().isEmpty());
+  row.insert("execution", manifest["execution"]);
   row.insert("name", manifest["name"]);
   row.insert("version", manifest["version"]);
   row.insert("capabilities", manifest["capabilities"]);
@@ -99,6 +103,8 @@ Manager::Manager(control::Host &host) : QObject(&host), m_host(host) {
   connect(m_runtime.get(), &Runtime::requestChanged, this,
           &Manager::codeRequestChanged);
   const QList<QPair<QString, QSet<QString>>> methods{
+      {"builtins", {}},
+      {"builtin-enable", {"id", "enabled"}},
       {"request", {"id"}},
       {"workers", {}},
       {"stop-worker", {"id"}},
@@ -174,6 +180,8 @@ QJsonObject Manager::inspect(const QString &directory, QString *error) const {
 }
 QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
                              QString *error) {
+  if (action == "builtins") return builtinCatalog(m_host, error);
+  if (action == "builtin-enable") return enableBuiltin(m_host, p, error);
   if (!m_valid) {
     *error = QStringLiteral("插件存储格式无效，已暂停加载和修改。");
     return {};
@@ -191,6 +199,21 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
     QJsonArray rows;
     for (const auto &v : m_entries)
       rows.append(summary(v.toObject()));
+    const auto workers = m_runtime->status()["items"].toArray();
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+      auto row = rows[i].toObject();
+      row["dependencies"] = row["execution"].toInt() == Code ? QJsonArray{"plugin_lifecycle", "code_plugins"} : QJsonArray{"plugin_lifecycle"};
+      row["runtimeState"] = row["state"].toInt() == Disabled ? int(PluginRuntimeState::Disabled) : row["state"].toInt() == Enabled ? int(PluginRuntimeState::Available) : int(PluginRuntimeState::NotLoaded);
+      row["activeTasks"] = 0;
+      for (auto value : workers) {
+        const auto w = value.toObject();
+        if (w["id"] != row["id"]) continue;
+        const auto active = w["queued"].toInt() + (w["active"].toString().isEmpty() ? 0 : 1);
+        row["runtimeState"] = active ? int(PluginRuntimeState::Running) : int(PluginRuntimeState::Available);
+        row["activeTasks"] = active;
+      }
+      rows[i] = row;
+    }
     return control::paginate(rows, p, error);
   }
   if (action == "inspect")
@@ -343,6 +366,15 @@ QJsonObject Manager::execute(const QString &action, const QJsonObject &p,
       }
       if (p["enabled"].toInt() == 1 && !packageAvailable(manifest, error))
         return {};
+      if (p["enabled"] == 0) {
+        // 禁用不等同强制终止；队列或执行尚未结束时保留插件与任务，用户可先单独停止命令。
+        for (auto value : m_runtime->status()["items"].toArray()) {
+          const auto worker = value.toObject();
+          if (worker["id"] == row["id"] && (worker["queued"].toInt() > 0 || !worker["active"].toString().isEmpty())) {
+            *error = QStringLiteral("插件仍有排队或执行中的命令，请等待结束或先明确停止任务。"); return {};
+          }
+        }
+      }
       row.insert("state", p["enabled"].toInt() == 1 ? Enabled : Disabled);
     } else if (action == "rollback") {
       QJsonObject release;

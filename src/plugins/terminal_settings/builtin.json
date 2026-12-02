@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "terminal_settings",
+  "name": "终端偏好",
+  "description": "Shell、快速命令与主题导入。",
+  "configuration": "terminal",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

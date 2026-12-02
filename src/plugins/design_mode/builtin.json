@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "design_mode",
+  "name": "设计诊断",
+  "description": "开发者模式下的界面诊断资源。",
+  "configuration": "",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QNetworkInterface>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSslCertificate>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -24,6 +25,8 @@ QString now() { return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithM
 } // namespace
 Service::Service(control::Host &h)
     : QObject(&h), m_host(h), m_data(m_store.read()), m_server(this) {
+    const auto configured = QSettings().value("plugins/builtin/lan_nodes/enabled", 1);
+    m_enabled = configured.toInt() == 1;
     m_node = h.chat.agent()->workerHost();
     m_name = QSysInfo::machineHostName().left(80);
     if (!m_store.ready())
@@ -66,6 +69,7 @@ Service::Service(control::Host &h)
         }
     });
     const QList<QPair<QString, QSet<QString>>> commands{{"status", {}},
+                                                        {"set-enabled", {"enabled"}},
                                                         {"peers", {}},
                                                         {"messages", {"limit", "after"}},
                                                         {"discovered", {}},
@@ -86,7 +90,7 @@ Service::Service(control::Host &h)
     h.chat.setLanNodes(this);
     connect(&m_timer, &QTimer::timeout, this, &Service::pump);
     m_timer.setInterval(3000);
-    m_timer.start();
+    if (m_enabled) m_timer.start();
     connect(&m_search, &QUdpSocket::readyRead, this, [this] {
         int budget = 64;
         while (m_search.hasPendingDatagrams() && budget-- > 0) {
@@ -148,6 +152,7 @@ QVariantMap Service::status() const {
         }
     addresses.append(loopback);
     return {{"state", m_state},
+            {"enabled", m_enabled ? 1 : 0}, {"activeRequests", m_requests},
             {"node", m_node},
             {"name", m_name},
             {"origin", m_server.origin()},
@@ -269,6 +274,12 @@ QJsonObject Service::execute(const QString &a, const QJsonObject &p, QString *e)
         *e = m_store.error().isEmpty() ? QStringLiteral("节点服务只读，不能启动或加入。") : m_store.error();
         return {};
     }
+    if (a == "set-enabled") {
+        if (!ipc::integer(p["enabled"], 0, 1)) { *e = QStringLiteral("enabled 必须为 0 或 1。"); return {}; }
+        if (!setEnabled(p["enabled"].toInt(), e)) return {};
+        return QJsonObject::fromVariantMap(status());
+    }
+    if (!m_enabled) { *e = QStringLiteral("局域网节点插件已停用，请先在插件管理中启用。"); return {}; }
     // 桌面原有装配不变；后台实例只在用户启用LAN时装配同一协作服务。
     if ((a == "start" || a == "join") && !m_host.chat.networkWorkers())
         new mesh::Service(m_host);

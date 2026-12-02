@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "terminal_conversation",
+  "name": "聊天与终端续接",
+  "description": "关联同一 Agent 的聊天和交互终端。",
+  "configuration": "terminal",
+  "dependencies": [
+    "native_chat",
+    "session_history"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

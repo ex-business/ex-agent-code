@@ -17,7 +17,39 @@ WorkbenchDialog {
     modal: true
     sizeClass: WorkbenchDialog.Wide
     standardButtons: Dialog.Close
+    signal configureRequested(string route)
+    readonly property real bodyBudget: Math.min(560, maximumBodyHeight)
+    height: bodyBudget + topPadding + bottomPadding + (header ? header.implicitHeight : 0) + (footer && footer.visible ? footer.implicitHeight : 0) + 2*spacing
+    property int section: 0
+    property var builtinEntries: []
     property var entries: []
+    property var disableEntry: ({})
+    property int disableKind: 0
+    function refreshBuiltins() {
+        const reply=pluginService.operate("builtins",{})
+        if(reply.ok) {const items=reply.result.items || [];if(JSON.stringify(items)!==JSON.stringify(builtinEntries))builtinEntries=items}
+        else errorText=reply.error
+    }
+    function requestDisable(entry, kind) { disableEntry=entry;disableKind=kind;disableConfirm.detailIsError=false;disableConfirm.detail="";disableConfirm.open() }
+    Timer { interval: 1500; repeat: true; running: root.visible
+        onTriggered: {
+            if(root.section===0)root.refreshBuiltins()
+            else root.refresh(true)
+        }
+    }
+    WorkbenchConfirmDialog {
+        id: disableConfirm
+        title: Design.UiText.get("停用插件")
+        message: Design.UiText.get("停用前会重新检查在途任务；有排队、执行或待核对任务时保留当前状态，不强制结束任务。")
+        contextText: root.disableEntry.name || root.disableEntry.id || ""
+        primaryText: Design.UiText.get("确认停用")
+        onPrimaryRequested: {
+            const p={id:root.disableEntry.id,enabled:0}
+            const result=root.api(root.disableKind===0?"builtin-enable":"enable",p)
+            if(result) {root.refreshBuiltins();root.refresh();close()}
+            else {detail=root.errorText;detailIsError=true}
+        }
+    }
     property string cursor
     property var parameterFailure: null
     onErrorTextChanged: parameterFailure = null
@@ -32,12 +64,13 @@ WorkbenchDialog {
         errorText = response.ok ? "" : response.error
         return response.ok ? response.result : null
     }
-    function refresh() {
+    function refresh(quiet) {
         const count = Math.max(100, entries.length)
         let items = [], after = ""
         do {
-            const result = api("list", {limit: 100, after: after})
-            if (!result) return
+            const response = root.pluginService.operate("list", {limit: 100, after: after})
+            if (!response.ok) {if(!quiet)errorText=response.error;return}
+            const result=response.result
             items = items.concat(result.items); after = result.next || ""
         } while (after && items.length < count)
         entries = items; cursor = after
@@ -52,13 +85,14 @@ WorkbenchDialog {
         } while (after)
         return false
     }
-    function begin() { refresh(); open() }
+    function begin() { section=0;refreshBuiltins();refresh();open() }
     function approve(entry) {
         const id = entry.id, hash = entry.hash, grants = entry.capabilities
         if (api("approve", {id: id, hash: hash, grants: grants})) api("enable", {id: id, hash: hash, enabled: 1})
     }
     Connections {
         target: root.pluginService
+        function onCodeRequestChanged(id) { if(root.visible) root.refresh() }
         function onChanged() {
             root.refresh()
             const item = root.entries.find(e => e.id === panelView.pluginId)
@@ -219,17 +253,37 @@ WorkbenchDialog {
         }
     }
     contentItem: ColumnLayout {
+        // 分类切换时保持页签和外框位置，避免鼠标释放时因弹框重定位落到框外。
+        implicitHeight: root.bodyBudget
+        spacing: 10
+        Design.PluginEntryModel { id: thirdPartyRows; entries: root.entries }
+        RowLayout { id: pluginTabs; Layout.fillWidth: true; Layout.fillHeight: false; Layout.maximumHeight: implicitHeight
+            DialogAction { text: Design.UiText.get("内置插件"); primary: root.section===0; onClicked: root.section=0 }
+            DialogAction { text: Design.UiText.get("第三方插件"); primary: root.section===1; onClicked: {root.section=1;root.refresh()} }
+            Item { Layout.fillWidth: true }
+        }
+        Design.BuiltinPluginsPane {
+            visible: root.section===0; Layout.fillWidth: true; Layout.fillHeight: true
+            entries: root.builtinEntries; maximumHeight: Math.max(100,root.bodyBudget-pluginTabs.implicitHeight-20-(managerError.visible?managerError.implicitHeight:0))
+            onConfigureRequested: route => {root.close();root.configureRequested(route)}
+            onEnabledRequested: entry => {
+                if(entry.enabled===1)root.requestDisable(entry,0)
+                else {root.api("builtin-enable",{id:entry.id,enabled:1});root.refreshBuiltins()}
+            }
+        }
         RowLayout {
-            Layout.fillWidth: true
+            visible: root.section===1
+            Layout.fillWidth: true; Layout.fillHeight: false; Layout.maximumHeight: implicitHeight
             Label { text: Design.UiText.get("声明式与隔离代码插件"); color: Design.Theme.secondary; Layout.fillWidth: true }
             DialogAction { text: Design.UiText.get("Git／插件目录…"); onClicked: sources.begin() }
             DialogAction { text: Design.UiText.get("安装或升级…"); onClicked: folder.open() }
         }
-        Label { visible: !!root.errorText; text: root.visibleError(); textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Label { id: managerError; visible: !!root.errorText; text: root.visibleError(); textFormat: Text.PlainText; color: Design.Theme.danger; Layout.fillWidth: true; wrapMode: Text.Wrap }
         ListView {
-            Layout.fillWidth: true; Layout.preferredHeight: Math.min(400, root.maximumBodyHeight - 90, Math.max(120, contentHeight))
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: Math.min(400, root.bodyBudget - pluginTabs.implicitHeight - 80, Math.max(120, contentHeight))
             id: pluginList
-            clip: true; spacing: 12; reuseItems: true; model: root.entries
+            visible: root.section===1
+            clip: true; spacing: 12; reuseItems: true; model: thirdPartyRows
             ScrollBar.vertical: ScrollBar {}
             Column {
                 parent: pluginList
@@ -240,10 +294,14 @@ WorkbenchDialog {
             }
             delegate: ColumnLayout {
                 id: row
-                required property var modelData
+                required property var payload
+                readonly property var modelData: payload
                 width: ListView.view.width - 14
                 Label { text: Design.UiText.get(row.modelData.name) + " · " + row.modelData.version; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Label { text: row.modelData.id + " · " + Design.UiText.get(["待授权", "已启用", "已禁用"][row.modelData.state]); textFormat: Text.PlainText; color: Design.Theme.secondary }
+                Design.PluginRuntimeStatus { runtimeState: row.modelData.runtimeState === undefined ? 0 : row.modelData.runtimeState; activeTasks: row.modelData.activeTasks || 0 }
+                Label { text: Design.UiText.get("依赖")+" · "+(row.modelData.dependencies || []).join(" · "); Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: Design.Theme.secondary }
+                Label { visible: (row.modelData.activeTasks || 0)>0; text: Design.UiText.get("执行中的命令结束前不能禁用插件。"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
                 Label { text: row.modelData.capabilities.join(" · ") || Design.UiText.get("静态数据贡献"); textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
                 Flow {
                     Layout.fillWidth: true; spacing: 8
@@ -254,9 +312,9 @@ WorkbenchDialog {
                     }
                     DialogAction { visible: row.modelData.authorization === 0; text: Design.UiText.get("同意能力并启用"); onClicked: root.approve(row.modelData) }
                     DialogAction { visible: row.modelData.state === 2 && row.modelData.authorization === 1; text: Design.UiText.get("启用"); onClicked: root.api("enable", {id: row.modelData.id, hash: row.modelData.hash, enabled: 1}) }
-                    DialogAction { visible: row.modelData.state === 1; text: Design.UiText.get("禁用"); onClicked: root.api("enable", {id: row.modelData.id, enabled: 0}) }
+                    DialogAction { visible: row.modelData.state === 1; text: Design.UiText.get("禁用"); enabled: (row.modelData.activeTasks || 0)===0; onClicked: root.requestDisable(row.modelData,1) }
                     DialogAction {
-                        visible: row.modelData.state === 1; text: Design.UiText.get("查看贡献")
+                        visible: row.modelData.state === 1 && row.modelData.hasPanels; text: Design.UiText.get("查看贡献")
                         onClicked: {
                             const result = root.api("panels", {id: row.modelData.id})
                             if (result?.items.length) {
@@ -274,7 +332,7 @@ WorkbenchDialog {
                         }
                     }
                     DialogAction {
-                        visible: row.modelData.state === 1; text: Design.UiText.get("命令")
+                        visible: row.modelData.state === 1 && row.modelData.hasCommands; text: Design.UiText.get("命令")
                         onClicked: {
                             const result = root.api("get", {id: row.modelData.id})
                             if (result) {
@@ -296,7 +354,7 @@ WorkbenchDialog {
             }
         }
         DialogAction {
-            visible: !!root.cursor; text: Design.UiText.get("加载更多")
+            visible: root.section===1 && !!root.cursor; text: Design.UiText.get("加载更多")
             onClicked: { const result = root.api("list", {limit: 100, after: root.cursor}); if (result) { root.entries = root.entries.concat(result.items); root.cursor = result.next || "" } }
         }
     }

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "network_workers",
+  "name": "网络 Agent 协作",
+  "description": "通过 SSH 或节点连接派发和核对任务。",
+  "configuration": "network",
+  "dependencies": [
+    "native_chat",
+    "ssh_workspace"
+  ],
+  "runtimeKind": 4,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

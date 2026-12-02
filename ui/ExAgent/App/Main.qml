@@ -62,7 +62,7 @@ Design.WorkbenchWindow {
     Design.MobileAccessDialog { id: mobileDialog; controller: window.controller }
     Design.SshWorkspaceDialog { id: sshDialog; controller: window.controller; onTerminalRequested: spec => {const error=consoleWindow.launchRemote(spec);if(error)sshDialog.errorText=error} }
     Design.BotManagerDialog { id: botDialog; controller: window.controller }
-    Design.PluginManagerDialog { id: pluginDialog; controller: window.controller }
+    Design.PluginManagerDialog { id: pluginDialog; controller: window.controller; onConfigureRequested: route => window.configureBuiltin(route) }
     Design.NetworkWorkersDialog { id: networkWorkersDialog; controller: window.controller }
     Design.SupervisionDialog { id: supervisionDialog; controller: window.controller; onNetworkRequested: networkWorkersDialog.open() }
     Design.SessionMailDialog { id: mailDialog; controller: window.controller }
@@ -101,6 +101,25 @@ Design.WorkbenchWindow {
         onTasksRequested: sidebar.showTasks()
         onLayoutRequested: settingsPage.begin(1)
     }
+    // 内置贡献只选择稳定的配置路由，具体设置仍归各专业模块，禁止执行任意QML或宿主方法。
+    function configureBuiltin(route) {
+        const categories={appearance:0,layout:1,chat:2,editor:3,language:3,terminal:4,agent:5}
+        if (categories[route] !== undefined) {settingsPage.begin(categories[route]);return}
+        settingsPage.finish()
+        if(route==="lan")nodeDialog.open()
+        else if(route==="ssh")sshDialog.begin()
+        else if(route==="bots")botDialog.begin()
+        else if(route==="teams")teamWorkspace.open()
+        else if(route==="network")networkWorkersDialog.open()
+        else if(route==="mobile")mobileDialog.begin()
+        else if(route==="sharing")mobileDialog.begin(true)
+        else if(route==="supervision")supervisionDialog.begin()
+        else if(route==="files")window.revealFiles()
+        else if(route==="history")agentHistory.open()
+        else if(route==="activity")workspaceActivity.begin()
+        else if(route==="mail")mailDialog.begin()
+        else if(route==="tasks")sidebar.showTasks()
+    }
     Design.NodeNetworkDialog { id: nodeDialog; controller: window.controller; onCollaborationRequested: networkWorkersDialog.open() }
     Design.ConnectionsMenu {
         id: connectionsMenu; controller: window.controller
@@ -114,6 +133,7 @@ Design.WorkbenchWindow {
         controller: window.controller; workspace: workspaceController; layoutHost: dock
         onDeveloperToolsRequested: anchor => developerMenu.popup(anchor, anchor.width + 6, -developerMenu.implicitHeight)
         onImageSequenceRequested: imageFolder.open()
+        onBuiltinConfigurationRequested: route => window.configureBuiltin(route)
     }
     Connections {
         target: Design.WorkbenchPreferences

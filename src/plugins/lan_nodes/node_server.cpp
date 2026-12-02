@@ -16,6 +16,7 @@ mobile::Response response(QJsonObject result, QString error = {}, int status = 2
 }
 } // namespace
 mobile::Response Service::serve(const mobile::Request &r) {
+    if (!m_enabled) return response({}, QStringLiteral("节点插件已停用。"), 503);
     if (!m_host.chat.projects()->writable() || m_host.chat.previewMode() || !m_store.ready())
         return response({}, QStringLiteral("节点宿主不可写。"), 503);
     if (r.method == "GET" && r.path == "/pini/v1/info")

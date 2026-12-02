@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "language_services",
+  "name": "语言服务",
+  "description": "LSP 补全、诊断、跳转与重命名。",
+  "configuration": "language",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

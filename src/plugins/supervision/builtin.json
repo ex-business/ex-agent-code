@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "supervision",
+  "name": "监督任务",
+  "description": "监督派发、审批与结果核对。",
+  "configuration": "supervision",
+  "dependencies": [
+    "native_chat"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

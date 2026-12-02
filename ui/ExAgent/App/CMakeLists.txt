@@ -14,6 +14,7 @@ qt_add_qml_module(ex_agent_workbench
         components/DialogTextArea.qml components/BotManagerDialog.qml
         components/BotExtensionsDialog.qml components/BotSessionBar.qml
         components/PluginSettingsDialog.qml components/PluginManagerDialog.qml
+        components/BuiltinPluginsPane.qml components/PluginRuntimeStatus.qml components/PluginEntryModel.qml
         components/CodePluginView.qml
         components/PluginSourceDialog.qml
         components/SupervisionDialog.qml

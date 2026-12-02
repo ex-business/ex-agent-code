@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "session_mail",
+  "name": "会话通信",
+  "description": "同项目会话消息与历史组织。",
+  "configuration": "mail",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

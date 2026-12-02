@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "ssh_workspace",
+  "name": "SSH 远程工作区",
+  "description": "远程配对、Agent、PTY 与文件同步。",
+  "configuration": "ssh",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

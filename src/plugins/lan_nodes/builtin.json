@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "lan_nodes",
+  "name": "局域网节点",
+  "description": "节点托管、发现、配对及持久消息。",
+  "configuration": "lan",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 2,
+  "method": "lan.status",
+  "canDisable": 1,
+  "stopPolicy": "等待在途请求结束，撤回 Worker 授权并完成任务对账。"
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "account_profiles",
+  "name": "账号与模型",
+  "description": "账号路由、模型选择与用量。",
+  "configuration": "agent",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

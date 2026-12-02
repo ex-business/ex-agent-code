@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "workspace_viewers",
+  "name": "专用文件查看器",
+  "description": "Markdown、图片、PDF、表格与 Notebook。",
+  "configuration": "files",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

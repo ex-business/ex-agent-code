@@ -23,6 +23,7 @@ class Service final : public QObject {
     QVariantList messages() const;
     QVariantList discovered() const;
     QString error() const { return m_error; }
+    QString disableReason() const;
     QJsonObject peer(const QString &) const;
     Q_INVOKABLE QVariantMap operate(const QString &, const QVariantMap &params = {});
     void call(const QString &, const QString &, const QJsonObject &, Callback);
@@ -43,6 +44,8 @@ class Service final : public QObject {
     void pump();
     void syncPeer(const QJsonObject &);
     void setError(QString);
+    bool setEnabled(int, QString *);
+    bool m_enabled = true;
     bool m_closing = false;
     control::Host &m_host;
     Store m_store;

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "git_worktree",
+  "name": "任务工作树",
+  "description": "任务分支、隔离工作树与依赖准备。",
+  "configuration": "tasks",
+  "dependencies": [
+    "git_changes"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

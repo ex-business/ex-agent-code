@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "local_bots",
+  "name": "Bot",
+  "description": "职责、记忆与渠道执行。",
+  "configuration": "bots",
+  "dependencies": [
+    "native_chat"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

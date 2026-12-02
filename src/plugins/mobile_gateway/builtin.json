@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "mobile_gateway",
+  "name": "移动网页访问",
+  "description": "HTTPS 配对与移动页面访问。",
+  "configuration": "mobile",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

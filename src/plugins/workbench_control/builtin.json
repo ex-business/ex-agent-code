@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "workbench_control",
+  "name": "本机控制协议",
+  "description": "宿主统一认证与命令路由。",
+  "configuration": "",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

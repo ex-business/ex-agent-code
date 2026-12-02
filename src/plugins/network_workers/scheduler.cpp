@@ -1,4 +1,5 @@
 #include "network_service.h"
+#include "plugins/lan_nodes/node_service.h"
 #include <QDateTime>
 #include <QUuid>
 #include <algorithm>
@@ -75,6 +76,11 @@ void Service::pumpJobs() {
       bool chosen = false;
       for (auto v : m_config["hosts"].toArray()) {
         auto h = v.toObject();
+        // 停用的LAN插件不参与新派发选址，不能先写Sent再因入口关闭变成Uncertain。
+        if (h["transport"].toInt() == 2) {
+          const auto nodes = qobject_cast<lan::Service *>(m_host.chat.lanNodes());
+          if (!nodes || nodes->status()["enabled"].toInt() != 1) continue;
+        }
         auto hostKey = h["id"].toString();
         if (!row["host"].toString().isEmpty() && row["host"] != hostKey)
           continue;

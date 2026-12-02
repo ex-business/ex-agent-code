@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "native_chat",
+  "name": "原生 Agent 聊天",
+  "description": "原生聊天、流式事件、审批与停止。",
+  "configuration": "agent",
+  "dependencies": [
+    "account_profiles"
+  ],
+  "runtimeKind": 3,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

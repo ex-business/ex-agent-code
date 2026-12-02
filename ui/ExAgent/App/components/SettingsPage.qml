@@ -13,6 +13,7 @@ Control {
     required property var layoutHost
     property int category: 0
     readonly property var categories: ["外观", "布局", "内容显示", "编辑器", "终端", "Agent", "插件"]
+    signal builtinConfigurationRequested(string route)
     signal developerToolsRequested(var anchor)
     signal imageSequenceRequested()
     visible: false
@@ -32,7 +33,7 @@ Control {
     Design.AccountProfilesDialog { id: accounts; controller: root.controller }
     Design.AgentSettings { id: agentSettings; controller: root.controller }
     Design.NativeAgentSettings { id: nativeSettings; controller: root.controller }
-    Design.PluginManagerDialog { id: plugins; controller: root.controller }
+    Design.PluginManagerDialog { id: plugins; controller: root.controller; onConfigureRequested: route => root.builtinConfigurationRequested(route) }
     function openModule(module) {
         if (module === 0) chatSettings.begin()
         else if (module === 1) editorDisplay.begin()

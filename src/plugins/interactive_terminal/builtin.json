@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "interactive_terminal",
+  "name": "交互终端",
+  "description": "PTY 页签、分屏、回滚及链接。",
+  "configuration": "terminal",
+  "dependencies": [
+    "terminal_settings"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

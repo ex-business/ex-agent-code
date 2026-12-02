@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "global_navigation",
+  "name": "全局导航",
+  "description": "项目工作台与资源导航入口。",
+  "configuration": "",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

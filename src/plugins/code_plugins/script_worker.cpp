@@ -147,11 +147,11 @@ int runPluginWorker(int argc, char **argv) {
       boot["socket"].toString().isEmpty() ||
       boot["socket"].toString().size() > 128)
     return 2;
-  QLocalSocket socket;
-  socket.connectToServer(boot["socket"].toString());
-  if (!socket.waitForConnected(2000))
-    return 2;
-  ipc::RpcChannel channel(&socket);
+  // RpcChannel拥有socket，必须使用堆对象，避免退出时重复销毁栈对象。
+  auto *socket = new QLocalSocket;
+  socket->connectToServer(boot["socket"].toString());
+  if (!socket->waitForConnected(2000)) { delete socket; return 2; }
+  ipc::RpcChannel channel(socket);
   QJSEngine engine;
   ScriptBridge bridge(engine, channel);
   QObject::connect(&channel, &ipc::RpcChannel::requestReceived, &bridge,

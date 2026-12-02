@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "plugin_lifecycle",
+  "name": "插件管理",
+  "description": "第三方插件安装、授权与生命周期。",
+  "configuration": "",
+  "dependencies": [],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

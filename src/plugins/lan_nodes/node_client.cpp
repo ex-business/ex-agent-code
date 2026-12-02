@@ -50,7 +50,7 @@ void Service::drainHttp() {
     }
 }
 void Service::request(const QJsonObject &peer, const QString &path, const QJsonObject &body, Callback done) {
-    if (m_closing || m_requests >= 4 || !endpoint(peer["origin"].toString()) ||
+    if (m_closing || !m_enabled || m_requests >= 4 || !endpoint(peer["origin"].toString()) ||
         QJsonDocument(body).toJson(QJsonDocument::Compact).size() > 65536) {
         done({}, QStringLiteral("节点请求忙、地址无效或超过容量。")); return;
     }
@@ -74,7 +74,7 @@ void Service::call(const QString &connection, const QString &method, const QJson
             std::move(done));
 }
 void Service::pump() {
-    if (m_closing || !m_store.ready() || !m_host.chat.projects()->writable() || m_host.chat.previewMode())
+    if (m_closing || !m_enabled || !m_store.ready() || !m_host.chat.projects()->writable() || m_host.chat.previewMode())
         return;
     if (m_http && !m_waiting.isEmpty()) m_http->start();
     const auto rows = m_data["peers"].toArray();

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "session_sharing",
+  "name": "实时共享",
+  "description": "会话共享、附件与控制租约。",
+  "configuration": "sharing",
+  "dependencies": [
+    "mobile_gateway"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

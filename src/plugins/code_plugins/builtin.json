@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "code_plugins",
+  "name": "隔离代码插件运行时",
+  "description": "独立 worker 与隔离 UI 的宿主接口。",
+  "configuration": "",
+  "dependencies": [
+    "plugin_lifecycle"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}

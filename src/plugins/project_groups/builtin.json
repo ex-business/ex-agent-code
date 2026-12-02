@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "project_groups",
+  "name": "项目组",
+  "description": "多仓库项目组织与成员管理。",
+  "configuration": "",
+  "dependencies": [
+    "workbench_control"
+  ],
+  "runtimeKind": 0,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "与宿主共享生命周期，当前不支持单独停用。"
+}
