@@ -7,6 +7,7 @@
 #include "plugins/supervision/task_state.h"
 #include "agent/codex/codex_account.h"
 #include "agent/codex/thread_input.h"
+#include "plugins/team_directory/instance_profile.h"
 #include <QDir>
 #include <QJsonArray>
 #include <QFileInfo>
@@ -43,7 +44,7 @@ AgentController::AgentController(
     , m_catalog(catalog)
     , m_repository(repository)
     , m_profiles(this)
-    , m_worker(ServiceLaunch { {}, { "--agent-worker" }, "codex-agent",
+    , m_worker(ServiceLaunch { {}, teams::agentWorkerArguments(), "codex-agent",
                    { "system.ping", "stream.resume", "agent.start", "agent.stop", "agent.approve", "agent.steer" } },
           this)
 {
@@ -502,6 +503,7 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
     const auto run = newId();
     QJsonObject spec { { "conversationId", s->id }, { "runId", run }, { "prompt", effectivePrompt }, { "cwd", directory },
         { "terminalPolicy",runConfig.value("terminalPolicy",0).toInt() }, { "model", runConfig.value("model").toString() }, { "write", runConfig.value("write").toBool() }, { "fullAccess", runConfig.value("fullAccess").toBool() }, { "account", runConfig.value("account").toInt() } };
+    if(!m_teamDispatches.value(session).isEmpty())spec.insert("teamMode",1);
     if (runConfig.value("boundAccount").toInt() == runConfig.value("account").toInt() && runConfig.value("boundCwd").toString() == directory)
         spec.insert("threadId", runConfig.value("threadId").toString());
     spec.insert("identity", runConfig.value("identity").toString());
@@ -544,6 +546,8 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
     marker.activity = { { "serviceId", "codex-agent" }, { "taskState", int(State::Created) }, { "cwd", directory },
         { "account", runConfig.value("account").toInt() }, { "requestedModel", runConfig.value("model").toString() } };
     marker.activity.insert("profileId",profile);
+    // 团队派发身份与运行标记同次落盘，崩溃后能按派发 ID 对账而非重放输入。
+    if(!m_teamDispatches.value(session).isEmpty())marker.activity.insert("teamDispatch",m_teamDispatches.value(session));
     // 用户输入与派发意图必须一起写入。失败时保留草稿，不能让 worker 收到半次派发。
     const auto before = *s;
     if (s->messages.isEmpty())

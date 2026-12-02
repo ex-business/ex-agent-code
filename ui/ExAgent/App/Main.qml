@@ -78,8 +78,11 @@ Design.WorkbenchWindow {
         id: agentHistory; backend: consoleWindow.historyBackend; workspace: window.controller.workspacePath
         onHistoryChatRequested: source => window.controller.importTerminalConversation(source)
     }
+    Design.TeamWorkspaceDialog { id: teamWorkspace; controller: window.controller; onRuntimeRequested: teamRun.open() }
+    Design.TeamRunDialog { id: teamRun; controller: window.controller; configuration: teamWorkspace.configuration }
     Design.AgentCenterMenu {
         id: agentCenterMenu; controller: window.controller
+        onTeamRequested: teamWorkspace.open()
         onHistoryRequested: agentHistory.open()
         onLaunchRequested: consoleWindow.showAgentLauncher()
         onActivityRequested: workspaceActivity.begin()

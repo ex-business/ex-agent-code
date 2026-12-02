@@ -1,4 +1,5 @@
 #include "service_worker.h"
+#include "plugins/team_directory/instance_profile.h"
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
@@ -217,6 +218,8 @@ int runServiceWorker(int argc, char **argv)
     const auto token = QString::fromUtf8(input.readLine(256)).trimmed();
     if (token.size() != 64) { qCritical("缺少有效的后台认证材料"); return 2; }
     app.setOrganizationName("EX Business"); app.setApplicationName("EX Agent Code");
+    QString identity,error;
+    if(!teams::configureInstanceProfile(app,&identity,&error)){qCritical().noquote()<<error;return 2;}
     ServiceWorker worker(args[option + 1], token, args.contains("--agent-worker"));
     return app.exec();
 }

@@ -20,6 +20,7 @@
 #include "pixel_scroll_filter.h"
 #include "disclosure_input_filter.h"
 #include "services/local/service_worker.h"
+#include "plugins/team_directory/instance_profile.h"
 
 #include "agent/codex/thread_input.h"
 #include "agent/cli/session_binding.h"
@@ -90,6 +91,8 @@ int main(int argc, char *argv[])
     ProfiledApplication app(argc, argv);
     QCoreApplication::setOrganizationName("EX Business");
     QCoreApplication::setApplicationName(remoteHost?QStringLiteral("Remote Host-")+QString::fromUtf8(argv[2]):QStringLiteral("EX Agent Code"));
+    QString instanceIdentity,instanceError;
+    if(!exagent::teams::configureInstanceProfile(app,&instanceIdentity,&instanceError)){qCritical().noquote()<<instanceError;return 2;}
     // 品牌显示名独立于持久化标识，保留旧项目、会话和设置目录。
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Pini Agent"));
     QCoreApplication::setApplicationVersion("0.1.0");
@@ -121,7 +124,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     exagent::installWorkspaceViewers(engine);
     const bool profiling = app.arguments().contains("--profile-scroll") || app.arguments().contains("--profile-disclosure");
-    const QString diagnosticLabel = profiling ? QStringLiteral("滚动诊断 · PID %1").arg(app.applicationPid()) : QString();
+    const QString diagnosticLabel = profiling ? QStringLiteral("滚动诊断 · PID %1").arg(app.applicationPid()) : instanceIdentity.isEmpty()?QString{}:QStringLiteral("实例 %1 · PID %2").arg(instanceIdentity.left(8)).arg(app.applicationPid());
     engine.setInitialProperties({{"controller", QVariant::fromValue(&controller)}, {"diagnosticLabel", diagnosticLabel}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] {
         qCritical("聊天界面加载失败，请检查 QML 诊断。");

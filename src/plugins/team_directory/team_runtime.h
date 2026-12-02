@@ -1,0 +1,70 @@
+#pragma once
+#include "assignment_resolver.h"
+#include "plugins/workbench_control/control_host.h"
+#include "runtime_repository.h"
+#include "team_directory.h"
+#include <QHash>
+#include <QLockFile>
+#include <QTimer>
+namespace exagent::teams {
+enum class TeamTaskState : int {
+    Decision = 0,
+    Queued = 1,
+    Starting = 2,
+    Running = 3,
+    Complete = 4,
+    Failed = 5,
+    Cancelled = 6,
+    Uncertain = 7,
+    Blocked = 8
+};
+class TeamRuntime final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap data READ data NOTIFY changed)
+    Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(bool writable READ writable NOTIFY changed)
+  public:
+    explicit TeamRuntime(control::Host &host);
+    QVariantMap data() const {
+        return m_data.toVariantMap();
+    }
+    QString error() const {
+        return m_error;
+    }
+    bool writable() const {
+        return m_owner.isLocked() && m_host.chat.projects()->writable();
+    }
+    Q_INVOKABLE void reload();
+    Q_INVOKABLE QString bind(const QVariantMap &request);
+    Q_INVOKABLE bool bindingAction(const QString &binding, int state);
+    Q_INVOKABLE QString createTask(const QVariantMap &request);
+    Q_INVOKABLE bool action(const QString &task, int action);
+    Q_INVOKABLE QString sendMessage(const QVariantMap &request);
+    Q_INVOKABLE bool acknowledge(const QString &message, const QString &recipient);
+  signals:
+    void changed();
+
+  private:
+    bool context(const QString &assignment, const QString &grant, const QString &workspace,
+                 const QString &capability, LocalAssignmentContext *, QString *error);
+    bool validateBinding(const QJsonObject &, LocalAssignmentContext *, QString *error);
+    bool nativeWriteAllowed(const QJsonObject &, QString *error);
+    bool commit(const std::function<bool(QJsonObject &, QString *)> &);
+    void pump();
+    void reconcile();
+    bool saveTask(QJsonObject, int expectedState);
+    QString preparePrompt(const QJsonObject &, const LocalAssignmentContext &, QString *error);
+    bool input(const ChatSession &, int, QString &, QString *error);
+    control::Host &m_host;
+    TeamDirectory m_directory;
+    RuntimeRepository m_store;
+    QLockFile m_owner;
+    QJsonObject m_data;
+    QString m_error;
+    QTimer m_timer;
+    LocalEndpointArbiter m_arbiter;
+    QHash<QString, EndpointLease> m_leases;
+    QHash<QString, QString> m_inputs;
+    bool m_pumping = false;
+};
+} // namespace exagent::teams

@@ -6,6 +6,7 @@ void install_project_groups(control::Host &host);
 void install_mobile_gateway(control::Host &host);
 void install_session_sharing(control::Host &host);
 void install_plugin_lifecycle(control::Host &host);
+void install_team_directory(control::Host &host);
 void installHostPlugins(control::Host &host)
 {
     // 注册顺序沿用旧 Host，避免插件构造时依赖前序命令的行为变化。
@@ -15,5 +16,6 @@ void installHostPlugins(control::Host &host)
     install_mobile_gateway(host);
     install_session_sharing(host);
     install_plugin_lifecycle(host);
+    install_team_directory(host);
 }
 }

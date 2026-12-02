@@ -126,6 +126,7 @@ bool AgentController::submitNative(const QString &session, const QString &text,
                      {"nativeSource", source.toVariantMap()},
                      {"requestedModel", native.value("model")}};
   const auto before = *s;
+  if(!m_teamDispatches.value(session).isEmpty())marker.activity.insert("teamDispatch",m_teamDispatches.value(session));
   s->messages.append(user);
   s->messages.append(marker);
   if (!worker)

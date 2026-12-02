@@ -85,6 +85,11 @@ public:
     QJsonObject remoteAgentAccess(const QString &session,int action,const QJsonObject &params,QString *error);
     QString botExecutionKind(const QString &session) const;
     QVariantMap networkSessionIdentity(const QString &session) const;
+    QVariantMap teamSessionSettings(const QString &session) const;
+    bool configureTeamConversation(const QString &session, const QString &adapter, const QString &model,
+                                   const QString &profile, bool write, bool tools, QString *error);
+    QString submitTeamDispatch(const QString &session, const QString &text, const QString &dispatch);
+    QString teamDispatchRun(const QString &session, const QString &dispatch) const;
     QVariantMap networkWorkerDescriptor(const QString &session) const;
     QVariantMap networkWorkerReport(const QString &session,const QString &run) const;
     bool publishNetworkResult(const QString &session,const QString &dispatch,const QString &label,const QString &text,int state);
@@ -132,6 +137,7 @@ signals:
     void saved();
 
 private:
+    QHash<QString,QString> m_teamDispatches;
     bool submitTo(const QString &session, const QString &text, const QString &cwd,
         const QVariantMap &reviewNote, bool worker);
     ChatSession *find(const QString &id) const;

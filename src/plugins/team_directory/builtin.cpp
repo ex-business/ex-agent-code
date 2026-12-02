@@ -1,0 +1,150 @@
+#include "domain/ipc/protocol.h"
+#include "plugins/workbench_control/control_host.h"
+#include "team_directory.h"
+#include "team_runtime.h"
+#include <QJsonArray>
+namespace exagent::builtin {
+void install_team_directory(control::Host &host) {
+    auto *directory = new teams::TeamDirectory(&host);
+    directory->setProjects(host.chat.projects());
+    auto *runtime = new teams::TeamRuntime(host);
+    host.chat.setTeamRuntime(runtime);
+    host.add("teams.runtime", {}, [runtime](const QJsonObject &, QString *error) {
+        runtime->reload();
+        if (!runtime->error().isEmpty())
+            *error = runtime->error();
+        const auto data = QJsonObject::fromVariantMap(runtime->data());
+        return QJsonObject{{"revision", data["revision"]},
+                           {"writable", runtime->writable() ? 1 : 0},
+                           {"bindings", data["bindings"].toArray().size()},
+                           {"tasks", data["tasks"].toArray().size()},
+                           {"messages", data["messages"].toArray().size()}};
+    });
+    host.add("teams.runtime-list", {"collection", "limit", "after"},
+             [runtime](const QJsonObject &p, QString *error) {
+                 runtime->reload();
+                 if (!runtime->error().isEmpty()) {
+                     *error = runtime->error();
+                     return QJsonObject{};
+                 }
+                 const auto data = QJsonObject::fromVariantMap(runtime->data());
+                 const auto collection = p["collection"].toString();
+                 if (collection != "bindings" && collection != "tasks" && collection != "messages") {
+                     *error = QStringLiteral("未知团队运行集合。");
+                     return QJsonObject{};
+                 }
+                 QJsonArray rows;
+                 for (const auto &v : data[collection].toArray()) {
+                     auto r = v.toObject();
+                     r.remove("prompt");
+                     r.remove("executionSnapshot");
+                     r.remove("result");
+                     if (r.contains("text"))
+                         r["text"] = r["text"].toString().left(256);
+                     rows.append(r);
+                 }
+                 auto paging = p;
+                 paging.remove("collection");
+                 return control::paginate(rows, paging, error);
+             });
+    host.add("teams.runtime-get", {"collection", "id"}, [runtime](const QJsonObject &p, QString *error) {
+        runtime->reload();
+        if (!runtime->error().isEmpty()) {
+            *error = runtime->error();
+            return QJsonObject{};
+        }
+        const auto collection = p["collection"].toString();
+        if (collection != "bindings" && collection != "tasks" && collection != "messages") {
+            *error = QStringLiteral("未知团队运行集合。");
+            return QJsonObject{};
+        }
+        const auto rows = runtime->data().value(collection).toList();
+        for (const auto &v : rows)
+            if (v.toMap().value("id").toString() == p["id"].toString())
+                return QJsonObject::fromVariantMap(v.toMap());
+        *error = QStringLiteral("团队运行记录不存在。");
+        return QJsonObject{};
+    });
+    host.add("teams.binding-action", {"binding", "state"}, [runtime](const QJsonObject &p, QString *error) {
+        if (!ipc::integer(p["state"], 0, 1) ||
+            !runtime->bindingAction(p["binding"].toString(), p["state"].toInt()))
+            *error = runtime->error().isEmpty() ? QStringLiteral("绑定操作无效。") : runtime->error();
+        return QJsonObject{{"ok", error->isEmpty()}};
+    });
+    host.add("teams.message-ack", {"message", "recipient"}, [runtime](const QJsonObject &p, QString *error) {
+        if (!runtime->acknowledge(p["message"].toString(), p["recipient"].toString()))
+            *error = runtime->error();
+        return QJsonObject{{"ok", error->isEmpty()}};
+    });
+    host.add("teams.bind", {"assignment", "grant", "workspace", "session", "profile"},
+             [runtime](const QJsonObject &p, QString *error) {
+                 const auto id = runtime->bind(p.toVariantMap());
+                 if (id.isEmpty())
+                     *error = runtime->error();
+                 return QJsonObject{{"id", id}};
+             });
+    host.add("teams.task-create",
+             {"binding", "title", "prompt", "dependencies", "run", "kind", "timeoutSeconds"},
+             [runtime](const QJsonObject &p, QString *error) {
+                 const auto id = runtime->createTask(p.toVariantMap());
+                 if (id.isEmpty())
+                     *error = runtime->error();
+                 return QJsonObject{{"id", id}};
+             });
+    host.add("teams.task-action", {"task", "action"}, [runtime](const QJsonObject &p, QString *error) {
+        if (!ipc::integer(p["action"], 1, 7) || !runtime->action(p["task"].toString(), p["action"].toInt()))
+            *error = runtime->error().isEmpty() ? QStringLiteral("任务操作无效。") : runtime->error();
+        return QJsonObject{{"ok", error->isEmpty()}};
+    });
+    host.add("teams.message-send", {"id", "sender", "recipient", "text"},
+             [runtime](const QJsonObject &p, QString *error) {
+                 const auto id = runtime->sendMessage(p.toVariantMap());
+                 if (id.isEmpty())
+                     *error = runtime->error();
+                 return QJsonObject{{"id", id}};
+             });
+    host.add("teams.list", {"collection", "limit", "after"},
+             [directory](const QJsonObject &params, QString *error) {
+                 directory->reload();
+                 if (!directory->error().isEmpty()) {
+                     *error = directory->error();
+                     return QJsonObject{};
+                 }
+                 const auto data = QJsonObject::fromVariantMap(directory->data());
+                 const auto collection = params["collection"].toString();
+                 if (!data[collection].isArray()) {
+                     *error = QStringLiteral("未知团队配置集合。");
+                     return QJsonObject{};
+                 }
+                 auto paging = params;
+                 paging.remove("collection");
+                 auto result = control::paginate(data[collection].toArray(), paging, error);
+                 result["revision"] = data["revision"];
+                 return result;
+             });
+    host.add("teams.put", {"collection", "record", "revision"},
+             [directory](const QJsonObject &params, QString *error) {
+                 if (!ipc::integer(params["revision"], 0, 999999999) || !params["record"].isObject()) {
+                     *error = QStringLiteral("团队保存参数无效。");
+                     return QJsonObject{};
+                 }
+                 // RPC 与桌面使用同一仓储锁和修订检查，旧客户端不能覆盖新版本。
+                 directory->reload();
+                 if (!directory->put(params["collection"].toString(),
+                                     params["record"].toObject().toVariantMap(),
+                                     params["revision"].toInt())) {
+                     *error = directory->error();
+                     return QJsonObject{};
+                 }
+                 return QJsonObject{{"revision", directory->data().value("revision").toInt()}};
+             });
+    host.add("teams.preview", {"member"}, [directory](const QJsonObject &params, QString *error) {
+        const auto result = directory->previewExecution(params["member"].toString());
+        if (!result.value("ok").toBool()) {
+            *error = result.value("error").toString();
+            return QJsonObject{};
+        }
+        return QJsonObject::fromVariantMap(result);
+    });
+}
+} // namespace exagent::builtin

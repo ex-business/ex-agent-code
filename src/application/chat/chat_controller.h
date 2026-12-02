@@ -30,6 +30,7 @@ class ChatController final : public QObject {
     Q_PROPERTY(exagent::AgentController *agent READ agent CONSTANT)
     Q_PROPERTY(QObject *plugins READ plugins NOTIFY pluginsChanged)
     Q_PROPERTY(QObject *bots READ bots NOTIFY botsChanged)
+    Q_PROPERTY(QObject *teamRuntime READ teamRuntime NOTIFY teamRuntimeChanged)
     Q_PROPERTY(QObject *ssh READ ssh NOTIFY sshChanged)
     Q_PROPERTY(QObject *networkWorkers READ networkWorkers NOTIFY networkWorkersChanged)
     Q_PROPERTY(QObject *mobile READ mobile NOTIFY mobileChanged)
@@ -64,6 +65,7 @@ class ChatController final : public QObject {
     Q_PROPERTY(int activityStatus READ activityStatus NOTIFY sessionChanged)
 public:
     explicit ChatController(QObject *parent = nullptr);
+    QString createTeamConversation(const QString &project, const QString &workspace, const QString &title, QString *error);
     ~ChatController() override;
     BlockViewRegistry *blockViews() { return &m_blockViews; }
     MessageListModel *messages();
@@ -72,6 +74,8 @@ public:
     QObject *plugins() const { return m_plugins.data(); }
     void setPlugins(QObject *value);
     QObject *bots() const { return m_bots.data(); }
+    QObject *teamRuntime() const { return m_teamRuntime.data(); }
+    void setTeamRuntime(QObject *value);
     void setBots(QObject *value);
     const ChatMessage *conversationMessage(const QString &session, const QString &message, QString *error) const;
     QString publishSharedAttachment(const QString &session, const QString &message, const QVariantMap &attachment, QString *error);
@@ -161,6 +165,7 @@ signals:
     void sessionChanged();
     void pluginsChanged();
     void botsChanged();
+    void teamRuntimeChanged();
     void sshChanged();
     void networkWorkersChanged();
     void mobileChanged();
@@ -190,6 +195,7 @@ private:
     QList<ChatSession> m_sessions;
     QPointer<QObject> m_plugins;
     QPointer<QObject> m_bots;
+    QPointer<QObject> m_teamRuntime;
     QPointer<QObject> m_ssh;
     QPointer<QObject> m_networkWorkers;
     QPointer<QObject> m_mobile;

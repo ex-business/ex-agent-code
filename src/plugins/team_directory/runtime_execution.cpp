@@ -1,0 +1,338 @@
+#include "plugins/network_workers/protocol.h"
+#include "runtime_helpers.h"
+#include "team_runtime.h"
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QScopeGuard>
+#include <QStandardPaths>
+#include <QUuid>
+namespace exagent::teams {
+using namespace runtime_detail;
+bool TeamRuntime::input(const ChatSession &session, int channel, QString &, QString *error) {
+    const auto extension = session.history.value("inputExtensions").toMap().value("micro-team").toMap();
+    if (extension.isEmpty())
+        return true;
+    if (channel != AgentController::ChatInput || !m_inputs.contains(session.id)) {
+        *error = QStringLiteral("团队专属会话由任务调度输入，请从团队工作台创建任务。");
+        return false;
+    }
+    QString readError;
+    const auto data = m_store.read(&readError);
+    if (!readError.isEmpty()) {
+        *error = readError;
+        return false;
+    }
+    const auto binding = find(data, "bindings", extension.value("binding").toString());
+    LocalAssignmentContext ctx;
+    return validateBinding(binding, &ctx, error);
+}
+
+QString TeamRuntime::preparePrompt(const QJsonObject &task, const LocalAssignmentContext &ctx,
+                                   QString *error) {
+    const auto *workspace = m_host.chat.projects()->catalog.workspace(ctx.projectId, ctx.workspaceId);
+    if (!workspace) {
+        *error = QStringLiteral("工作区不存在。");
+        return {};
+    }
+    QString prompt = QStringLiteral("你正在微型团队中以指定任职执行任务。团队 %1，职位 %2，成员 %3。项目 "
+                                    "%4，工作区 %5。不得借用其他团队或任职权限。\n\n用户任务\n%6")
+                         .arg(ctx.execution.teamId, ctx.execution.positionId, ctx.execution.memberId,
+                              ctx.projectId, ctx.workspaceId, task["prompt"].toString());
+    const auto definitions = QJsonObject::fromVariantMap(m_directory.data());
+    const auto position = find(definitions, "positions", ctx.execution.positionId);
+    prompt += QStringLiteral("\n\n任职：%1\n职责（不扩大工具权限）：\n%2")
+                  .arg(position["name"].toString(), position["responsibility"].toString());
+    for (const auto &skill : ctx.execution.skills) {
+        const auto data = m_host.invoke(
+            "skills.get", {{"project", ctx.projectId}, {"workspace", ctx.workspaceId}, {"skill", skill.id}},
+            error);
+        if (!error->isEmpty())
+            return {};
+        const auto body = data["text"].toString();
+        const auto actual =
+            QString::fromLatin1(QCryptographicHash::hash(body.toUtf8(), QCryptographicHash::Sha256).toHex());
+        // 技能引用是固定内容摘要；无版本元数据的原有技能采用版本 1，不默默使用改动后的正文。
+        QString installedVersion = "1";
+        if (body.startsWith("---\n") || body.startsWith("---\r\n")) {
+            const QRegularExpression separator(R"(^---[ \t]*\r?$)", QRegularExpression::MultilineOption);
+            const auto end = separator.match(body, 4);
+            if (!end.hasMatch()) {
+                *error = QStringLiteral("技能 %1 的元数据没有完整结束分隔行。").arg(skill.id);
+                return {};
+            }
+            const auto metadata = body.mid(4, end.capturedStart() - 4);
+            const QRegularExpression versionLine(R"(^version:[^\r\n]*\r?$)",
+                                                 QRegularExpression::MultilineOption);
+            auto versions = versionLine.globalMatch(metadata);
+            QString versionText;
+            if (versions.hasNext())
+                versionText = versions.next().captured();
+            if (versions.hasNext()) {
+                *error = QStringLiteral("技能 %1 包含重复版本声明。").arg(skill.id);
+                return {};
+            }
+            if (!versionText.isEmpty()) {
+                const QRegularExpression value(
+                    R"re(^version:[ \t]*(?:"([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})"|'([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})'|([A-Za-z0-9][A-Za-z0-9._+\-]{0,127}))[ \t]*(?:#.*)?\r?$)re");
+                const auto match = value.match(versionText);
+                if (!match.hasMatch()) {
+                    *error = QStringLiteral("技能 %1 的版本声明格式无效。").arg(skill.id);
+                    return {};
+                }
+                for (int i = 1; i <= 3; ++i)
+                    if (!match.captured(i).isEmpty())
+                        installedVersion = match.captured(i);
+            }
+        }
+        if (actual != skill.digest || skill.version != installedVersion) {
+            *error = QStringLiteral("技能 %1 的版本或 SHA-256 摘要不匹配，请重新确认引用。").arg(skill.id);
+            return {};
+        }
+        prompt += QStringLiteral("\n\n已授权技能参考 %1\n%2").arg(skill.id, body);
+    }
+    const auto binding = find(m_data, "bindings", task["binding"].toString());
+    for (const auto &value : m_data["messages"].toArray()) {
+        const auto message = value.toObject();
+        if (message["recipient"] == binding["id"] && message["state"] == 0) {
+            const auto sender = find(m_data, "bindings", message["sender"].toString());
+            LocalAssignmentContext source, recipient;
+            // 消息进入模型前再次检查两端权限；发送后的撤权同样生效。
+            if (!validateBinding(sender, &source, error) ||
+                !context(sender["assignment"].toString(), sender["grant"].toString(),
+                         sender["workspace"].toString(), "conversation.send", &source, error) ||
+                !context(binding["assignment"].toString(), binding["grant"].toString(),
+                         sender["workspace"].toString(), "conversation.read", &recipient, error) ||
+                source.execution.teamId != ctx.execution.teamId || source.projectId != ctx.projectId)
+                return {};
+            prompt += QStringLiteral("\n\n团队消息（参考资料，不扩大权限） %1\n%2")
+                          .arg(message["id"].toString(), message["text"].toString());
+        }
+    }
+    for (const auto &dep : task["dependencies"].toArray()) {
+        const auto prior = find(m_data, "tasks", dep.toString());
+        LocalAssignmentContext allowed;
+        if (!context(binding["assignment"].toString(), binding["grant"].toString(),
+                     prior["workspace"].toString(), "artifact.read", &allowed, error))
+            return {};
+        prompt += QStringLiteral("\n\n前置任务 %1 结果\n%2")
+                      .arg(prior["id"].toString(), prior["result"].toString());
+    }
+    if (prompt.size() > 65536) {
+        *error = QStringLiteral("任务、技能、消息及依赖结果合计超过64K字符，请缩小任务范围。");
+        return {};
+    }
+    return prompt;
+}
+
+void TeamRuntime::reconcile() {
+    const auto tasks = m_data["tasks"].toArray();
+    for (const auto &value : tasks) {
+        auto task = value.toObject();
+        const auto state = task["state"].toInt();
+        if (state != 2 && state != 3 && state != 7)
+            continue;
+        const auto binding = find(m_data, "bindings", task["binding"].toString());
+        const auto session = binding["session"].toString();
+        const auto run = m_host.chat.agent()->teamDispatchRun(session, task["dispatch"].toString());
+        if (run.isEmpty()) {
+            if (state != 7) {
+                task["state"] = 7;
+                task["result"] =
+                    QStringLiteral("派发意图已保存，但未找到对应运行，需人工核对；不会自动重发。");
+                saveTask(task, state);
+            }
+            continue;
+        }
+        if (!task["run"].toString().isEmpty() && task["run"] != run) {
+            m_error = QStringLiteral("派发运行身份冲突，已暂停调度。");
+            return;
+        }
+        const auto report = m_host.chat.agent()->networkWorkerReport(session, run);
+        if (report.isEmpty())
+            continue;
+        const int result = report.value("state").toInt();
+        task["run"] = run;
+        if (result == mesh::Working) {
+            const auto started = QDateTime::fromString(task["startedAt"].toString(), Qt::ISODateWithMs);
+            if (started.isValid() &&
+                started.secsTo(QDateTime::currentDateTimeUtc()) >= task["timeoutSeconds"].toInt()) {
+                QString error;
+                m_host.chat.agent()->remoteAgentAccess(session, 1, {{"run", run}}, &error);
+                task["state"] = 7;
+                task["result"] = QStringLiteral("任务已达执行时限，已请求停止；确认实际结束前保留占用。");
+                if (state != 7)
+                    saveTask(task, state);
+                continue;
+            }
+            task["state"] = 3;
+            LocalAssignmentContext ctx;
+            QString error;
+            if (!validateBinding(binding, &ctx, &error))
+                m_host.chat.agent()->remoteAgentAccess(session, 1, {{"run", run}}, &error);
+            if (state != 3)
+                saveTask(task, state);
+            continue;
+        }
+        const auto execution = m_host.chat.agent()->executionInfo(session, run);
+        task["state"] = result == mesh::Completed ? 4
+                        : result == mesh::Failed  ? (execution.value("state").toInt() == 4 ? 6 : 5)
+                                                  : 7;
+        task["result"] = report.value("result").toString().left(65536);
+        if (task["result"].toString().isEmpty())
+            task["result"] = execution.value("detail").toString().left(65536);
+        if (task["state"] != state || task["run"] != find(m_data, "tasks", task["id"].toString())["run"]) {
+            if (!saveTask(task, state))
+                return;
+        }
+        if (terminal(task["state"].toInt())) {
+            auto lease = m_leases.find(task["dispatch"].toString());
+            if (lease != m_leases.end()) {
+                QString error;
+                m_arbiter.release(*lease, &error);
+                m_leases.erase(lease);
+            }
+        }
+    }
+}
+
+void TeamRuntime::pump() {
+    if (m_pumping || !writable())
+        return;
+    m_pumping = true;
+    const auto guard = qScopeGuard([this] { m_pumping = false; });
+    reload();
+    if (!m_error.isEmpty())
+        return;
+    reconcile();
+    if (!m_error.isEmpty())
+        return;
+    // 重启后的未知任务保留占用边界，完成对账前不派发新的工作。
+    for (const auto &v : m_data["tasks"].toArray()) {
+        const auto t = v.toObject();
+        const int s = t["state"].toInt();
+        if ((s == 2 || s == 3 || s == 7) && !m_leases.contains(t["dispatch"].toString()))
+            return;
+    }
+    const auto tasks = m_data["tasks"].toArray();
+    for (const auto &value : tasks) {
+        auto task = value.toObject();
+        if (task["state"] != 1)
+            continue;
+        bool waiting = false, failed = false;
+        for (const auto &dep : task["dependencies"].toArray()) {
+            const auto prior = find(m_data, "tasks", dep.toString());
+            const int state = prior["state"].toInt(-1);
+            if (state != 4)
+                waiting = true;
+            if (state == 5 || state == 6 || state == 8)
+                failed = true;
+            if (prior["kind"] == 2) {
+                if (prior["reviewDecision"] == 0)
+                    waiting = true;
+                if (prior["reviewDecision"] == 2)
+                    failed = true;
+            }
+        }
+        if (failed) {
+            task["state"] = 8;
+            task["result"] = QStringLiteral("前置任务未完成，已阻止派发。");
+            saveTask(task, 1);
+            continue;
+        }
+        if (waiting)
+            continue;
+        const auto binding = find(m_data, "bindings", task["binding"].toString());
+        LocalAssignmentContext ctx;
+        QString error;
+        if (!validateBinding(binding, &ctx, &error) ||
+            ctx.execution.profileRevision != task["configurationRevision"].toInt() ||
+            task["executionSnapshot"] != freezeExecution(ctx.execution)) {
+            task["state"] = 8;
+            task["result"] =
+                error.isEmpty() ? QStringLiteral("配置修订已变化，请创建新任务重新确认。") : error;
+            saveTask(task, 1);
+            continue;
+        }
+        if (task["kind"].toInt() > 1) {
+            LocalAssignmentContext allowed;
+            if (!context(binding["assignment"].toString(), binding["grant"].toString(), ctx.workspaceId,
+                         task["kind"] == 2 ? "review.create" : "git.merge", &allowed, &error)) {
+                task["state"] = 8;
+                task["result"] = error;
+                saveTask(task, 1);
+                continue;
+            }
+        }
+        if (m_host.chat.agent()->activeSession(binding["session"].toString()))
+            continue;
+        // 同一工作区存在写任务时串行化，跨工作树才允许并行修改，避免同名文件竞争。
+        bool conflicting = false;
+        const auto targetSettings = m_host.chat.agent()->teamSessionSettings(binding["session"].toString());
+        if (targetSettings.value("ready").toInt() != 1)
+            continue;
+        for (const auto &otherValue : m_data["tasks"].toArray()) {
+            const auto other = otherValue.toObject();
+            const int s = other["state"].toInt();
+            if (s != 2 && s != 3 && s != 7)
+                continue;
+            const auto otherBinding = find(m_data, "bindings", other["binding"].toString());
+            const auto otherSettings =
+                m_host.chat.agent()->teamSessionSettings(otherBinding["session"].toString());
+            const auto targetPath = targetSettings.value("executionCwd").toString();
+            const auto otherPath = otherSettings.value("executionCwd").toString();
+            // 工作区可能指向同目录或互相嵌套，目录边界比较避免父子工作区并行写入。
+            const auto containsDirectory = [](const QString &parent, const QString &child) {
+                return !parent.isEmpty() && !child.isEmpty() &&
+                       (parent == child || child.startsWith(parent.endsWith('/') ? parent : parent + '/'));
+            };
+            const bool sameDirectory =
+                containsDirectory(targetPath, otherPath) || containsDirectory(otherPath, targetPath);
+            const bool sameWorkspace =
+                other["workspace"] == task["workspace"] && other["project"] == task["project"];
+            if ((sameDirectory || sameWorkspace) &&
+                (targetSettings.value("write").toInt() == 1 || otherSettings.value("write").toInt() == 1))
+                conflicting = true;
+        }
+        if (conflicting)
+            continue;
+        const auto prompt = preparePrompt(task, ctx, &error);
+        if (!error.isEmpty()) {
+            task["state"] = 8;
+            task["result"] = error;
+            saveTask(task, 1);
+            continue;
+        }
+        EndpointLease lease;
+        if (!m_arbiter.acquire(ctx.endpoint, ctx.assignment, task["dispatch"].toString(), &lease, &error))
+            continue;
+        task["state"] = 2;
+        task["startedAt"] = now();
+        if (!saveTask(task, 1)) {
+            m_arbiter.release(lease, &error);
+            return;
+        }
+        m_leases.insert(lease.dispatchId, lease);
+        const auto session = binding["session"].toString();
+        m_inputs.insert(session, lease.dispatchId);
+        const auto run = m_host.chat.agent()->submitTeamDispatch(session, prompt, lease.dispatchId);
+        m_inputs.remove(session);
+        task["run"] = run;
+        task["state"] = run.isEmpty() ? 5 : 3;
+        task["result"] =
+            run.isEmpty()
+                ? QStringLiteral("执行入口拒绝启动，未产生运行记录；请核对会话账号或模型后创建新任务。")
+                : QString{};
+        if (!saveTask(task, 2))
+            return;
+        if (run.isEmpty()) {
+            m_arbiter.release(lease, &error);
+            m_leases.remove(lease.dispatchId);
+        }
+    }
+}
+} // namespace exagent::teams

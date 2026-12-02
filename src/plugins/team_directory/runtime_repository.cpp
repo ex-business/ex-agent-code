@@ -1,0 +1,226 @@
+#include "runtime_repository.h"
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLockFile>
+#include <QMap>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSet>
+#include <QUuid>
+namespace exagent::teams {
+namespace {
+constexpr qint64 MaxBytes = 4 * 1024 * 1024;
+bool integer(const QJsonValue &v, int minimum, int maximum) {
+    return v.isDouble() && v.toDouble() == v.toInt(-1) && v.toInt() >= minimum && v.toInt() <= maximum;
+}
+bool uuid(const QJsonValue &v) {
+    return v.isString() && !QUuid(v.toString()).isNull() &&
+           QUuid(v.toString()).toString(QUuid::WithoutBraces) == v.toString();
+}
+bool string(const QJsonValue &v, int max, bool empty = false) {
+    return v.isString() && (empty || !v.toString().trimmed().isEmpty()) && v.toString().size() <= max &&
+           !v.toString().contains(QChar::Null);
+}
+bool fields(const QJsonObject &r, const QStringList &names) {
+    if (r.size() != names.size())
+        return false;
+    for (const auto &key : names)
+        if (!r.contains(key))
+            return false;
+    return true;
+}
+bool valid(const QJsonObject &root) {
+    if (root.size() != 5 || root["version"] != 1 || !root["revision"].isDouble() ||
+        root["revision"].toDouble() != root["revision"].toInt(-1) || root["revision"].toInt() < 0)
+        return false;
+    for (const auto &collection : {"bindings", "tasks", "messages"}) {
+        if (!root[collection].isArray() || root[collection].toArray().size() > 2048)
+            return false;
+        QSet<QString> ids;
+        for (const auto &value : root[collection].toArray()) {
+            if (!value.isObject())
+                return false;
+            const auto id = value.toObject()["id"].toString();
+            if (QUuid(id).isNull() || ids.contains(id))
+                return false;
+            ids.insert(id);
+        }
+    }
+    // 运行账本能触发真实执行，必须完整验证白名单、状态与引用，合法 JSON 不等于合法任务。
+    QMap<QString, QJsonObject> bindings, tasks;
+    static const QRegularExpression hash("^[0-9a-f]{64}$");
+    for (const auto &v : root["bindings"].toArray()) {
+        const auto r = v.toObject();
+        if (!fields(r, {"id", "assignment", "grant", "project", "workspace", "session", "settingsDigest",
+                        "identityDigest", "state"}) ||
+            !uuid(r["id"]) || !uuid(r["assignment"]) || !uuid(r["grant"]) || !uuid(r["session"]) ||
+            !string(r["project"], 128) || !string(r["workspace"], 128) ||
+            !hash.match(r["identityDigest"].toString()).hasMatch() ||
+            !hash.match(r["settingsDigest"].toString()).hasMatch() || !integer(r["state"], 0, 1))
+            return false;
+        bindings.insert(r["id"].toString(), r);
+    }
+    QSet<QString> dispatches;
+    QMap<QString, QString> workflows;
+    for (const auto &v : root["tasks"].toArray()) {
+        const auto r = v.toObject();
+        auto legacy=r;legacy.remove("executionSnapshot");
+        if(r.contains("executionSnapshot")){
+            const auto s=r["executionSnapshot"].toObject();
+            if(!fields(s,{"member","team","position","grade","adapter","model","revision","skills"})
+                ||!uuid(s["member"])||!uuid(s["team"])||!uuid(s["position"])||!uuid(s["grade"])
+                ||!string(s["adapter"],128)||!string(s["model"],128)||!integer(s["revision"],1,1000000000)
+                ||s["revision"]!=r["configurationRevision"]||s["team"]!=r["team"]||!s["skills"].isArray()||s["skills"].toArray().size()>128)return false;
+            QSet<QString> skills;
+            for(const auto &value:s["skills"].toArray()){
+                const auto skill=value.toObject();
+                if(!fields(skill,{"id","version","digest"})||!string(skill["id"],256)||!string(skill["version"],256)||!string(skill["digest"],256)||skills.contains(skill["id"].toString()))return false;
+                skills.insert(skill["id"].toString());
+            }
+        }
+        const auto b = bindings.value(r["binding"].toString());
+        if (!fields(legacy, {"id",
+                        "workflow",
+                        "dispatch",
+                        "binding",
+                        "assignment",
+                        "team",
+                        "project",
+                        "workspace",
+                        "title",
+                        "prompt",
+                        "dependencies",
+                        "state",
+                        "configurationRevision",
+                        "createdAt",
+                        "updatedAt",
+                        "run",
+                        "result",
+                        "kind",
+                        "reviewDecision",
+                        "timeoutSeconds",
+                        "startedAt"}) ||
+            !uuid(r["id"]) || !uuid(r["workflow"]) || !uuid(r["dispatch"]) || !uuid(r["binding"]) ||
+            !uuid(r["assignment"]) || !uuid(r["team"]) || !string(r["project"], 128) ||
+            !string(r["workspace"], 128) || !string(r["title"], 120) || !string(r["prompt"], 8192) ||
+            !string(r["result"], 65536, true) || !string(r["run"], 128, true) ||
+            (!r["run"].toString().isEmpty() && !uuid(r["run"])) || !integer(r["state"], 0, 8) ||
+            !integer(r["kind"], 1, 3) || !integer(r["reviewDecision"], 0, 2) ||
+            !integer(r["configurationRevision"], 1, 1000000000) || !integer(r["timeoutSeconds"], 30, 86400) ||
+            !string(r["startedAt"], 64, true) || !string(r["createdAt"], 64) || !string(r["updatedAt"], 64) ||
+            !QDateTime::fromString(r["createdAt"].toString(), Qt::ISODateWithMs).isValid() ||
+            !QDateTime::fromString(r["updatedAt"].toString(), Qt::ISODateWithMs).isValid() || b.isEmpty() ||
+            r["assignment"] != b["assignment"] || r["project"] != b["project"] ||
+            r["workspace"] != b["workspace"] || !r["dependencies"].isArray() ||
+            r["dependencies"].toArray().size() > 64 || dispatches.contains(r["dispatch"].toString()))
+            return false;
+        if ((r["state"] == 3 || r["state"] == 4) && !uuid(r["run"]))
+            return false;
+        if ((r["state"] == 2 || r["state"] == 3 || r["state"] == 4) &&
+            !QDateTime::fromString(r["startedAt"].toString(), Qt::ISODateWithMs).isValid())
+            return false;
+        QSet<QString> dependencies;
+        bool reviewDependency = false;
+        for (const auto &dep : r["dependencies"].toArray()) {
+            const auto prior = tasks.value(dep.toString());
+            if (!uuid(dep) || dependencies.contains(dep.toString()) || prior.isEmpty() ||
+                prior["team"] != r["team"] || prior["project"] != r["project"] ||
+                prior["workflow"] != r["workflow"])
+                return false;
+            dependencies.insert(dep.toString());
+            if (r["kind"] == 2 && prior["assignment"] == r["assignment"])
+                return false;
+            if (prior["kind"] == 2)
+                reviewDependency = true;
+        }
+        if ((r["kind"] == 2 && dependencies.isEmpty()) || (r["kind"] == 3 && !reviewDependency) ||
+            (r["reviewDecision"] != 0 && (r["kind"] != 2 || r["state"] != 4)))
+            return false;
+        const auto scope = r["team"].toString() + ":" + r["project"].toString();
+        const auto workflow = r["workflow"].toString();
+        if (workflows.contains(workflow) && workflows[workflow] != scope)
+            return false;
+        workflows[workflow] = scope;
+        tasks.insert(r["id"].toString(), r);
+        dispatches.insert(r["dispatch"].toString());
+    }
+    for (const auto &v : root["messages"].toArray()) {
+        const auto r = v.toObject();
+        const auto a = bindings.value(r["sender"].toString()), b = bindings.value(r["recipient"].toString());
+        if (!fields(r, {"id", "sender", "recipient", "team", "project", "text", "state", "createdAt"}) ||
+            !uuid(r["id"]) || !uuid(r["sender"]) || !uuid(r["recipient"]) || !uuid(r["team"]) ||
+            !string(r["project"], 128) || !string(r["text"], 8192) || !integer(r["state"], 0, 1) ||
+            !string(r["createdAt"], 64) ||
+            !QDateTime::fromString(r["createdAt"].toString(), Qt::ISODateWithMs).isValid() || a.isEmpty() ||
+            b.isEmpty() || a["project"] != r["project"] || b["project"] != r["project"])
+            return false;
+    }
+    return true;
+}
+} // namespace
+RuntimeRepository::RuntimeRepository(QString directory) : m_directory(std::move(directory)) {}
+QJsonObject RuntimeRepository::read(QString *error) const {
+    if (error)
+        error->clear();
+    auto fail = [error](const QString &why) {
+        if (error)
+            *error = why;
+        return QJsonObject{};
+    };
+    if (!QDir::isAbsolutePath(m_directory) || QFileInfo(m_directory).isSymLink())
+        return fail(QStringLiteral("团队运行存储目录无效。"));
+    const auto path = QDir(m_directory).filePath("runtime.json");
+    if (QFileInfo(path).isSymLink())
+        return fail(QStringLiteral("运行账本不能使用符号链接。"));
+    if (!QFileInfo::exists(path))
+        return {{"version", 1},
+                {"revision", 0},
+                {"bindings", QJsonArray{}},
+                {"tasks", QJsonArray{}},
+                {"messages", QJsonArray{}}};
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("运行账本不可读取。"));
+    const auto bytes = file.read(MaxBytes + 1);
+    QJsonParseError parse;
+    const auto doc = QJsonDocument::fromJson(bytes, &parse);
+    if (bytes.size() > MaxBytes || file.error() != QFileDevice::NoError ||
+        parse.error != QJsonParseError::NoError || !doc.isObject() || !valid(doc.object()))
+        return fail(QStringLiteral("运行账本损坏，已暂停自动派发，保留原文件。"));
+    return doc.object();
+}
+bool RuntimeRepository::update(const std::function<bool(QJsonObject &, QString *)> &change, QString *error) {
+    if (error)
+        error->clear();
+    auto fail = [error](const QString &why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (!QDir::isAbsolutePath(m_directory) || QFileInfo(m_directory).isSymLink() ||
+        !QDir().mkpath(m_directory))
+        return fail(QStringLiteral("无法准备运行账本目录。"));
+    QLockFile lock(QDir(m_directory).filePath("runtime.lock"));
+    if (!lock.tryLock(0))
+        return fail(QStringLiteral("运行账本正在更新，请稍后重试。"));
+    auto root = read(error);
+    if (root.isEmpty() || !change(root, error))
+        return false;
+    if (root["revision"].toInt() >= 1000000000)
+        return fail(QStringLiteral("运行账本修订已达上限。"));
+    root["revision"] = root["revision"].toInt() + 1;
+    const auto bytes = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    if (!valid(root) || bytes.size() > MaxBytes)
+        return fail(QStringLiteral("运行账本格式无效或超过容量，请先导出历史。"));
+    QSaveFile file(QDir(m_directory).filePath("runtime.json"));
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) ||
+        file.write(bytes) != bytes.size() || !file.commit())
+        return fail(QStringLiteral("运行账本保存失败，禁止继续派发。"));
+    return true;
+}
+} // namespace exagent::teams

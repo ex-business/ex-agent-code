@@ -1,0 +1,259 @@
+#include "domain/ipc/protocol.h"
+#include "plugins/network_workers/protocol.h"
+#include "runtime_helpers.h"
+#include "team_runtime.h"
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QScopeGuard>
+#include <QStandardPaths>
+#include <QUuid>
+namespace exagent::teams {
+using namespace runtime_detail;
+QString TeamRuntime::createTask(const QVariantMap &request) {
+    const auto p = QJsonObject::fromVariantMap(request);
+    const QSet<QString> fields{"binding", "title", "prompt", "dependencies", "run", "kind", "timeoutSeconds"};
+    for (auto it = p.begin(); it != p.end(); ++it)
+        if (!fields.contains(it.key())) {
+            m_error = QStringLiteral("任务包含未知字段。");
+            emit changed();
+            return {};
+        }
+    reload();
+    LocalAssignmentContext ctx;
+    const auto binding = find(m_data, "bindings", p["binding"].toString());
+    if (!text(p["title"], 120) || !text(p["prompt"], 8192) || !validateBinding(binding, &ctx, &m_error)) {
+        if (m_error.isEmpty())
+            m_error = QStringLiteral("请填写任务标题、正文与有效任职绑定。");
+        emit changed();
+        return {};
+    }
+    const auto dependencies = p["dependencies"].isUndefined() ? QJsonArray{} : p["dependencies"].toArray();
+    if ((!p["dependencies"].isUndefined() && !p["dependencies"].isArray()) || dependencies.size() > 64) {
+        m_error = QStringLiteral("任务依赖格式无效。");
+        emit changed();
+        return {};
+    }
+    QSet<QString> seen;
+    const auto kindValue = p["kind"].isUndefined() ? QJsonValue(1) : p["kind"];
+    if (!ipc::integer(kindValue, 1, 3)) {
+        m_error = QStringLiteral("任务类型须为工作1、审查2或集成3。");
+        emit changed();
+        return {};
+    }
+    const int kind = kindValue.toInt();
+    const auto timeout = p["timeoutSeconds"].isUndefined() ? QJsonValue(900) : p["timeoutSeconds"];
+    if (!ipc::integer(timeout, 30, 86400)) {
+        m_error = QStringLiteral("执行时限须为30到86400秒。");
+        emit changed();
+        return {};
+    }
+    if (kind > 1) {
+        LocalAssignmentContext allowed;
+        if (!context(binding["assignment"].toString(), binding["grant"].toString(), ctx.workspaceId,
+                     kind == 2 ? "review.create" : "git.merge", &allowed, &m_error)) {
+            emit changed();
+            return {};
+        }
+    }
+    bool reviewDependency = false;
+    for (const auto &dep : dependencies) {
+        const auto prior = find(m_data, "tasks", dep.toString());
+        if (prior.isEmpty() || prior["project"] != ctx.projectId || prior["team"] != ctx.execution.teamId ||
+            seen.contains(dep.toString())) {
+            m_error = QStringLiteral("依赖任务必须是同团队同项目中已存在的任务，不能重复。");
+            emit changed();
+            return {};
+        }
+        seen.insert(dep.toString());
+        if (kind == 2 && prior["assignment"] == ctx.assignment.id) {
+            m_error = QStringLiteral("审查必须由独立任职承担，不能自审。");
+            emit changed();
+            return {};
+        }
+        if (prior["kind"] == 2)
+            reviewDependency = true;
+    }
+    if ((kind == 2 && dependencies.isEmpty()) || (kind == 3 && !reviewDependency)) {
+        m_error = QStringLiteral("审查需要前置工作，集成需要前置审查。");
+        emit changed();
+        return {};
+    }
+    QString workflow = p["run"].toString();
+    if (workflow.isEmpty())
+        workflow = dependencies.isEmpty()
+                       ? uuid()
+                       : find(m_data, "tasks", dependencies.first().toString())["workflow"].toString();
+    if (QUuid(workflow).isNull()) {
+        m_error = QStringLiteral("团队执行批次标识无效。");
+        emit changed();
+        return {};
+    }
+    for (const auto &dep : dependencies)
+        if (find(m_data, "tasks", dep.toString())["workflow"] != workflow) {
+            m_error = QStringLiteral("前置任务须属于同一执行批次。");
+            emit changed();
+            return {};
+        }
+    for (const auto &v : m_data["tasks"].toArray()) {
+        const auto prior = v.toObject();
+        if (prior["workflow"] == workflow &&
+            (prior["project"] != ctx.projectId || prior["team"] != ctx.execution.teamId)) {
+            m_error = QStringLiteral("执行批次不能跨团队或项目复用。");
+            emit changed();
+            return {};
+        }
+    }
+    int workflowTasks = 0;
+    for (const auto &v : m_data["tasks"].toArray())
+        if (v.toObject()["workflow"] == workflow)
+            ++workflowTasks;
+    if (workflowTasks >= 64) {
+        m_error = QStringLiteral("单个执行批次最多64项任务，请拆分目标。");
+        emit changed();
+        return {};
+    }
+    const auto id = uuid();
+    QJsonObject task{{"id", id},
+                     {"workflow", workflow},
+                     {"dispatch", uuid()},
+                     {"binding", binding["id"]},
+                     {"assignment", ctx.assignment.id},
+                     {"team", ctx.execution.teamId},
+                     {"project", ctx.projectId},
+                     {"workspace", ctx.workspaceId},
+                     {"title", p["title"]},
+                     {"prompt", p["prompt"]},
+                     {"dependencies", dependencies},
+                     {"kind", kind},
+                     {"reviewDecision", 0},
+                     {"timeoutSeconds", timeout},
+                     {"startedAt", ""},
+                     {"state", 0},
+                     {"configurationRevision", ctx.execution.profileRevision},
+                     {"executionSnapshot", freezeExecution(ctx.execution)},
+                     {"createdAt", now()},
+                     {"updatedAt", now()},
+                     {"run", ""},
+                     {"result", ""}};
+    if (!commit([&](QJsonObject &root, QString *) {
+            auto tasks = root["tasks"].toArray();
+            tasks.append(task);
+            root["tasks"] = tasks;
+            return true;
+        }))
+        return {};
+    return id;
+}
+
+bool TeamRuntime::saveTask(QJsonObject row, int expectedState) {
+    row["updatedAt"] = now();
+    return commit([&](QJsonObject &root, QString *error) {
+        const auto current = find(root, "tasks", row["id"].toString());
+        if (current["state"].toInt(-1) != expectedState || current["dispatch"] != row["dispatch"]) {
+            *error = QStringLiteral("任务状态已变化，请重新读取。");
+            return false;
+        }
+        return replace(root, "tasks", row);
+    });
+}
+
+bool TeamRuntime::action(const QString &id, int operation) {
+    if (!writable()) {
+        m_error = QStringLiteral("只读宿主不能操作执行任务。");
+        emit changed();
+        return false;
+    }
+    reload();
+    auto task = find(m_data, "tasks", id);
+    const int before = task["state"].toInt(-1);
+    if (task.isEmpty() || operation < 1 || operation > 7) {
+        m_error = QStringLiteral("任务或操作无效。");
+        emit changed();
+        return false;
+    }
+    if (operation == 1 && before == 0) {
+        task["state"] = 1;
+        return saveTask(task, before);
+    }
+    // 审查产出不等同批准；用户决定通过/返工，集成任务读取这一独立决策门。
+    if ((operation == 6 || operation == 7) && before == 4 && task["kind"] == 2 &&
+        task["reviewDecision"] == 0) {
+        task["reviewDecision"] = operation == 6 ? 1 : 2;
+        return saveTask(task, before);
+    }
+    if (operation == 2 && (before == 0 || before == 1 || before == 8)) {
+        task["state"] = 6;
+        return saveTask(task, before);
+    }
+    if (operation == 2 && (before == 2 || before == 3 || before == 7)) {
+        const auto binding = find(m_data, "bindings", task["binding"].toString());
+        const auto run = task["run"].toString();
+        if (run.isEmpty()) {
+            m_error = QStringLiteral("结果未知，先核对执行会话，不能直接释放任职。");
+            emit changed();
+            return false;
+        }
+        QString error;
+        const auto reply =
+            m_host.chat.agent()->remoteAgentAccess(binding["session"].toString(), 1, {{"run", run}}, &error);
+        Q_UNUSED(reply);
+        m_error = error;
+        emit changed();
+        return error.isEmpty();
+    }
+    // 不确定任务只有人工确认结束后可关闭；不会以“重试”名义重放已执行输入。
+    if (operation == 3 && before == 7) {
+        const auto binding = find(m_data, "bindings", task["binding"].toString());
+        if (m_host.chat.agent()->activeSession(binding["session"].toString())) {
+            m_error = QStringLiteral("执行会话仍在运行，不能关闭待核对任务。");
+            emit changed();
+            return false;
+        }
+        task["state"] = 5;
+        task["result"] = QStringLiteral("用户已核对并关闭不确定派发；如需重做请创建新任务。");
+        if (!saveTask(task, before))
+            return false;
+        auto lease = m_leases.find(task["dispatch"].toString());
+        if (lease != m_leases.end()) {
+            QString error;
+            m_arbiter.release(*lease, &error);
+            m_leases.erase(lease);
+        }
+        return true;
+    }
+    if ((operation == 4 || operation == 5) && before == 3) {
+        const auto binding = find(m_data, "bindings", task["binding"].toString());
+        QString error;
+        if (operation == 4) {
+            LocalAssignmentContext ctx;
+            if (!validateBinding(binding, &ctx, &m_error)) {
+                emit changed();
+                return false;
+            }
+        }
+        const auto info =
+            m_host.chat.agent()->remoteAgentAccess(binding["session"].toString(), 0, {}, &error);
+        const auto approvals = info["approvals"].toArray();
+        if (!error.isEmpty() || approvals.isEmpty()) {
+            m_error = error.isEmpty() ? QStringLiteral("当前没有可处理的执行审批。") : error;
+            emit changed();
+            return false;
+        }
+        m_host.chat.agent()->remoteAgentAccess(binding["session"].toString(), 2,
+                                               {{"run", task["run"]},
+                                                {"token", approvals.first().toObject()["token"]},
+                                                {"allow", operation == 4 ? 1 : 0}},
+                                               &error);
+        m_error = error;
+        emit changed();
+        return error.isEmpty();
+    }
+    m_error = QStringLiteral("此任务状态不允许该操作。");
+    emit changed();
+    return false;
+}
+} // namespace exagent::teams

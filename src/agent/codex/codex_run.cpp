@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QUuid>
 #include <algorithm>
 #include "domain/content/content_block.h"
@@ -19,8 +20,11 @@ Run::Run(QJsonObject spec, QObject *parent)
 {
     m_deadline.setSingleShot(true);
     m_deadline.setInterval(30000);
-    connect(&m_deadline, &QTimer::timeout, this,
-        [this] { finish(int(State::Interrupted), QStringLiteral("引擎应答超时，未自动重新派发。")); });
+    connect(&m_deadline, &QTimer::timeout, this, [this] {
+        // 仅记录协议阶段，不输出提示词或凭据，便于区分启动、认证与派发超时。
+        const auto stage=m_pending.isEmpty()?QStringLiteral("进程启动"):QStringList(m_pending.values()).join(", ");
+        finish(int(State::Interrupted), QStringLiteral("引擎应答超时（%1），未自动重新派发。").arg(stage));
+    });
     m_flush.setSingleShot(true);
     m_flush.setInterval(32);
     connect(&m_flush, &QTimer::timeout, this, &Run::flushOutput);
@@ -45,7 +49,7 @@ void Run::start()
 {
     m_deadline.start();
     report(activity::Working);
-    m_connection.start(Account(m_spec["account"].toInt()), m_spec["cwd"].toString(),m_spec["accountHome"].toString());
+    m_connection.start(Account(m_spec["account"].toInt()), m_spec["cwd"].toString(),m_spec["accountHome"].toString(),m_spec["teamMode"]==1);
 }
 void Run::emitEvent(QJsonObject data)
 {
@@ -146,7 +150,20 @@ void Run::result(const QString &method, const QJsonObject &value)
         if(!limits.isEmpty())emitEvent({{"kind","accountLimits"},{"limits",limits}});
     } else if (method == "initialize") {
         m_connection.send({ { "method", "initialized" } });
-        request("account/read", { { "refreshToken", false } });
+        if(m_spec["teamMode"]==1)request("config/read",{{"includeLayers",false},{"cwd",m_spec["cwd"]}});
+        else request("account/read", { { "refreshToken", false } });
+    } else if(method=="config/read" && m_spec["teamMode"]==1){
+        // 仅提取 MCP 名称用于关闭继承，不保存、输出配置中的凭据或服务器参数。
+        const auto config=value["config"].toObject();
+        if(!config["mcp_servers"].isObject()){finish(int(State::Failed),QStringLiteral("无法核对团队执行的 MCP 继承范围。"));return;}
+        const auto servers=config["mcp_servers"].toObject();QJsonObject overrides;
+        const QRegularExpression safeName("^[A-Za-z0-9_-]{1,100}$");
+        for(auto it=servers.begin();it!=servers.end();++it){
+            if(!safeName.match(it.key()).hasMatch()){finish(int(State::Failed),QStringLiteral("MCP 名称不能安全映射到团队执行配置，已拒绝继承。"));return;}
+            overrides["mcp_servers."+it.key()+".enabled"]=false;
+        }
+        m_spec["teamMcpOverrides"]=overrides;
+        request("account/read",{{"refreshToken",false}});
     } else if (method == "account/read") {
         const auto account = value["account"].toObject();
         if ((account.isEmpty() && value["requiresOpenaiAuth"].toBool(true))
@@ -180,6 +197,14 @@ void Run::result(const QString &method, const QJsonObject &value)
         QJsonObject options { { "cwd", m_spec["cwd"] }, { "approvalPolicy", m_spec["fullAccess"].toBool() ? "never" : "on-request" },
             { "approvalsReviewer", "user" },
             { "sandbox", m_spec["fullAccess"].toBool() ? "danger-full-access" : m_spec["write"].toBool() ? "workspace-write" : "read-only" } };
+        // 团队执行只使用宿主已核验的技能快照，避免继承账号全局插件与技能上下文。
+        // 此覆盖仅随团队派发传入，不修改用户配置，也不改变普通会话。
+        if(m_spec["teamMode"]==1){auto overrides=m_spec["teamMcpOverrides"].toObject();const QJsonObject scoped{
+            {"features.skip_host_skill_discovery",true},{"features.plugins",false},
+            {"features.apps",false},{"features.remote_plugin",false},{"skills.include_instructions",false}};
+            for(auto it=scoped.begin();it!=scoped.end();++it)overrides[it.key()]=it.value();
+            options.insert("config",overrides);
+        }
         if (!m_spec["model"].toString().isEmpty())
             options.insert("model", m_spec["model"]);
         const auto bound = m_spec["threadId"].toString();
