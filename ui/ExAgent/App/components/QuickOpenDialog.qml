@@ -35,8 +35,10 @@ Design.WorkbenchDialog {
         open()
         if (files) indexer.scan(workspace.writableWorkspace ? workspace.rootPath : "")
         else refreshTargets()
-        input.forceActiveFocus()
+        // 点击事件和弹出过渡结束后再定位，避免导航按钮或弹层接管焦点。
+        Qt.callLater(panel.focusInput)
     }
+    function focusInput() { if (panel.visible) input.forceActiveFocus(Qt.ShortcutFocusReason) }
     function selectCurrent() {
         if (list.currentIndex >= 0 && list.currentIndex < results.length) targetChosen(results[list.currentIndex])
     }
@@ -46,6 +48,8 @@ Design.WorkbenchDialog {
     }
     QuickFileIndex { id: indexer; onChanged: if (panel.files) panel.updateResults(true) }
     onClosed: { indexer.scan(""); targets=[]; results=[] }
+    onOpened: Qt.callLater(panel.focusInput)
+    focus: true
     parent: Overlay.overlay; modal: true; anchors.centerIn: Overlay.overlay
     sizeClass: Design.WorkbenchDialog.Wide
     preferredHeight: 460

@@ -11,21 +11,36 @@ AbstractButton {
     required property string iconName
     property string hint: caption
     property int badgeCount: 0
-    implicitWidth: 56; implicitHeight: 52
+    property bool compact: false
+    implicitWidth: 64; implicitHeight: compact ? 52 : 58
+    leftPadding: 2; rightPadding: 2; topPadding: 6; bottomPadding: 6
     hoverEnabled: true; activeFocusOnTab: true
     Accessible.name: hint
     transform: Design.PressFeedback { button: root }
     HoverHandler { cursorShape: Qt.PointingHandCursor; enabled: root.enabled }
     ToolTip.visible: hovered; ToolTip.text: hint; ToolTip.delay: 500
-    background: Rectangle { radius: Design.Theme.controlRadius; color: root.checked ? Design.Theme.selected : root.hovered ? Design.Theme.hover : "transparent"; border.color: root.visualFocus ? Design.Theme.accent : "transparent" }
+    background: Rectangle {
+        radius: Design.Theme.controlRadius
+        color: root.checked ? Design.Theme.selected : root.hovered ? Design.Theme.hover : "transparent"
+        border.color: root.visualFocus ? Design.Theme.accent : "transparent"
+        Rectangle { visible: root.checked; x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Design.Theme.accent }
+    }
     contentItem: ColumnLayout {
-        spacing: 3
-        Design.Icon { Layout.alignment: Qt.AlignHCenter; name: root.iconName; color: root.checked ? Design.Theme.accent : Design.Theme.secondary; implicitWidth: 19; implicitHeight: 19 }
-        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: root.caption; color: Design.Theme.text; font.family: Design.Theme.font; font.pixelSize: Math.max(10, Design.Theme.bodySize - 3) }
+        spacing: 4
+        Design.Icon { Layout.alignment: Qt.AlignHCenter; name: root.iconName; color: root.checked || root.hovered ? Design.Theme.text : Design.Theme.secondary; implicitWidth: root.compact ? 21 : 23; implicitHeight: implicitWidth }
+        Text {
+            Layout.fillWidth: true; Layout.minimumWidth: 0
+            horizontalAlignment: Text.AlignHCenter; textFormat: Text.PlainText
+            text: root.caption; color: root.checked || root.hovered ? Design.Theme.text : Design.Theme.secondary
+            font.family: Design.Theme.font; font.pixelSize: Math.max(11, Math.min(12, Design.Theme.bodySize - 2))
+            font.weight: root.checked ? Font.DemiBold : Font.Medium
+            fontSizeMode: Text.Fit; minimumPixelSize: 10
+        }
     }
     Rectangle {
         visible: root.badgeCount > 0
         anchors.top: parent.top; anchors.right: parent.right
+        anchors.topMargin: 3; anchors.rightMargin: 3
         width: Math.max(16,label.implicitWidth+6); height: 16; radius: 8; color: Design.Theme.accent
         Text { id: label; anchors.centerIn: parent; text: root.badgeCount > 99 ? "99+" : root.badgeCount; color: Design.Theme.onAccent; font.pixelSize: 9 }
     }
