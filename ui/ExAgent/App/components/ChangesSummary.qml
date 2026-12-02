@@ -27,22 +27,24 @@ Item {
             Text { text: "−" + (root.summary.removed || 0); color: Design.Theme.danger; font.pixelSize: 13 }
         }
     }
-    Popup {
+    Design.WorkbenchDialog {
         id: changes
         parent: Overlay.overlay
-        width: Math.min(620, parent ? parent.width - 40 : 600)
-        height: Math.min(420, files.implicitHeight + 24)
-        x: parent ? (parent.width - width) / 2 : 0
-        y: parent ? (parent.height - height) / 2 : 0
-        padding: 12
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Design.Theme.disclosureDuration } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Design.Theme.pressDuration } }
+        title: Design.UiText.get("变更文件")
+        sizeClass: Design.WorkbenchDialog.Wide
+        anchors.centerIn: Overlay.overlay
         modal: true
-        background: Rectangle { radius: 14; color: Design.Theme.background; border.color: Design.Theme.border }
-        contentItem: Design.ChangedFilesCard {
-            id: files
-            files: root.summary.files || []
-            onFileRequested: (path) => { changes.close(); root.fileRequested(path) }
+        standardButtons: Dialog.Close
+        contentItem: ScrollView {
+            id: body
+            clip: true
+            contentWidth: availableWidth
+            Design.ChangedFilesCard {
+                id: files
+                width: body.availableWidth
+                files: root.summary.files || []
+                onFileRequested: (path) => { changes.close(); root.fileRequested(path) }
+            }
         }
     }
 }

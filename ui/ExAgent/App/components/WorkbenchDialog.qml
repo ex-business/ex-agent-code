@@ -15,8 +15,10 @@ Dialog {
     enum SizeClass { Compact=0, Normal=1, Wide=2, Tool=3 }
     property int sizeClass: WorkbenchDialog.Normal
     width: Math.min(Design.Theme.dialogWidths[sizeClass] || Design.Theme.dialogWidths[1], Overlay.overlay ? Math.max(240,Overlay.overlay.width-2*Design.Theme.dialogScreenMargin) : 480)
-    // 长表单按可用高度滚动，标题和动作栏始终留在窗口内。
-    readonly property real maximumBodyHeight: Math.max(80, (Overlay.overlay ? Overlay.overlay.height : 800) - 2*Design.Theme.dialogScreenMargin - (header ? header.implicitHeight : 0) - (footer && footer.visible ? footer.implicitHeight : 0) - topPadding - bottomPadding)
+    // 只有用户调整宿主窗口或显式选择尺寸档位才改变外框；页签、错误和列表不能驱动高度。
+    property real preferredHeight: Design.Theme.dialogHeights[sizeClass] || Design.Theme.dialogHeights[1]
+    height: Math.min(preferredHeight, Overlay.overlay ? Math.max(0,Overlay.overlay.height-2*Design.Theme.dialogScreenMargin) : preferredHeight)
+    readonly property real maximumBodyHeight: Math.max(0,height - (header ? header.implicitHeight : 0) - (footer && footer.visible ? footer.implicitHeight : 0) - topPadding - bottomPadding - 2*spacing)
     padding: Design.Theme.dialogPadding
     topPadding: 0
     bottomPadding: footer && footer.visible ? 0 : Design.Theme.dialogPadding

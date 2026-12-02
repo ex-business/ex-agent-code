@@ -14,6 +14,9 @@ QtObject {
     readonly property var mediaTokens: AppearanceRegistry.darkSurfaceColors
     function toggle() { AppearanceRegistry.theme = dark ? "light" : "dark" }
     readonly property var dialogWidths: [440, 480, 720, 960]
+    // 弹窗外框尺寸只按档位和可用屏幕确定，不能跟随内容数量变化。
+    readonly property var dialogHeights: [360, 480, 640, 720]
+    readonly property int dialogConfirmHeight: 280
     readonly property int dialogPadding: metrics.dialogPadding
     readonly property int dialogRadius: metrics.dialogRadius
     readonly property int dialogTitleSize: metrics.dialogTitleSize

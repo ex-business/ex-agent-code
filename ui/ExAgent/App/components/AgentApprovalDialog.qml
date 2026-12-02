@@ -35,7 +35,7 @@ Design.WorkbenchDialog {
     }
     parent: Overlay.overlay
     title: "工具审批"; modal: true; anchors.centerIn: Overlay.overlay
-    sizeClass: Design.WorkbenchDialog.Wide; height: Math.min(380, Overlay.overlay.height - 32)
+    sizeClass: Design.WorkbenchDialog.Wide; preferredHeight: 380
     contentItem: ScrollView {
         TextArea { text: panel.requestDetail; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap }
     }

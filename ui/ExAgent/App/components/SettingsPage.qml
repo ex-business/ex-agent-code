@@ -33,7 +33,6 @@ Control {
     Design.AccountProfilesDialog { id: accounts; controller: root.controller }
     Design.AgentSettings { id: agentSettings; controller: root.controller }
     Design.NativeAgentSettings { id: nativeSettings; controller: root.controller }
-    Design.PluginManagerDialog { id: plugins; controller: root.controller; onConfigureRequested: route => root.builtinConfigurationRequested(route) }
     function openModule(module) {
         if (module === 0) chatSettings.begin()
         else if (module === 1) editorDisplay.begin()
@@ -42,7 +41,7 @@ Control {
         else if (module === 4) terminalSettings.open()
         else if (module === 5) accounts.open()
         else if (module === 6) { if (controller.agent.terminalAgent) nativeSettings.open(); else agentSettings.open() }
-        else if (module === 7) plugins.begin()
+        else if (module === 7) root.category=6
         else if (module === 8) imageSequenceRequested()
     }
     ColumnLayout {
@@ -55,7 +54,9 @@ Control {
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: root.width < 850 ? 14 : 28
             ColumnLayout {
-                Layout.preferredWidth: root.width < 850 ? 125 : 170; Layout.fillHeight: true; spacing: 5
+                Layout.preferredWidth: root.width < 850 ? 125 : 170
+                Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
+                Layout.fillHeight: true; spacing: 5
                 Repeater {
                     model: root.categories
                     delegate: Design.SidebarModeButton {
@@ -77,7 +78,7 @@ Control {
                 Design.AppearanceSettingsPane { visible: root.category === 0; Layout.fillWidth: true; Layout.fillHeight: true; maximumHeight: height }
                 Design.LayoutSettingsPane { visible: root.category === 1; Layout.fillWidth: true; Layout.fillHeight: true; maximumHeight: height; host: root.layoutHost; onArrangingRequested: root.finish() }
                 Design.SettingsModulePage {
-                    visible: root.category >= 2; Layout.fillWidth: true; Layout.fillHeight: true
+                    visible: root.category >= 2 && root.category <= 5; Layout.fillWidth: true; Layout.fillHeight: true
                     sections: root.category === 2 ? [
                         {title:"聊天显示设置",detail:"正文宽度、行距、代码字号、折叠与跟随；支持全局默认和当前项目覆盖。",module:0},
                         {title:"图片序列查看器",detail:"选择本地图片目录打开查看器，不改变当前会话的执行设置。",module:8}
@@ -90,10 +91,14 @@ Control {
                     ] : root.category === 5 ? [
                         {title:"账号与用量",detail:"管理可用账号、模型和用量；当前回合不因切换设置而重放。",module:5,available:root.controller.projects.writable && !root.controller.previewMode && !root.controller.agent.terminalAgent},
                         {title:"当前会话执行设置",detail:"只作用于当前会话；权限、模型和历史上下文沿用 Agent 模块的校验规则。",module:6,available:root.controller.projects.writable && !!root.controller.currentSessionId && !root.controller.previewMode && !root.controller.agent.busy}
-                    ] : [
-                        {title:"插件管理",detail:"安装、授权、配置与停用仍由插件宿主管理，不因打开设置扩大权限。",module:7,available:!!root.controller.plugins}
-                    ]
+                    ] : []
                     onModuleRequested: module => root.openModule(module)
+                }
+                Design.PluginManagerPane {
+                    visible: root.category===6
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    controller: root.controller
+                    onConfigureRequested: route => root.builtinConfigurationRequested(route)
                 }
             }
         }

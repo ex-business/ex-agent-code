@@ -7,6 +7,8 @@ import ExAgent.App as Design
 // 确认动作由业务方完成后再关闭，失败时保留弹窗、错误和输入上下文。
 WorkbenchDialog {
     id: panel
+    sizeClass: WorkbenchDialog.Compact
+    preferredHeight: Design.Theme.dialogConfirmHeight
     property string message: ""
     property string detail: ""
     property string contextText: ""

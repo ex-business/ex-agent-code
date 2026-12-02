@@ -34,7 +34,7 @@ Design.WorkbenchDialog {
     anchors.centerIn: Overlay.overlay
     title: "工作区活动"
     sizeClass: Design.WorkbenchDialog.Wide
-    height: Math.min(470, parent.height - 32)
+    preferredHeight: 470
     modal: true
     standardButtons: Dialog.Close
     contentItem: ColumnLayout {

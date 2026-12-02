@@ -47,7 +47,7 @@ Design.WorkbenchDialog {
     onClosed: { indexer.scan(""); targets=[]; results=[] }
     parent: Overlay.overlay; modal: true; anchors.centerIn: Overlay.overlay
     sizeClass: Design.WorkbenchDialog.Wide
-    height: Math.min(460, parent.height-32)
+    preferredHeight: 460
     title: Design.UiText.get(files ? "快速打开文件" : "快速跳转项目资源")
     contentItem: ColumnLayout {
         spacing: 8

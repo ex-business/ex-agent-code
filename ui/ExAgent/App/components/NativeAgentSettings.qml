@@ -13,7 +13,12 @@ WorkbenchDialog {
  property string feedback: ""
  onOpened: { const value=agent.nativeSettings; program.text=value.program || ""; modelName.text=value.model || ""; access.currentIndex=value.fullAccess ? 2 : value.write ? 1 : 0; feedback="" }
  Connections { target: root.agent; function onFailure(reason: string){if(root.visible)root.feedback=reason} }
- contentItem: ColumnLayout {
+ contentItem: ScrollView {
+   id: body
+   clip: true
+   contentWidth: availableWidth
+   ColumnLayout {
+   width: body.availableWidth
    spacing: 12
    Label { text: root.agent.terminalAgent; font.bold: true }
    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("使用原会话与本机 CLI 登录；原生聊天和终端互斥输入，不重放中断任务。") }
@@ -21,6 +26,7 @@ WorkbenchDialog {
    DialogInput { id: modelName; Layout.fillWidth: true; placeholderText: Design.UiText.get("模型（留空沿用 CLI 会话）") }
    DialogSelect { id: access; Layout.fillWidth: true; translateOptions: true; model: ["只读", "工作区写入，每次审批", "完全访问"] }
    Label { visible: !!root.feedback; text: root.feedback; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.warningBorder }
+ }
  }
  footer: WorkbenchDialogActions {
    primaryText: "启用原生聊天"; primaryEnabled: !!program.text.trim() && !root.agent.busy

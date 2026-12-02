@@ -86,6 +86,7 @@ Rectangle {
     Design.ProjectTaskDialog { id: taskDialog; navigator: root.controller.projects }
     WorkbenchDialog {
         id: createDialog
+        preferredHeight: Design.Theme.dialogConfirmHeight
         title: Design.UiText.get("新建项目")
         anchors.centerIn: Overlay.overlay
         modal: true; sizeClass: WorkbenchDialog.Compact
@@ -98,11 +99,15 @@ Rectangle {
             projectName.forceActiveFocus()
         }
         onAccepted: root.controller.projects.createProject(projectName.text)
-        contentItem: DialogInput {
+        contentItem: ColumnLayout {
+            DialogInput {
+                Layout.fillWidth: true
             id: projectName
             Accessible.name: "项目名称"; placeholderText: Design.UiText.get("项目名称"); maximumLength: 120
             onTextChanged: if (createDialog.visible) createDialog.standardButton(Dialog.Ok).enabled = text.trim().length > 0
             onAccepted: if (text.trim()) createDialog.accept()
+        }
+            Item { Layout.fillHeight: true }
         }
     }
     ColumnLayout {

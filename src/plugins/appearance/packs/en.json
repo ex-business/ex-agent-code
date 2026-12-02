@@ -4,6 +4,7 @@
   "id": "en",
   "name": "English",
   "strings": {
+    "变更文件": "Changed files",
     "项目工作台": "Project workbench",
     "先选择项目与工作树，再使用文件、任务、Agent 或会话。": "Choose a project and worktree first, then use files, tasks, agents or chats.",
     "新建会话": "New chat",
