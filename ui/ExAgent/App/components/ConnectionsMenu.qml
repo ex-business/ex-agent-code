@@ -8,6 +8,8 @@ Design.ContextMenu {
     required property ChatController controller
     signal mobileRequested()
     signal sshRequested()
+    signal nodesRequested()
+    Design.ContextMenuItem { text: Design.UiText.get("局域网节点"); iconName: "server"; enabled: !!root.controller.lanNodes; onTriggered: root.nodesRequested() }
     Design.ContextMenuItem { text: Design.UiText.get("移动接入"); iconName: "phone"; enabled: !!root.controller.mobile; onTriggered: root.mobileRequested() }
     Design.ContextMenuItem { text: Design.UiText.get("SSH 工作区"); iconName: "server"; enabled: !!root.controller.ssh; onTriggered: root.sshRequested() }
 }

@@ -1,4 +1,6 @@
 #include "network_service.h"
+#include "plugins/lan_nodes/node_service.h"
+#include "plugins/lan_nodes/node_protocol.h"
 #include "plugins/ssh_workspace/ssh_service.h"
 #include <QDateTime>
 #include <QFileInfo>
@@ -38,6 +40,7 @@ Service::Service(control::Host &host)
       {"receipts", {}},
       {"requests", {"id"}},
       {"addHost", {"name", "sshHost", "instance", "program", "endpoint"}},
+      {"addLanHost", {"connection"}},
       {"probe", {"host"}},
       {"publish", {"session", "peer", "label", "labels", "automatic"}},
       {"unpublish", {"worker"}},
@@ -223,6 +226,19 @@ bool Service::call(const QJsonObject &h, const QString &method,
   const auto key = h["id"].toString();
   if (m_closing || m_busy.contains(key) || m_busy.size() >= 2)
     return false;
+  if (h["transport"].toInt() == 2) {
+    auto *nodes=qobject_cast<lan::Service *>(m_host.chat.lanNodes());
+    const auto connection=nodes?nodes->peer(h["connection"].toString()):QJsonObject{};
+    if(!nodes||connection["node"]!=h["instance"]||connection["state"]!=lan::Active){done({},QStringLiteral("局域网节点连接已失效或被撤销。"));return true;}
+    m_busy.insert(key);
+    nodes->call(h["connection"].toString(),method,params,[this,key,expected=h["instance"].toString(),done](QJsonObject result,QString error){
+      m_busy.remove(key);
+      if(error.isEmpty()&&(result["version"]!=1||result["host"]!=expected)){error=QStringLiteral("局域网协作实例身份或协议不匹配。");result={};}
+      if(!error.isEmpty()){m_seen.remove(key);m_retry[key]=QDateTime::currentMSecsSinceEpoch()+5000;}
+      done(result,error);
+    });
+    return true;
+  }
   auto ssh = qobject_cast<ssh::Service *>(m_host.chat.ssh());
   auto profile = ssh ? ssh->profile(h["sshHost"].toString()) : QJsonObject{};
   if (profile.isEmpty()) {
@@ -326,6 +342,16 @@ QJsonObject Service::execute(const QString &action, const QJsonObject &p,
   if (m_host.chat.previewMode()) {
     *error = QStringLiteral("历史预览不能修改网络协作配置。");
     return {};
+  }
+  if (action == "addLanHost") {
+    auto *nodes=qobject_cast<lan::Service *>(m_host.chat.lanNodes());
+    const auto connection=nodes?nodes->peer(p["connection"].toString()):QJsonObject{};
+    if(connection["direction"]!=lan::Outgoing||connection["state"]!=lan::Active||!lan::uuid(connection["node"].toString())){*error=QStringLiteral("请先加入并获准使用该局域网节点。");return {};}
+    auto data=m_config;auto rows=data["hosts"].toArray();
+    for(auto v:rows)if(v.toObject()["instance"]==connection["node"]){*error=QStringLiteral("此远端实例已配置。");return {};}
+    if(rows.size()>=32){*error=QStringLiteral("最多配置32个协作主机。");return {};}
+    QJsonObject row{{"id",id()},{"name",connection["name"]},{"instance",connection["node"]},{"transport",2},{"connection",connection["id"]}};
+    rows.append(row);data["hosts"]=rows;if(!configure(data,error))return {};return row;
   }
   if (action == "addHost") {
     auto ssh = qobject_cast<ssh::Service *>(m_host.chat.ssh());

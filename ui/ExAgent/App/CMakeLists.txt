@@ -5,6 +5,7 @@ qt_add_qml_module(ex_agent_workbench
     VERSION 1.0
     RESOURCES assets/pini.png
     QML_FILES
+        components/NodeNetworkDialog.qml
         components/TeamWorkspaceDialog.qml components/TeamSkillEditor.qml components/TeamRunDialog.qml
         components/SharingLifecycleSection.qml
         components/MobileAccessDialog.qml

@@ -34,3 +34,5 @@ include("${CMAKE_CURRENT_LIST_DIR}/agent_activity/sources.cmake")
 list(APPEND EX_BUILTIN_PLUGIN_SOURCES "${CMAKE_CURRENT_LIST_DIR}/builtin/host_plugins.h" "${CMAKE_CURRENT_LIST_DIR}/builtin/host_plugins.cpp")
 
 include("${CMAKE_CURRENT_LIST_DIR}/team_directory/sources.cmake")
+
+include("${CMAKE_CURRENT_LIST_DIR}/lan_nodes/sources.cmake")

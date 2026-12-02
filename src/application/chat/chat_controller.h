@@ -31,6 +31,7 @@ class ChatController final : public QObject {
     Q_PROPERTY(QObject *plugins READ plugins NOTIFY pluginsChanged)
     Q_PROPERTY(QObject *bots READ bots NOTIFY botsChanged)
     Q_PROPERTY(QObject *teamRuntime READ teamRuntime NOTIFY teamRuntimeChanged)
+    Q_PROPERTY(QObject *lanNodes READ lanNodes NOTIFY lanNodesChanged)
     Q_PROPERTY(QObject *ssh READ ssh NOTIFY sshChanged)
     Q_PROPERTY(QObject *networkWorkers READ networkWorkers NOTIFY networkWorkersChanged)
     Q_PROPERTY(QObject *mobile READ mobile NOTIFY mobileChanged)
@@ -74,6 +75,8 @@ public:
     QObject *plugins() const { return m_plugins.data(); }
     void setPlugins(QObject *value);
     QObject *bots() const { return m_bots.data(); }
+    QObject *lanNodes() const { return m_lanNodes.data(); }
+    void setLanNodes(QObject *value) { m_lanNodes=value;emit lanNodesChanged(); }
     QObject *teamRuntime() const { return m_teamRuntime.data(); }
     void setTeamRuntime(QObject *value);
     void setBots(QObject *value);
@@ -166,6 +169,7 @@ signals:
     void pluginsChanged();
     void botsChanged();
     void teamRuntimeChanged();
+    void lanNodesChanged();
     void sshChanged();
     void networkWorkersChanged();
     void mobileChanged();
@@ -196,6 +200,7 @@ private:
     QPointer<QObject> m_plugins;
     QPointer<QObject> m_bots;
     QPointer<QObject> m_teamRuntime;
+    QPointer<QObject> m_lanNodes;
     QPointer<QObject> m_ssh;
     QPointer<QObject> m_networkWorkers;
     QPointer<QObject> m_mobile;

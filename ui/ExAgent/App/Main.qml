@@ -63,7 +63,8 @@ Design.WorkbenchWindow {
     Design.SshWorkspaceDialog { id: sshDialog; controller: window.controller; onTerminalRequested: spec => {const error=consoleWindow.launchRemote(spec);if(error)sshDialog.errorText=error} }
     Design.BotManagerDialog { id: botDialog; controller: window.controller }
     Design.PluginManagerDialog { id: pluginDialog; controller: window.controller }
-    Design.SupervisionDialog { id: supervisionDialog; controller: window.controller }
+    Design.NetworkWorkersDialog { id: networkWorkersDialog; controller: window.controller }
+    Design.SupervisionDialog { id: supervisionDialog; controller: window.controller; onNetworkRequested: networkWorkersDialog.open() }
     Design.SessionMailDialog { id: mailDialog; controller: window.controller }
     Binding { target: Design.ChatPreferences; property: "projectId"; value: window.controller.currentProjectId }
     Design.ChatMenu {
@@ -100,10 +101,12 @@ Design.WorkbenchWindow {
         onTasksRequested: sidebar.showTasks()
         onLayoutRequested: settingsPage.begin(1)
     }
+    Design.NodeNetworkDialog { id: nodeDialog; controller: window.controller; onCollaborationRequested: networkWorkersDialog.open() }
     Design.ConnectionsMenu {
         id: connectionsMenu; controller: window.controller
         onMobileRequested: mobileDialog.begin()
         onSshRequested: sshDialog.begin()
+        onNodesRequested: nodeDialog.open()
     }
     Design.DeveloperToolsMenu { id: developerMenu; controller: window.controller }
     Design.SettingsPage {

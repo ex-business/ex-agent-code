@@ -33,7 +33,7 @@ Design.WorkbenchDialog {
         ColumnLayout {
             width: panel.availableWidth
             spacing: 12
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("通过已配置的 SSH 连接派发任务。接收端使用自己的工作区与权限；断线后只核对原任务，不自动重跑。"); color: Design.Theme.secondary }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("通过已配置的 SSH 或局域网节点派发任务。接收端使用自己的工作区与权限；断线后只核对原任务，不自动重跑。"); color: Design.Theme.secondary }
             Design.DialogInput { Layout.fillWidth: true; text: panel.controller.agent.workerHost; readOnly: true; selectByMouse: true; Accessible.name: Design.UiText.get("本机实例 ID") }
             Label { text: Design.UiText.get("连接远端 EX"); font.bold: true }
             Design.DialogInput { id: hostName; Layout.fillWidth: true; placeholderText: Design.UiText.get("主机名称") }
@@ -53,7 +53,7 @@ Design.WorkbenchDialog {
                 }
             }
             Label { text: Design.UiText.get("发布当前会话为 Worker"); font.bold: true }
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary; text: Design.UiText.get("仅向受信任的 SSH 系统账号发布。实例 ID 用于路由，不替代 SSH 身份认证。权限或工作区变化后需重新发布。"); }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary; text: Design.UiText.get("SSH 发布需信任远端系统账号；局域网发布后还须在节点连接中逐项启用 Worker。实例 ID 仅用于路由，不替代连接授权。权限或工作区变化后需重新发布。"); }
             Design.DialogInput { id: peer; Layout.fillWidth: true; placeholderText: Design.UiText.get("允许派发的监督实例 ID") }
             Design.DialogInput { id: workerLabel; Layout.fillWidth: true; placeholderText: Design.UiText.get("Worker 名称") }
             RowLayout {

@@ -1,6 +1,7 @@
 #include <QUuid>
 #include <QSysInfo>
 #include <cstdio>
+#include "plugins/lan_nodes/http_worker.h"
 #include "plugins/code_plugins/ui_session.h"
 #include "plugins/code_plugins/script_worker.h"
 #include "plugins/automation/background.h"
@@ -51,6 +52,7 @@ int main(int argc, char *argv[])
         const auto info=QJsonDocument(metadata).toJson(QJsonDocument::Compact);
         fwrite(info.constData(),1,size_t(info.size()),stdout);return 0;
     }
+    if(argc>=2 && QByteArray(argv[1])=="--lan-http-worker") return exagent::lan::runHttpWorker(argc, argv);
     if(argc>=2 && QByteArray(argv[1])=="--plugin-worker")return exagent::plugins::runPluginWorker(argc,argv);
     if(argc>=2 && (QByteArray(argv[1])=="--automation-supervisor" || QByteArray(argv[1])=="automation-background")){
         QCoreApplication cli(argc,argv);cli.setOrganizationName("EX Business");cli.setApplicationName("EX Agent Code");
