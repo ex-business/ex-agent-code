@@ -7,6 +7,7 @@ import ExAgent.App as Design
 Design.WorkbenchDialog {
     id: panel
     required property var controller
+    signal sessionOpened()
     property var configuration: ({})
     readonly property var runtime: controller.teamRuntime
     readonly property var state: runtime ? runtime.data : ({})
@@ -22,7 +23,7 @@ Design.WorkbenchDialog {
     anchors.centerIn: Overlay.overlay
     function bindingName(b) { const a=(configuration.assignments || []).find(a => a.id===b.assignment);const w=(controller.projects.rows || []).find(r => r.kind===2 && r.workspace===b.workspace);return (a?a.name:b.assignment.slice(0,8))+" · "+(w?w.title:b.workspace.slice(0,8)) }
     function stateName(s) { return Design.UiText.get(["待确认","排队中","正在派发","正在执行","已完成","失败","已取消","待核对","被阻止"][s] || "未知状态") }
-    function openSession(bindingId) { const b=bindings.find(b => b.id===bindingId);if(b){controller.selectSession(b.session);close()} }
+    function openSession(bindingId) { const b=bindings.find(b => b.id===bindingId);if(b){controller.selectSession(b.session);close();sessionOpened()} }
     function act(id,operation) { if(runtime)runtime.action(id,operation) }
     onOpened: if(runtime)runtime.reload()
     Design.WorkbenchConfirmDialog {

@@ -12,12 +12,19 @@ Item {
     signal revealChat()
     signal revealFiles()
     signal activateHost()
+    signal teamTargetRequested(var row)
+    TeamDirectory { id: teams; projects: hub.chat.projects }
     NavigationGuard { id: guard }
-    function begin(files: bool) { if (!guard.blocked(jumpDialog)) { hub.activateHost(); jumpDialog.begin(files) } }
+    function begin(files: bool) { if (!guard.blocked(jumpDialog)) { teams.reload(); hub.activateHost(); jumpDialog.begin(files) } }
     function showInbox() { if (!guard.blocked(inbox)) { hub.activateHost(); inbox.begin() } }
     function jump(row, source): bool {
         if (guard.blocked(source)) return false
-        if (row.file) {
+        if (row.team) {
+            teams.reload()
+            if (!(teams.data.teams || []).some(t => t.id===row.team)) return false
+            if (row.member && !(teams.data.members || []).some(m => m.id===row.member && m.teamId===row.team)) return false
+            hub.teamTargetRequested(row)
+        } else if (row.file) {
             if (workspace.rootPath !== row.root || !workspace.writableWorkspace) return false
             workspace.openWorkspaceFile(row.file)
             hub.revealFiles()
@@ -70,6 +77,7 @@ Item {
     }
     Design.QuickOpenDialog {
         id: jumpDialog; chat: hub.chat; workspace: hub.workspace
+        teamData: teams.data
         terminalRows: hub.terminals.activityRows; terminalTabs: hub.terminals.navigationTabs
         onTargetChosen: row => {
             if (hub.jump(row,jumpDialog)) close()

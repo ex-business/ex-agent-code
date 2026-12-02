@@ -15,6 +15,11 @@ Design.WorkbenchDialog {
     signal runtimeRequested()
     readonly property var configuration: directory.data
     closePolicy: Popup.NoAutoClose
+    property string initialRecord: ""
+    property int initialSection: 0
+    function refresh() { directory.reload() }
+    function begin(team) { beginRecord(0,team) }
+    function beginRecord(section, record) { initialSection=section; initialRecord=record || ""; open() }
     property bool dirty: false
     property var pendingAction: null
     property var draft: ({})
@@ -81,7 +86,12 @@ Design.WorkbenchDialog {
         }
         onRejected: panel.pendingAction=null
     }
-    onOpened: { directory.reload(); clearForm() }
+    onOpened: {
+        directory.reload(); section=initialSection; clearForm()
+        const row=rows.find(t => t.id===initialRecord)
+        if (row) { selectedId=row.id; name.text=row.name; draft=Object.assign({},row); dirty=false }
+        initialRecord=""; initialSection=0
+    }
     contentItem: ScrollView {
         id: body
         clip: true

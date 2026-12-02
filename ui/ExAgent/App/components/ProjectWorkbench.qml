@@ -11,7 +11,7 @@ ScrollView {
     id: root
     required property ChatController controller
     signal filesRequested()
-    signal agentCenterRequested(var anchor)
+    signal teamRequested(bool projectOnly)
     signal newProjectRequested()
     readonly property var allRows: controller.projects.rows
     readonly property var project: allRows.find(row => row.kind === ProjectNavigator.ProjectRow && row.project === controller.currentProjectId) || ({})
@@ -37,13 +37,13 @@ ScrollView {
         width: Math.max(0, root.availableWidth - 36); x: 18; spacing: 16
         Item { implicitHeight: 6 }
         Text { text: Design.UiText.get(root.gallery ? "项目工作台" : "项目") + (root.gallery ? "" : " · " + (root.project.title || "")); color: Design.Theme.text; font.pixelSize: 23; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
-        Text { text: Design.UiText.get("先选择项目与工作树，再使用文件、任务、Agent 或会话。"); color: Design.Theme.secondary; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        Text { text: Design.UiText.get("先选择项目与工作树，再使用文件、任务、团队或会话。"); color: Design.Theme.secondary; wrapMode: Text.Wrap; Layout.fillWidth: true }
         Flow {
             Layout.fillWidth: true; spacing: 6
             Design.DialogAction { visible: root.gallery; text: Design.UiText.get("新建项目"); enabled: root.controller.projects.writable; onClicked: root.newProjectRequested() }
             Design.DialogAction { text: Design.UiText.get(root.group ? "文件夹工作区…" : "添加工作区目录"); enabled: root.controller.projects.writable; onClicked: { if(root.group)folders.present(root.controller.currentProjectId);else {folder.projectId=root.controller.currentProjectId;folder.open()} } }
             Design.DialogAction { text: Design.UiText.get("浏览项目文件"); enabled: !!root.controller.workspacePath; onClicked: root.filesRequested() }
-            Design.DialogAction { id: agents; text: Design.UiText.get("Agent 中心"); onClicked: root.agentCenterRequested(agents) }
+            Design.DialogAction { id: agents; text: Design.UiText.get(root.gallery ? "团队工作台" : "当前项目团队"); onClicked: root.teamRequested(!root.gallery) }
         }
         Text { visible: !!root.controller.errorMessage; text: root.controller.errorMessage; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.warning }
         Text { visible: root.gallery || root.group; text: Design.UiText.get(root.gallery ? "项目" : "成员仓库"); color: Design.Theme.text; font.weight: Font.DemiBold }

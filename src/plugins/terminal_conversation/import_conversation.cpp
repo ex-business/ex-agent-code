@@ -3,9 +3,9 @@
 #include <QFileInfo>
 #include <QUuid>
 namespace exagent {
-void ChatController::importTerminalConversation(const QVariantMap &row) {
+bool ChatController::importTerminalConversation(const QVariantMap &row) {
   if (!m_storageWritable || m_preview)
-    return;
+    return false;
   const int provider = row.value("agent") == "Pi"            ? 2
                        : row.value("agent") == "Claude Code" ? 3
                                                              : 0;
@@ -13,7 +13,7 @@ void ChatController::importTerminalConversation(const QVariantMap &row) {
              cwd = row.value("cwd").toString(), id = row.value("id").toString();
   if (!provider || QUuid(id).isNull() || !QDir::isAbsolutePath(file) ||
       !QDir::isAbsolutePath(cwd))
-    return;
+    return false;
   QVariantMap source{
       {"provider", provider}, {"file", file}, {"cwd", cwd}, {"id", id}};
   QString target;
@@ -31,7 +31,7 @@ void ChatController::importTerminalConversation(const QVariantMap &row) {
                                : QString();
     newGroupSession(currentProjectId(), workspace);
     if (m_current < 0 || currentSessionId() == previous)
-      return;
+      return false;
     auto &s = m_sessions[m_current];
     s.title = row.value("agent").toString() + " · " + id.left(8);
     s.history.insert("terminalSource", source);
@@ -39,7 +39,7 @@ void ChatController::importTerminalConversation(const QVariantMap &row) {
     QString error;
     if (!saveNow(&error)) {
       setError(error);
-      return;
+      return false;
     }
     target = s.id;
   } else
@@ -50,5 +50,7 @@ void ChatController::importTerminalConversation(const QVariantMap &row) {
   m_agent.syncTerminalConversation(binding);
   refreshSessions();
   emit sessionChanged();
+  // 导航只依据本次导入结果，历史错误提示不得阻止成功打开已有会话。
+  return true;
 }
 } // namespace exagent

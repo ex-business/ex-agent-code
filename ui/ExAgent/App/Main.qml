@@ -21,6 +21,15 @@ Design.WorkbenchWindow {
     title: diagnosticLabel ? "Pini Agent · " + diagnosticLabel : "Pini Agent"
     color: Design.Theme.background
     font.family: Design.Theme.font
+    // 跨模块返回正文时统一退出团队页，避免已打开的会话被隐藏面板遮住。
+    function revealConversation() { teamMode=false; dock.showPanel("chat") }
+    property bool teamMode: false
+    property string teamContext: ""
+    function currentContext() { return JSON.stringify([controller.currentProjectId,controller.currentWorkspaceId,controller.currentSessionId]) }
+    // 同一上下文的标题、语言或数据刷新不能把用户带离团队页。
+    function leaveTeamsOnContextChange() { if (teamMode && teamContext !== currentContext()) teamMode=false }
+    function showTeams(projectOnly) { teamContext=currentContext(); teamMode = true; teamWorkbench.begin(projectOnly) }
+    function showProject(project, workspace) { teamMode = false; controller.openProject(project, workspace || ""); dock.showPanel("navigation"); window.revealConversation() }
     property bool layoutReady: false
     property bool editorCloseApproved: false
     WorkspaceController { id: workspaceController; onExitRequested: { editorExit.open(); window.raise(); window.requestActivate() } }
@@ -28,9 +37,14 @@ Design.WorkbenchWindow {
         id: navigation
         chat: window.controller; workspace: workspaceController; terminals: consoleWindow
         onActivateHost: { window.raise(); window.requestActivate() }
-        onRevealChat: dock.showPanel("chat")
+        onRevealChat: { window.teamMode = false; window.revealConversation() }
         onRevealFiles: window.revealFiles()
         onApprovalRequested: token => agentApproval.present(token)
+        onTeamTargetRequested: row => {
+            window.showTeams(false)
+            if (row.member) teamWorkspace.beginRecord(3,row.member)
+            else teamWorkspace.begin(row.team)
+        }
     }
     Design.AgentApprovalDialog { id: agentApproval; controller: window.controller }
     Design.WorkspaceActivityDialog {
@@ -42,7 +56,7 @@ Design.WorkbenchWindow {
             if (token && !agent.requestPending(session, run, token)) { refresh(); return }
             window.controller.selectSession(session)
             if (window.controller.currentSessionId !== session) { refresh(); return }
-            dock.showPanel("chat")
+            window.revealConversation()
             close()
             if (token) agentApproval.present(token)
         }
@@ -61,10 +75,10 @@ Design.WorkbenchWindow {
     }
     Design.MobileAccessDialog { id: mobileDialog; controller: window.controller }
     Design.SshWorkspaceDialog { id: sshDialog; controller: window.controller; onTerminalRequested: spec => {const error=consoleWindow.launchRemote(spec);if(error)sshDialog.errorText=error} }
-    Design.BotManagerDialog { id: botDialog; controller: window.controller }
+    Design.BotManagerDialog { id: botDialog; controller: window.controller; onConversationOpened: window.revealConversation() }
     Design.PluginManagerDialog { id: pluginDialog; controller: window.controller; onConfigureRequested: route => window.configureBuiltin(route) }
     Design.NetworkWorkersDialog { id: networkWorkersDialog; controller: window.controller }
-    Design.SupervisionDialog { id: supervisionDialog; controller: window.controller; onNetworkRequested: networkWorkersDialog.open() }
+    Design.SupervisionDialog { id: supervisionDialog; controller: window.controller; onNetworkRequested: networkWorkersDialog.open(); onConversationOpened: window.revealConversation() }
     Design.SessionMailDialog { id: mailDialog; controller: window.controller }
     Binding { target: Design.ChatPreferences; property: "projectId"; value: window.controller.currentProjectId }
     Design.ChatMenu {
@@ -77,15 +91,15 @@ Design.WorkbenchWindow {
     }
     Design.AgentHistoryDialog {
         id: agentHistory; backend: consoleWindow.historyBackend; workspace: window.controller.workspacePath
-        onHistoryChatRequested: source => window.controller.importTerminalConversation(source)
+        onHistoryChatRequested: source => { if(window.controller.importTerminalConversation(source))window.revealConversation() }
     }
-    Design.TeamWorkspaceDialog { id: teamWorkspace; controller: window.controller; onRuntimeRequested: teamRun.open() }
-    Design.TeamRunDialog { id: teamRun; controller: window.controller; configuration: teamWorkspace.configuration }
+    Design.TeamWorkspaceDialog { id: teamWorkspace; controller: window.controller; onRuntimeRequested: teamRun.open(); onClosed: teamWorkbench.refresh() }
+    Design.TeamRunDialog { id: teamRun; controller: window.controller; configuration: teamWorkspace.configuration; onSessionOpened: { window.teamMode=false; window.revealConversation() } }
     Design.AgentCenterMenu {
         id: agentCenterMenu; controller: window.controller
-        onTeamRequested: teamWorkspace.open()
+        onTeamRequested: window.showTeams(false)
         onHistoryRequested: agentHistory.open()
-        onLaunchRequested: consoleWindow.showAgentLauncher()
+        onSettingsRequested: settingsPage.begin(5)
         onActivityRequested: workspaceActivity.begin()
         onBotsRequested: botDialog.begin()
         onSupervisionRequested: supervisionDialog.begin()
@@ -98,6 +112,7 @@ Design.WorkbenchWindow {
         onFilesRequested: window.revealFiles()
         onBrowserRequested: dock.showPanel("browser")
         onTerminalRequested: consoleWindow.showConsole()
+        onAgentLaunchRequested: consoleWindow.showAgentLauncher()
         onTasksRequested: sidebar.showTasks()
         onLayoutRequested: settingsPage.begin(1)
     }
@@ -109,7 +124,7 @@ Design.WorkbenchWindow {
         if(route==="lan")nodeDialog.open()
         else if(route==="ssh")sshDialog.begin()
         else if(route==="bots")botDialog.begin()
-        else if(route==="teams")teamWorkspace.open()
+        else if(route==="teams")window.showTeams(false)
         else if(route==="network")networkWorkersDialog.open()
         else if(route==="mobile")mobileDialog.begin()
         else if(route==="sharing")mobileDialog.begin(true)
@@ -124,6 +139,7 @@ Design.WorkbenchWindow {
     Design.ConnectionsMenu {
         id: connectionsMenu; controller: window.controller
         onMobileRequested: mobileDialog.begin()
+        onSharingRequested: mobileDialog.begin(true)
         onSshRequested: sshDialog.begin()
         onNodesRequested: nodeDialog.open()
     }
@@ -207,10 +223,11 @@ Design.WorkbenchWindow {
             b:{axis:1,fraction:1-files/(width-nav),a:{tabs:["chat"],active:"chat"},b:{tabs:["files","browser"],active:"files"}}}
     }
     function revealFiles() {
+        window.teamMode=false
         dock.showPanel("files")
     }
     function toggleFiles() {
-        if (fileSlot.visible) dock.togglePanel("files")
+        if (!window.teamMode && fileSlot.visible) dock.togglePanel("files")
         else revealFiles()
     }
     function saveWindowLayout() {
@@ -276,20 +293,32 @@ Design.WorkbenchWindow {
             Layout.fillHeight: true
             pendingCount: workspaceActivity.pendingCount
             unread: navigation.unread
-            activeSection: agentCenterMenu.visible ? 1 : workspaceMenu.visible ? 2 : connectionsMenu.visible ? 3 : 0
+            activeSection: workspaceMenu.visible ? 2 : connectionsMenu.visible ? 3 : window.teamMode ? 1 : 0
             onProjectRequested: {
-                window.controller.openProject(window.controller.currentProjectId || "inbox", window.controller.currentWorkspaceId)
-                dock.showPanel("navigation"); dock.showPanel("chat")
+                window.showProject(window.controller.currentProjectId || "inbox", window.controller.currentWorkspaceId)
             }
-            onWorkspaceRequested: anchor => workspaceMenu.popup(anchor, anchor.width + 6, 0)
+            onWorkspaceRequested: anchor => { window.teamMode=false; workspaceMenu.popup(anchor, anchor.width + 6, 0) }
             onJumpRequested: navigation.begin(false)
             onInboxRequested: navigation.showInbox()
-            onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, anchor.width + 6, 0)
+            onTeamRequested: window.showTeams(false)
             onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
             onSettingsRequested: anchor => settingsPage.begin(0)
         }
+        Design.TeamWorkbench {
+            id: teamWorkbench
+            visible: window.teamMode
+            Layout.fillWidth: true; Layout.fillHeight: true
+            controller: window.controller
+            onConfigurationRequested: team => teamWorkspace.begin(team)
+            onExecutionRequested: { teamWorkspace.refresh(); teamRun.open() }
+            onAgentsRequested: anchor => agentCenterMenu.popup(anchor, 0, anchor.height)
+            onBotsRequested: botDialog.begin()
+            onSupervisionRequested: supervisionDialog.begin()
+            onProjectRequested: project => window.showProject(project, "")
+        }
         Design.DockSurface {
             id: dock
+            visible: !window.teamMode
             Layout.fillWidth: true; Layout.fillHeight: true
             titles: ({"navigation":"项目","chat":Design.UiText.get("项目工作台"),"files":"文件","browser":Design.UiText.get("工作区浏览器")})
             minimumSizes: ({"navigation":[200,120],"chat":[360,240],"files":[260,160],"browser":[290,160]})
@@ -351,7 +380,7 @@ Design.WorkbenchWindow {
                             controller: window.controller
                             onFilesRequested: window.revealFiles()
                             onNewProjectRequested: sidebar.createProject()
-                            onAgentCenterRequested: anchor => agentCenterMenu.popup(anchor, 0, anchor.height)
+                            onTeamRequested: projectOnly => window.showTeams(projectOnly)
                         }
                         Design.ChatOverview {
                             visible: !!window.controller.currentSessionId || window.controller.previewMode
@@ -424,7 +453,7 @@ Design.WorkbenchWindow {
                     onElementPicked: (session,details,image) => {
                         if (session !== window.controller.currentSessionId) return
                         window.controller.captureDesignElement(session,details,image)
-                        dock.showPanel("chat")
+                        window.revealConversation()
                         composer.input.forceActiveFocus()
                     }
                     writable: window.controller.projects.writable
@@ -455,10 +484,12 @@ Design.WorkbenchWindow {
     Connections {
         target: window.controller
         function onWorkspaceChanged() {
+            window.leaveTeamsOnContextChange()
             if (window.layoutReady) dock.restore(window.layoutScope())
             workspaceController.bindFolder(window.controller.workspacePath, window.controller.previewMode)
         }
         function onSessionChanged() {
+            window.leaveTeamsOnContextChange()
             // 定位任务属于原会话，切换后不能继续加载另一段历史。
             transcript.resetForSession()
         }

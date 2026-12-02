@@ -25,9 +25,17 @@ function filter(rows, query) {
     const first=[], rest=[]
     for (const row of rows) {
         const title=row.title.toLowerCase(), detail=(row.detail || "").toLowerCase()
-        if (!terms.every(term => (title+" "+detail+" "+row.type).includes(term))) continue
+        if (!terms.every(term => (title+" "+detail+" "+row.type+" "+(row.searchType || "").toLowerCase()).includes(term))) continue
         const bucket=terms.every(term=>title.includes(term)) ? first : rest
         if (bucket.length<80) bucket.push(row)
     }
     return first.concat(rest).slice(0,80)
+}
+
+// 团队与成员只提供配置导航；不把搜索命中转换成执行授权。
+function collectTeams(data) {
+    const teams=new Map((data.teams || []).map(t => [t.id,t.name]))
+    const positions=new Map((data.positions || []).map(p => [p.id,p.name]))
+    return (data.teams || []).map(t => ({title:t.name,detail:"",team:t.id,type:"团队"}))
+        .concat((data.members || []).map(m => ({title:m.name,detail:(teams.get(m.teamId)||"")+" · "+(positions.get(m.positionId)||""),team:m.teamId,member:m.id,type:"成员"})))
 }

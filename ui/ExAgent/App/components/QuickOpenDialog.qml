@@ -13,6 +13,7 @@ Design.WorkbenchDialog {
     required property var terminalRows
     required property var terminalTabs
     signal targetChosen(var row)
+    property var teamData: ({})
     property bool files: false
     property var targets: []
     property var results: []
@@ -25,7 +26,7 @@ Design.WorkbenchDialog {
     }
     function refreshTargets() {
         // 展示数据使用独立资源视图；快速跳转只提供正式项目，展示节点不是可打开的工作区。
-        targets = Targets.collect(chat.projects.rows.filter(row => !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.UnboundRow),chat.agent.workspaceActivity(true),terminalRows,terminalTabs)
+        targets = Targets.collect(chat.projects.rows.filter(row => !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.UnboundRow),chat.agent.workspaceActivity(true),terminalRows,terminalTabs).concat(Targets.collectTeams(teamData)).map(row => Object.assign({},row,{searchType:Design.UiText.get(row.type || "")}))
         updateResults(false)
     }
     function begin(fileMode: bool) {
@@ -54,7 +55,7 @@ Design.WorkbenchDialog {
         RowLayout {
             Design.DialogInput {
                 id: input; Layout.fillWidth: true
-                placeholderText: Design.UiText.get(panel.files ? "搜索当前工作树的文件名或路径" : "搜索项目、工作树、会话或终端")
+                placeholderText: Design.UiText.get(panel.files ? "搜索当前工作树的文件名或路径" : "搜索项目、工作树、会话、团队、成员或终端")
                 onTextChanged: panel.updateResults(false)
                 Keys.onDownPressed: panel.move(1)
                 Keys.onUpPressed: panel.move(-1)

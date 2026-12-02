@@ -9,6 +9,7 @@ WorkbenchDialog {
     id: root
     objectName: "botManager"
     required property ChatController controller
+    signal conversationOpened()
     title: "Bot"
     anchors.centerIn: Overlay.overlay
     modal: true
@@ -119,7 +120,7 @@ WorkbenchDialog {
                 Flow {
                     Layout.fillWidth: true; spacing: 8
                     DialogAction { visible: row.modelData.state === 0; text: Design.UiText.get("继续准备"); onClicked: if (root.api("prepare", {id: row.modelData.id})) root.refresh() }
-                    DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get("打开聊天"); onClicked: if (root.api("open", {id: row.modelData.id})) root.close() }
+                    DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get("打开聊天"); onClicked: if (root.api("open", {id: row.modelData.id})) { root.close(); root.conversationOpened() } }
                     DialogAction { visible: row.modelData.state !== 0; text: Design.UiText.get(row.modelData.state === 1 ? "暂停" : "恢复"); onClicked: root.state(row.modelData) }
                     DialogAction { text: Design.UiText.get("记忆与连接"); onClicked: extensions.begin(row.modelData.id) }
                     DialogAction { text: Design.UiText.get("编辑职责"); onClicked: root.edit(row.modelData) }

@@ -9,6 +9,7 @@ import ExAgent.App as Design
 WorkbenchDialog {
     id: panel
     required property ChatController controller
+    signal conversationOpened()
     title: "监督任务"
     anchors.centerIn: Overlay.overlay
     sizeClass: WorkbenchDialog.Wide
@@ -113,7 +114,7 @@ WorkbenchDialog {
                     DialogAction {
                         visible: !!row.modelData.result && !row.modelData.remoteHost
                         text: Design.UiText.get("打开 worker 会话")
-                        onClicked: panel.controller.selectSession(row.modelData.worker)
+                        onClicked: { panel.controller.selectSession(row.modelData.worker); if(panel.controller.currentSessionId===row.modelData.worker)panel.conversationOpened() }
                     }
                     DialogAction {
                         visible: !!row.modelData.result; text: Design.UiText.get("查看结果摘要")
