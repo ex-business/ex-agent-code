@@ -17,7 +17,7 @@ WorkbenchDialog {
     sizeClass: WorkbenchDialog.Compact
     standardButtons: Dialog.NoButton
     footer: WorkbenchDialogActions {
-        primaryEnabled: !root.agent.authenticating && (mode.currentIndex !== 3 || modelName.text.trim().length > 0) && (!attachHistory.visible || !attachHistory.checked || !!root.contextPreview.text)
+        primaryEnabled: !root.agent.authenticating && (mode.currentIndex < 3 || modelName.text.trim().length > 0) && (!attachHistory.visible || !attachHistory.checked || !!root.contextPreview.text)
         onPrimaryRequested: root.applySettings()
         onCancelled: root.reject()
     }
@@ -25,7 +25,7 @@ WorkbenchDialog {
         turns = controller.transfer.turns(controller.currentSessionId)
         attachHistory.checked = false
         contextPreview = ({})
-        mode.currentIndex = agent.account
+        mode.currentIndex = agent.account === 6 ? 4 : agent.account
         modelName.text = agent.model
         credentialPath.text = agent.credentialFile
         terminalAccess.checked = agent.apiTerminalPolicy === 1
@@ -33,9 +33,10 @@ WorkbenchDialog {
         feedback.text = ""
     }
     function applySettings() {
+        if(mode.currentIndex === 4 && root.agent.account !== 6) { feedback.text = Design.UiText.get("请先在账号与用量中选择第三方模型连接。"); return }
         if(mode.currentIndex === 3) {
             if(!agent.configureApi(modelName.text, credentialPath.text, access.currentIndex === 1, terminalAccess.checked ? 1 : 0)) return
-        } else agent.configure(mode.currentIndex, modelName.text, access.currentIndex === 2 ? agent.workspaceWrite : access.currentIndex === 1, access.currentIndex === 2)
+        } else agent.configure(mode.currentIndex === 4 ? 6 : mode.currentIndex, modelName.text, access.currentIndex === 2 ? agent.workspaceWrite : access.currentIndex === 1, access.currentIndex === 2)
         if (attachHistory.checked && mode.currentIndex > 0 && contextPreview.text)
             agent.includeHistory(first.currentIndex,last.currentIndex)
         else agent.includeHistory(-1,-1)
@@ -59,7 +60,7 @@ WorkbenchDialog {
         width: body.availableWidth
         spacing: 9
         Label { text: Design.UiText.get("运行账号") }
-        DialogSelect { id: mode; Layout.fillWidth: true; translateOptions: true; model: ["仅本地聊天", "本机 Codex 账号", "EX 专用 OpenAI API Key", "OpenAI API Agent"] }
+        DialogSelect { id: mode; Layout.fillWidth: true; translateOptions: true; model: ["仅本地聊天", "本机 Codex 账号", "EX 专用 OpenAI API Key", "OpenAI API Agent", "当前第三方模型连接"] }
         RowLayout {
             visible: mode.currentIndex === 2
             DialogInput {
@@ -91,12 +92,12 @@ WorkbenchDialog {
             visible: mode.currentIndex > 0; Layout.fillWidth: true
             DialogInput {
                 id: modelName; Layout.fillWidth: true
-                Accessible.name: Design.UiText.get("模型 ID"); placeholderText: mode.currentIndex === 3 ? Design.UiText.get("OpenAI API 模型 ID") : Design.UiText.get("Codex 默认模型"); maximumLength: 128
+                Accessible.name: Design.UiText.get("模型 ID"); placeholderText: mode.currentIndex >= 3 ? Design.UiText.get("模型 ID") : Design.UiText.get("Codex 默认模型"); maximumLength: 128
             }
-            DialogAction { visible: mode.currentIndex !== 3; text: Design.UiText.get("查询模型"); onClicked: root.agent.listModels(mode.currentIndex) }
+            DialogAction { visible: mode.currentIndex < 3; text: Design.UiText.get("查询模型"); onClicked: root.agent.listModels(mode.currentIndex) }
         }
         DialogSelect {
-            visible: mode.currentIndex > 0 && mode.currentIndex !== 3 && count > 0; Layout.fillWidth: true
+            visible: mode.currentIndex > 0 && mode.currentIndex < 3 && count > 0; Layout.fillWidth: true
             model: root.agent.models; displayText: Design.UiText.get("选择已查询的模型")
             onActivated: modelName.text = currentText
         }
@@ -105,7 +106,7 @@ WorkbenchDialog {
         Label { visible: mode.currentIndex > 0; text: Design.UiText.get("执行权限"); Layout.topMargin: 4 }
         DialogSelect {
             id: access; visible: mode.currentIndex > 0; Layout.fillWidth: true
-            translateOptions: true; model: mode.currentIndex === 3 ? ["只读", "工作区写入"] : ["只读", "工作区写入", "完全访问"]
+            translateOptions: true; model: mode.currentIndex >= 3 ? ["只读", "工作区写入"] : ["只读", "工作区写入", "完全访问"]
         }
         Label {
             visible: mode.currentIndex > 0; Layout.fillWidth: true; wrapMode: Text.Wrap

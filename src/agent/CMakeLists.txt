@@ -5,6 +5,11 @@ qt_add_library(ex_agent_openai STATIC openai/credentials.cpp openai/credentials.
     openai/shell_tool.cpp openai/shell_tool.h openai/image_input.cpp openai/image_input.h openai/file_tools.cpp openai/file_tools.h openai/responses_run.cpp openai/responses_run.h)
 target_link_libraries(ex_agent_openai PUBLIC ex_agent_runtime_contract Qt6::Network Qt6::Gui)
 target_compile_options(ex_agent_openai PRIVATE -Wall -Wextra -Wpedantic)
+qt_add_library(ex_agent_model_gateway STATIC
+    ../plugins/model_gateway/connection.cpp ../plugins/model_gateway/connection.h
+    ../plugins/model_gateway/chat_run.cpp ../plugins/model_gateway/chat_run.h)
+target_link_libraries(ex_agent_model_gateway PUBLIC ex_agent_openai Qt6::Network)
+target_compile_options(ex_agent_model_gateway PRIVATE -Wall -Wextra -Wpedantic)
 qt_add_library(ex_agent_codex STATIC
     ../plugins/diff_review/patch_lines.cpp ../plugins/diff_review/codex_evidence.cpp
     codex/thread_input.cpp codex/thread_input.h
@@ -20,5 +25,5 @@ qt_add_resources(ex_agent_cli native_cli_guard PREFIX "/native-cli" BASE cli FIL
 target_link_libraries(ex_agent_cli PUBLIC ex_agent_runtime_contract ex_agent_codex)
 target_compile_options(ex_agent_cli PRIVATE -Wall -Wextra -Wpedantic)
 qt_add_library(ex_agent_runtime STATIC runtime_worker.cpp runtime_worker.h)
-target_link_libraries(ex_agent_runtime PUBLIC ex_agent_codex ex_agent_openai ex_agent_cli)
+target_link_libraries(ex_agent_runtime PUBLIC ex_agent_codex ex_agent_openai ex_agent_cli ex_agent_model_gateway)
 target_compile_options(ex_agent_runtime PRIVATE -Wall -Wextra -Wpedantic)

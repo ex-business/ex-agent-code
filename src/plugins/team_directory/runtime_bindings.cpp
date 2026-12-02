@@ -65,11 +65,11 @@ bool TeamRuntime::validateBinding(const QJsonObject &binding, LocalAssignmentCon
                      binding["workspace"].toString(), "repository.write", &allowed, error))
             return false;
     }
-    if (settings["adapter"] == "openai" && settings["tools"] != 0) {
+    if ((settings["adapter"] == "openai" || settings["adapter"] == "model_gateway") && settings["tools"] != 0) {
         *error = QStringLiteral("团队 OpenAI 执行仅开放受工作区约束的文件工具，不开放任意 Shell。");
         return false;
     }
-    if (settings["adapter"] != "openai" && settings["write"] == 1 && !nativeWriteAllowed(binding, error))
+    if ((settings["adapter"] != "openai" && settings["adapter"] != "model_gateway") && settings["write"] == 1 && !nativeWriteAllowed(binding, error))
         return false;
     const auto extension = m_host.chat.agent()->sessionExtension(session, "micro-team");
     if (extension.value("binding") != binding["id"].toVariant()) {
@@ -120,7 +120,7 @@ QString TeamRuntime::bind(const QVariantMap &request) {
     }
     auto session = p["session"].toString();
     if (session.isEmpty()) {
-        if (ctx.execution.model.adapter != "codex" && ctx.execution.model.adapter != "openai") {
+        if (ctx.execution.model.adapter != "codex" && ctx.execution.model.adapter != "openai" && ctx.execution.model.adapter != "model_gateway") {
             m_error = QStringLiteral("Pi/Claude 请先导入并配置原生聊天，再选择该专属会话。");
             emit changed();
             return {};
@@ -135,7 +135,7 @@ QString TeamRuntime::bind(const QVariantMap &request) {
         QString ignored;
         bool mayWrite = context(p["assignment"].toString(), p["grant"].toString(), ctx.workspaceId,
                                 "repository.write", &write, &ignored);
-        if (ctx.execution.model.adapter != "openai" && mayWrite &&
+        if (ctx.execution.model.adapter != "openai" && ctx.execution.model.adapter != "model_gateway" && mayWrite &&
             !nativeWriteAllowed(
                 {{"assignment", p["assignment"]}, {"grant", p["grant"]}, {"workspace", ctx.workspaceId}},
                 &ignored)) {
@@ -185,12 +185,12 @@ QString TeamRuntime::bind(const QVariantMap &request) {
         emit changed();
         return {};
     }
-    if (settings["adapter"] == "openai" && settings["tools"] != 0) {
+    if ((settings["adapter"] == "openai" || settings["adapter"] == "model_gateway") && settings["tools"] != 0) {
         m_error = QStringLiteral("团队 OpenAI 会话须关闭 Shell 工具。");
         emit changed();
         return {};
     }
-    if (settings["adapter"] != "openai" && settings["write"] == 1 &&
+    if ((settings["adapter"] != "openai" && settings["adapter"] != "model_gateway") && settings["write"] == 1 &&
         !nativeWriteAllowed(
             {{"assignment", p["assignment"]}, {"grant", p["grant"]}, {"workspace", ctx.workspaceId}},
             &m_error)) {

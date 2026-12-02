@@ -109,7 +109,8 @@ bool AgentController::configureTeamConversation(const QString &id, const QString
     const auto profile = m_profiles.profile(profileId);
     if (profile.isEmpty() || profile["enabled"] != 1 ||
         (adapter == "codex" && profile["kind"] != 1 && profile["kind"] != 2) ||
-        (adapter == "openai" && profile["kind"] != 3) || (adapter != "codex" && adapter != "openai"))
+        (adapter == "openai" && profile["kind"] != 3) ||
+        (adapter == "model_gateway" && profile["kind"] != 6) || (adapter != "codex" && adapter != "openai" && adapter != "model_gateway"))
         return fail(QStringLiteral("请选择与职级 Agent 类型一致的已启用账号。"));
     const auto before = session->agent;
     session->agent = {{"account", profile["kind"].toInt()},

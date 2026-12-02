@@ -1,6 +1,7 @@
 #include "account_profiles.h"
 #include "agent/openai/credentials.h"
 #include "agent/runtime_run.h"
+#include "plugins/model_gateway/connection.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -20,6 +21,8 @@ QString reference(const QVariantMap &config) {
   const auto explicitId = config.value("accountProfile").toString();
   if (!explicitId.isEmpty())
     return explicitId;
+  if (config.value("account").toInt() == agent::ModelGateway)
+    return {}; // 第三方连接缺失时拒绝派发，不能回退到系统账号。
   if (config.value("account").toInt() == 3)
     return "legacy-api-" +
            QString::fromLatin1(
@@ -137,17 +140,21 @@ Profiles::Profiles(QObject *parent) : QObject(parent) {
       const bool idOk = (id == "system" && kind == 1 && builtin) ||
                         (id == "dedicated" && kind == 2 && builtin) ||
                         (legacy && kind == 3 && builtin) ||
-                        (uuid && (kind == 1 || kind == 3) &&
+                        (uuid && (kind == 1 || kind == 3 || kind == 6) &&
                          p["builtin"].isBool() && !builtin);
       if (!idOk || p["id"] != id || p["name"].toString().isEmpty() ||
           p["name"].toString().size() > 80 ||
-          (kind != 1 && kind != 2 && kind != 3) || status < 0 || status > 4 ||
+          (kind != 1 && kind != 2 && kind != 3 && kind != 6) || status < 0 || status > 4 ||
           (enabled != 1 && enabled != 2) ||
           p["credentialFile"].toString().size() > 4096 ||
           p["model"].toString().size() > 128 ||
           p["scope"].toString().size() > 200) {
         valid = false;
         break;
+      }
+      QString connectionError;
+      if(kind == 6 && !gateway::validate(p["gateway"].toObject(), &connectionError)) {
+        valid = false; break;
       }
     }
     if (valid)
@@ -300,6 +307,26 @@ QString Profiles::create(int kind, const QString &name, const QString &file,
                 {"builtin", false}};
   return put(p) ? id : QString{};
 }
+QString Profiles::createGateway(const QString &name, const QString &file,
+                                 const QString &model, const QVariantMap &config) {
+  const auto gatewayConfig = QJsonObject::fromVariantMap(config);
+  QString error;
+  if (!writable() || m_profiles.size() >= 64 || name.trimmed().isEmpty() || name.size()>80 ||
+      model.trimmed().isEmpty() || model.size()>128 || file.size()>4096 ||
+      !gateway::validate(gatewayConfig,&error)) {
+    m_error=error.isEmpty()?QStringLiteral("模型连接名称、模型或存储状态无效。"):error;
+    emit failure(m_error); return {};
+  }
+  auto key=gateway::credential(file,&error);
+  const bool valid=!key.isEmpty(); key.fill(0);
+  if(!valid) { m_error=error; emit failure(m_error); return {}; }
+  const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+  // 元数据不含密钥；保存与旧账号共用原子写入和实例锁。
+  const QJsonObject p{{"id",id},{"name",name.trimmed()},{"kind",6},
+      {"credentialFile",file},{"model",model.trimmed()},{"scope",QString{}},
+      {"gateway",gatewayConfig},{"enabled",1},{"status",Unverified},{"builtin",false}};
+  return put(p)?id:QString{};
+}
 bool Profiles::legacyApi(const QString &file, const QString &model) {
   auto p = profile(reference({{"account", 3}, {"credentialFile", file}}));
   if (p.isEmpty() && m_profiles.size() >= 64) {
@@ -351,9 +378,11 @@ QJsonObject Profiles::route(const QString &id, const QString &model,
       const auto a = selected["kind"].toInt(), b = p["kind"].toInt();
       if (p["id"] == id || p["enabled"] != 1 || state(p) != Ready ||
           (a == 3) != (b == 3) ||
+          (a == 6) != (b == 6) ||
+          (a == 6 && selected["gateway"] != p["gateway"]) ||
           (!p["model"].toString().isEmpty() && p["model"] != model))
         continue;
-      if (a == 3 && sameCredential(selected, p))
+      if ((a == 3 || a == 6) && sameCredential(selected, p))
         continue;
       if (a != 3 && !selected["owner"].toString().isEmpty() &&
           selected["owner"] == p["owner"])

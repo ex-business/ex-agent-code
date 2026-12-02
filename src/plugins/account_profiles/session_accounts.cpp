@@ -25,7 +25,7 @@ bool AgentController::useProfile(const QString &id, const QString &model,
   const auto p = m_profiles.profile(id);
   if (!s || !m_repository.writable() || !m_writable || p.isEmpty() ||
       p["enabled"] != 1 || model.size() > 128 ||
-      (p["kind"] == 3 && model.trimmed().isEmpty()))
+      ((p["kind"] == 3 || p["kind"] == 6) && model.trimmed().isEmpty()))
     return false;
   if (!busy() && !canTransferInput(s->id)) {
     emit failure(QStringLiteral("请先退出占有当前会话的终端。"));
@@ -44,8 +44,11 @@ bool AgentController::useProfile(const QString &id, const QString &model,
   const auto b = s->agent.value("profileBindings").toMap().value(id).toMap();
   for (auto it = b.begin(); it != b.end(); ++it)
     s->agent.insert(it.key(), it.value());
-  if (p["kind"] == 3)
+  if (p["kind"] == 3 || p["kind"] == 6)
     s->agent.insert("fullAccess", false);
+  // 兼容模型连接只开放文件工具，不能继承旧 API 会话的 Shell 权限。
+  if (p["kind"] == 6)
+    s->agent.insert("terminalPolicy", 0);
   if (!save()) {
     s->agent = before;
     return false;

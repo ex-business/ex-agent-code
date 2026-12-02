@@ -18,7 +18,7 @@ QString AgentController::botExecutionKind(const QString &id) const {
                                                              : QString{};
   }
   const auto account = session->agent.value("account").toInt();
-  return account == 3                   ? "openai"
+  return account == 6 ? "model_gateway" : account == 3                   ? "openai"
          : account == 1 || account == 2 ? "codex"
                                         : QString{};
 }

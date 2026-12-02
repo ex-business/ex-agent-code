@@ -36,6 +36,8 @@ public:
                              const QString &credentialFile,
                              const QString &model, const QString &scope);
   Q_INVOKABLE bool resetAvailability(const QString &id);
+  Q_INVOKABLE QString createGateway(const QString &name, const QString &credentialFile,
+                                    const QString &model, const QVariantMap &config);
   Q_INVOKABLE bool setEnabled(const QString &id, bool enabled);
   bool legacyApi(const QString &file, const QString &model);
   void observe(const QString &id, const QJsonObject &event);

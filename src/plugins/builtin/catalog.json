@@ -4,6 +4,7 @@
     "native_chat",
     "terminal_conversation",
     "account_profiles",
+    "model_gateway",
     "diff_review",
     "session_mail",
     "workbench_control",

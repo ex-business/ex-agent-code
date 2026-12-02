@@ -3,6 +3,7 @@
 #include "cli/cli_run.h"
 #include "domain/ipc/protocol.h"
 #include "openai/responses_run.h"
+#include "plugins/model_gateway/chat_run.h"
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -19,6 +20,9 @@ Worker::Worker(QObject *parent, QHash<int, Factory> adapters)
   });
   registerAdapter(OpenAIResponses, [](QJsonObject p, QObject *owner) {
     return new openai::ResponsesRun(std::move(p), owner);
+  });
+  registerAdapter(ModelGateway, [](QJsonObject p, QObject *owner) {
+    return new gateway::ChatRun(std::move(p), owner);
   });
 }
 void Worker::registerAdapter(int account, Factory factory) {
