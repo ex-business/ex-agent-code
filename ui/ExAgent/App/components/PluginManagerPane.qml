@@ -266,8 +266,8 @@ Control {
         spacing: 10
         Design.PluginEntryModel { id: thirdPartyRows; entries: root.entries }
         RowLayout { id: pluginTabs; Layout.fillWidth: true; Layout.fillHeight: false; Layout.maximumHeight: implicitHeight
-            DialogAction { text: Design.UiText.get("内置插件"); primary: root.section===0; onClicked: root.section=0 }
-            DialogAction { text: Design.UiText.get("第三方插件"); primary: root.section===1; onClicked: {root.section=1;root.refresh()} }
+            DialogAction { text: Design.UiText.get("内置插件"); palette.brightText: Design.Theme.onAccent; primary: root.section===0; onClicked: root.section=0 }
+            DialogAction { text: Design.UiText.get("第三方插件"); palette.brightText: Design.Theme.onAccent; primary: root.section===1; onClicked: {root.section=1;root.refresh()} }
             Item { Layout.fillWidth: true }
         }
         Design.BuiltinPluginsPane {
