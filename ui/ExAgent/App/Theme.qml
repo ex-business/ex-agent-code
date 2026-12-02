@@ -12,6 +12,22 @@ QtObject {
     readonly property var terminalTokens: AppearanceRegistry.darkSurfaceColors
     // 图片查看器保持深色底，控件配色跟随同一深色主题配置。
     readonly property var mediaTokens: AppearanceRegistry.darkSurfaceColors
+    // 平台控件可能覆盖继承的前景色；不足4.5:1时按实际底色选择可读文字。
+    // 先保留有效主题颜色，仅修正不可辨识的组合，避免逐页补丁。
+    function readableForeground(background, preferred, surface) {
+        function blend(top, bottom) {
+            return Qt.rgba(top.r * top.a + bottom.r * (1-top.a), top.g * top.a + bottom.g * (1-top.a), top.b * top.a + bottom.b * (1-top.a), 1)
+        }
+        function luminance(color) {
+            function linear(value) { return value <= 0.04045 ? value / 12.92 : Math.pow((value+0.055)/1.055, 2.4) }
+            return 0.2126*linear(color.r)+0.7152*linear(color.g)+0.0722*linear(color.b)
+        }
+        function contrast(a, b) { return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05) }
+        const base=blend(background,surface)
+        const light=luminance(base)
+        if (contrast(luminance(blend(preferred,base)),light)>=4.5) return preferred
+        return contrast(1,light)>=contrast(0,light) ? Qt.rgba(1,1,1,1) : Qt.rgba(0,0,0,1)
+    }
     function toggle() { AppearanceRegistry.theme = dark ? "light" : "dark" }
     readonly property var dialogWidths: [440, 480, 720, 960]
     // 弹窗外框尺寸只按档位和可用屏幕确定，不能跟随内容数量变化。
