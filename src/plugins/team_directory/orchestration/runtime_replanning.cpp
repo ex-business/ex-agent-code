@@ -3,6 +3,7 @@
 #include "domain/ipc/protocol.h"
 #include "plan_contract.h"
 #include "replan_contract.h"
+#include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QUuid>
@@ -32,6 +33,7 @@ bool TeamRuntime::configureReplanning(const QString &workflow,
     return false;
   }
   return commit([&](QJsonObject &root, QString *error) {
+        if(state==1 && orchestration::workflowControl(root,workflow)==int(orchestration::WorkflowControl::Cancelled)){*error=QStringLiteral("已取消批次不能启用自动重规划。");return false;}
     // 暂停始终可用，即使任职已撤权；只取消尚未派发的只读规划，不释放正在运行的任务。
     if (state == 0) {
       auto policies = root["replanning"].toArray();
@@ -98,6 +100,8 @@ bool TeamRuntime::configureReplanning(const QString &workflow,
     }
     if (!saved.isEmpty()) {
       const auto rounds = saved["rounds"].toArray();
+      const auto head = rounds.isEmpty() ? workflow : rounds.last().toObject()[rounds.last().toObject()["state"]==0 ? "source" : "workflow"].toString();
+      if(state==1 && orchestration::workflowControl(root,head)==int(orchestration::WorkflowControl::Cancelled)){*error=QStringLiteral("已取消批次不能启用自动重规划。");return false;}
       if (rounds.size() > limit ||
           (!rounds.isEmpty() && saved["planner"] != planner)) {
         *error = QStringLiteral("已开始的重规划不能更换任职或减少已用轮数。");
@@ -158,6 +162,7 @@ void TeamRuntime::pumpReplanning() {
         [&](const std::function<bool(QJsonObject &, QJsonObject &, QString *)>
                 &change) {
           return commit([&](QJsonObject &root, QString *error) {
+
             auto all = root["replanning"].toArray();
             if (policyIndex >= all.size() ||
                 all[policyIndex].toObject() != policy) {
@@ -175,6 +180,7 @@ void TeamRuntime::pumpReplanning() {
     if (!rounds.isEmpty() &&
         rounds.last().toObject()["state"] == int(Round::Planning)) {
       auto round = rounds.last().toObject();
+      if (orchestration::workflowControl(m_data,round["source"].toString())==int(orchestration::WorkflowControl::Paused)) continue;
       const auto planning =
           find(m_data, "tasks", round["planningTask"].toString());
       const int status = planning["state"].toInt(-1);
@@ -184,6 +190,7 @@ void TeamRuntime::pumpReplanning() {
             auto currentRounds = next["rounds"].toArray();
             auto r = currentRounds.last().toObject();
             const auto task = find(root, "tasks", r["planningTask"].toString());
+            if(orchestration::workflowControl(root,r["source"].toString())==int(orchestration::WorkflowControl::Paused))return true;
             QString reason;
             int roundState =
                 status == 7 ? int(Round::Uncertain) : int(Round::Failed);
@@ -266,6 +273,7 @@ void TeamRuntime::pumpReplanning() {
     const auto sourceId = rounds.isEmpty()
                               ? policy["id"].toString()
                               : rounds.last().toObject()["workflow"].toString();
+    if(orchestration::workflowControl(m_data,sourceId)!=int(orchestration::WorkflowControl::Active)) continue;
     const auto source = workflowTasks(m_data, sourceId);
     QJsonObject review;
     bool busy = false;
@@ -297,6 +305,7 @@ void TeamRuntime::pumpReplanning() {
       continue;
     if (!update([&](QJsonObject &root, QJsonObject &next, QString *error) {
           // 锁内再次核对原批次，防止其他宿主刚派发任务后新旧批次同时推进。
+          if(orchestration::workflowControl(root,sourceId)!=int(orchestration::WorkflowControl::Active))return true;
           const auto currentSource = workflowTasks(root, sourceId);
           const auto currentReview =
               find(root, "tasks", review["id"].toString());

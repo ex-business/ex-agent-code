@@ -136,7 +136,7 @@ ColumnLayout {
                 }
                 Design.DialogAction {
                     text: Design.UiText.get("恢复自动重规划")
-                    visible: row.modelData.state === 0 && (!row.modelData.rounds.length || row.modelData.rounds[row.modelData.rounds.length - 1].state === 1)
+                    visible: row.modelData.state === 0 && (!row.modelData.rounds.length || row.modelData.rounds[row.modelData.rounds.length - 1].state === 1) && (pane.batches.find(b => b.id === (row.modelData.rounds.length ? row.modelData.rounds[row.modelData.rounds.length - 1].workflow : row.modelData.id)) || {}).control !== 2
                     onClicked: pane.error = pane.runtime.configureReplanning(row.modelData.id, row.modelData.planner, row.modelData.limit, 1) ? "" : pane.runtime.error
                 }
             }

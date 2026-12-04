@@ -1,10 +1,14 @@
 #include "runtime_repository.h"
 #include "orchestration/plan_contract.h"
 #include "orchestration/replan_contract.h"
+#include "orchestration/workflow_control.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLockFile>
@@ -35,8 +39,32 @@ bool fields(const QJsonObject &r, const QStringList &names) {
             return false;
     return true;
 }
+QByteArray fileStamp(QFile &file,const QString &path,bool *ok) {
+#ifdef Q_OS_UNIX
+    struct stat opened{},current{};
+    *ok=::fstat(file.handle(),&opened)==0 && ::lstat(QFile::encodeName(path).constData(),&current)==0 &&
+        S_ISREG(opened.st_mode) && S_ISREG(current.st_mode) && opened.st_ino==current.st_ino && opened.st_dev==current.st_dev;
+    if(!*ok)return {};
+    const auto signature=[](const struct stat &entry) {
+#if defined(Q_OS_DARWIN)
+        const auto modified=entry.st_mtimespec,changed=entry.st_ctimespec;
+#else
+        const auto modified=entry.st_mtim,changed=entry.st_ctim;
+#endif
+        const qint64 values[]{qint64(entry.st_dev),qint64(entry.st_ino),qint64(entry.st_size),qint64(entry.st_mode),qint64(entry.st_uid),qint64(entry.st_gid),qint64(modified.tv_sec),qint64(modified.tv_nsec),qint64(changed.tv_sec),qint64(changed.tv_nsec)};
+        return QByteArray(reinterpret_cast<const char*>(values),sizeof(values));
+    };
+    const auto stamp=signature(opened);
+    *ok=stamp==signature(current);
+    return *ok?stamp:QByteArray{};
+#else
+    Q_UNUSED(file);Q_UNUSED(path);*ok=true;return {};
+#endif
+}
 bool valid(const QJsonObject &root) {
-    if ((root.size() != 5 && !(root.size()==6 && root.contains("replanning"))) || root["version"] != 1 || !root["revision"].isDouble() ||
+    const QSet<QString> allowed{"version","revision","bindings","tasks","messages","replanning","workflowControls"};
+    for(auto it=root.begin();it!=root.end();++it) if(!allowed.contains(it.key())) return false;
+    if (root.size() < 5 || root.size() > 7 || root["version"] != 1 || !root["revision"].isDouble() ||
         root["revision"].toDouble() != root["revision"].toInt(-1) || root["revision"].toInt() < 0)
         return false;
     for (const auto &collection : {"bindings", "tasks", "messages"}) {
@@ -179,7 +207,7 @@ bool valid(const QJsonObject &root) {
             b.isEmpty() || a["project"] != r["project"] || b["project"] != r["project"])
             return false;
     }
-    return orchestration::validReplanning(root);
+    return orchestration::validReplanning(root) && orchestration::validWorkflowControls(root);
 }
 } // namespace
 RuntimeRepository::RuntimeRepository(QString directory) : m_directory(std::move(directory)) {}
@@ -205,13 +233,26 @@ QJsonObject RuntimeRepository::read(QString *error) const {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return fail(QStringLiteral("运行账本不可读取。"));
+    bool stable=false;
+    const auto stamp=fileStamp(file,path,&stable);
+    if(!stable)return fail(QStringLiteral("运行账本文件已变化，请重新读取。"));
+    // 每次仍打开文件并检查文件身份、纳秒修改/变更时间及权限；原子替换或同大小写入均失效。
+    // Windows等没有此处可靠文件身份实现的平台保持完整读取，不按低精度时间猜测。
+    if(!stamp.isEmpty() && stamp==m_stamp && !m_cached.isEmpty()) {
+        const auto after=fileStamp(file,path,&stable);
+        if(!stable || after!=stamp)return fail(QStringLiteral("运行账本读取期间已变化，请重新读取。"));
+        return m_cached;
+    }
     const auto bytes = file.read(MaxBytes + 1);
     QJsonParseError parse;
     const auto doc = QJsonDocument::fromJson(bytes, &parse);
     if (bytes.size() > MaxBytes || file.error() != QFileDevice::NoError ||
         parse.error != QJsonParseError::NoError || !doc.isObject() || !valid(doc.object()))
         return fail(QStringLiteral("运行账本损坏，已暂停自动派发，保留原文件。"));
-    return doc.object();
+    const auto after=fileStamp(file,path,&stable);
+    if(!stable || after!=stamp)return fail(QStringLiteral("运行账本读取期间已变化，请重新读取。"));
+    m_stamp=stamp;m_cached=doc.object();
+    return m_cached;
 }
 bool RuntimeRepository::update(const std::function<bool(QJsonObject &, QString *)> &change, QString *error) {
     if (error)

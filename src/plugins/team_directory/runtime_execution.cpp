@@ -1,6 +1,7 @@
 #include "plugins/network_workers/protocol.h"
 #include "runtime_helpers.h"
 #include "team_runtime.h"
+#include "orchestration/workflow_control.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -26,6 +27,12 @@ bool TeamRuntime::input(const ChatSession &session, int channel, QString &, QStr
     if (!readError.isEmpty()) {
         *error = readError;
         return false;
+    }
+    for (const auto &v:data["tasks"].toArray()) {
+        const auto task=v.toObject();
+        if(task["dispatch"]==m_inputs.value(session.id) && orchestration::workflowControl(data,task["workflow"].toString())==2) {
+            *error=QStringLiteral("批次已取消，不能开始新的模型输入。");return false;
+        }
     }
     const auto binding = find(data, "bindings", extension.value("binding").toString());
     LocalAssignmentContext ctx;
@@ -211,6 +218,8 @@ void TeamRuntime::pump() {
     reconcile();
     if (!m_error.isEmpty())
         return;
+    stopCancelledWorkflows();
+    if (!m_error.isEmpty()) return;
     pumpReplanning();
     if(!m_error.isEmpty())return;
     // 重启后的未知任务保留占用边界，完成对账前不派发新的工作。
@@ -220,10 +229,11 @@ void TeamRuntime::pump() {
         if ((s == 2 || s == 3 || s == 7) && !m_leases.contains(t["dispatch"].toString()))
             return;
     }
+    const orchestration::WorkflowControlIndex controls(m_data);
     const auto tasks = m_data["tasks"].toArray();
     for (const auto &value : tasks) {
         auto task = value.toObject();
-        if (task["state"] != 1)
+        if (task["state"] != 1 || controls.value(task["workflow"].toString()) != 0)
             continue;
         bool waiting = false, failed = false;
         for (const auto &dep : task["dependencies"].toArray()) {

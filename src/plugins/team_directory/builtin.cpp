@@ -29,7 +29,7 @@ void install_team_directory(control::Host &host) {
                  }
                  const auto data = QJsonObject::fromVariantMap(runtime->data());
                  const auto collection = p["collection"].toString();
-                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning") {
+                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls") {
                      *error = QStringLiteral("未知团队运行集合。");
                      return QJsonObject{};
                  }
@@ -54,7 +54,7 @@ void install_team_directory(control::Host &host) {
             return QJsonObject{};
         }
         const auto collection = p["collection"].toString();
-        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning") {
+        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls") {
             *error = QStringLiteral("未知团队运行集合。");
             return QJsonObject{};
         }
@@ -91,6 +91,14 @@ void install_team_directory(control::Host &host) {
                      *error = runtime->error();
                  return QJsonObject{{"id", id}};
              });
+    host.add("teams.workflow-action", {"workflow","operation"}, [runtime](const QJsonObject&p,QString*error) {
+        if(!ipc::integer(p["operation"],1,3)){*error=QStringLiteral("批次操作参数无效。");return QJsonObject{};}
+        const bool ok=runtime->workflowAction(p["workflow"].toString(),p["operation"].toInt());if(!ok)*error=runtime->error();return QJsonObject{{"ok",ok}};
+    });
+    host.add("teams.workflow-show", {"workflow"}, [runtime](const QJsonObject&p,QString*error) {
+        runtime->reload();if(!runtime->error().isEmpty()){*error=runtime->error();return QJsonObject{};}
+        const auto details=runtime->workflowDetails(p["workflow"].toString());if(details.isEmpty())*error=QStringLiteral("执行批次不存在。");return QJsonObject::fromVariantMap(details);
+    });
     host.add("teams.replanning", {"workflow","planner","limit","state"}, [runtime](const QJsonObject &p,QString *error){
         const bool ok=ipc::integer(p["limit"],1,3)&&ipc::integer(p["state"],0,1)&&runtime->configureReplanning(p["workflow"].toString(),p["planner"].toString(),p["limit"].toInt(),p["state"].toInt());if(!ok)*error=runtime->error().isEmpty()?QStringLiteral("重规划参数无效。"):runtime->error();return QJsonObject{{"ok",ok}};
     });

@@ -58,11 +58,29 @@ ColumnLayout {
     Label { visible:!!pane.actionError || (!!pane.runtime && !!pane.runtime.error);Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get(pane.actionError || (pane.runtime?pane.runtime.error:""));color:Design.Theme.warning }
     Design.TeamReplanControls { Layout.fillWidth:true;runtime:pane.runtime;choices:pane.choices;batches:pane.batches }
     Label { text:Design.UiText.get("执行批次");font.bold:true;color:Design.Theme.text }
-    ListView { Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,260);clip:true;reuseItems:true;spacing:10;model:pane.batches
-        delegate:ColumnLayout { id:batch;required property var modelData;width:ListView.view.width;spacing:5
-            Label { Layout.fillWidth:true;textFormat:Text.PlainText;wrapMode:Text.Wrap;text:batch.modelData.title+" · "+Design.UiText.get(["待确认","执行中","等待审查决定","全部完成","存在失败、取消或审查返工","已取消","待核对"][batch.modelData.state]);color:Design.Theme.text }
-            Label { Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get("已完成")+" "+batch.modelData.complete+" / "+batch.modelData.total+" · "+Design.UiText.get("等待审查决定")+" "+batch.modelData.review+" · "+Design.UiText.get("审查返工")+" "+batch.modelData.rework;color:Design.Theme.secondary }
-            Design.DialogAction { visible:batch.modelData.pending===batch.modelData.total;text:Design.UiText.get("确认整个批次");Accessible.name:text+" · "+batch.modelData.id.slice(0,8);primary:true;enabled:pane.runtime && pane.runtime.writable;onClicked:pane.actionError=pane.runtime.approvePlan(batch.modelData.id)?"":pane.runtime.error }
+    property string workflowFilter: ""
+    Design.DialogInput { Layout.fillWidth:true;placeholderText:Design.UiText.get("筛选批次标题或标识");Accessible.name:placeholderText;maximumLength:256;onTextChanged:pane.workflowFilter=text.trim().toLowerCase() }
+    property string cancellingWorkflow: ""
+    Design.TeamWorkflowDetails { id:details;runtime:pane.runtime }
+    Design.WorkbenchConfirmDialog {
+        id:cancelBatch
+        title:Design.UiText.get("取消执行批次")
+        message:Design.UiText.get("取消未开始的任务，并请求停止正在执行的任务。实际结束确认前保留占用；不会撤销文件修改或删除结果。已保存的后续批次不受影响。")
+        contextText:pane.cancellingWorkflow
+        primaryText:Design.UiText.get("取消批次")
+        destructive:true
+        onPrimaryRequested:{if(pane.runtime.workflowAction(pane.cancellingWorkflow,3)){pane.actionError="";close()}else{detail=pane.runtime.error;detailIsError=true}}
+        onOpened:{detail="";detailIsError=false}
+    }
+    ListView { Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,280);clip:true;reuseItems:true;spacing:14;model:pane.batches.filter(b => !pane.workflowFilter || b.title.toLowerCase().includes(pane.workflowFilter) || b.id.includes(pane.workflowFilter))
+        delegate:Design.TeamWorkflowCard {
+            required property var modelData
+            width:ListView.view.width
+            runtime:pane.runtime
+            record:modelData
+            onInspectRequested:workflow=>details.show(workflow)
+            onCancelRequested:workflow=>{pane.cancellingWorkflow=workflow;cancelBatch.open()}
+            onActionFailed:reason=>pane.actionError=reason
         }
     }
 }

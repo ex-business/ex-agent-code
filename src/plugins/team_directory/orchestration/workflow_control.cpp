@@ -1,0 +1,70 @@
+#include "workflow_control.h"
+#include "domain/ipc/protocol.h"
+#include <QDateTime>
+#include <QJsonArray>
+#include <QSet>
+#include <QUuid>
+namespace exagent::teams::orchestration {
+bool validWorkflowControls(const QJsonObject &root) {
+    if (!root.contains("workflowControls"))
+        return true;
+    if (!root["workflowControls"].isArray() || root["workflowControls"].toArray().size() > 256)
+        return false;
+    QSet<QString> workflows, seen;
+    for (const auto &v : root["tasks"].toArray())
+        workflows.insert(v.toObject()["workflow"].toString());
+    for (const auto &v : root["workflowControls"].toArray()) {
+        const auto c = v.toObject();
+        const auto id = c["id"].toString();
+        if (!v.isObject() || c.size() != 4 || !c["id"].isString() ||
+            QUuid(id).toString(QUuid::WithoutBraces) != id || QUuid(id).isNull() || !workflows.contains(id) ||
+            seen.contains(id) || !ipc::integer(c["state"], 0, 2) || !c["detail"].isString() ||
+            c["detail"].toString().size() > 1024 || c["detail"].toString().contains(QChar::Null) ||
+            !c["updatedAt"].isString() ||
+            !QDateTime::fromString(c["updatedAt"].toString(), Qt::ISODateWithMs).isValid())
+            return false;
+        seen.insert(id);
+    }
+    return true;
+}
+WorkflowControlIndex::WorkflowControlIndex(const QJsonObject &root) {
+    for (const auto &v : root["workflowControls"].toArray()) {
+        const auto c = v.toObject();
+        m_states.insert(c["id"].toString(), c["state"].toInt());
+    }
+    const auto direct = m_states;
+    QHash<QString, QString> planning;
+    for (const auto &v : root["tasks"].toArray()) {
+        const auto t = v.toObject();
+        if (t["state"] != 4 && t["state"] != 5 && t["state"] != 6)
+            m_unfinished.insert(t["workflow"].toString());
+        if (t["purpose"] == 1)
+            planning.insert(t["id"].toString(), t["workflow"].toString());
+    }
+    // 每次调度/投影仅建立一次索引，不按任务和轮次反复全表扫描。
+    for (const auto &p : root["replanning"].toArray()) {
+        const auto policy = p.toObject();
+        const auto rounds = policy["rounds"].toArray();
+        if (policy["state"] == 1)
+            m_unfinished.insert(
+                rounds.isEmpty()
+                    ? policy["id"].toString()
+                    : rounds.last()
+                          .toObject()[rounds.last().toObject()["state"] == 0 ? "source" : "workflow"]
+                          .toString());
+        for (const auto &v : rounds) {
+            const auto r = v.toObject();
+            const auto workflow = planning.value(r["planningTask"].toString());
+            if (!workflow.isEmpty()) {
+                m_states[workflow] =
+                    qMax(m_states.value(workflow, 0), direct.value(r["source"].toString(), 0));
+                if (r["state"] == 0 && m_unfinished.contains(workflow))
+                    m_unfinished.insert(r["source"].toString());
+            }
+        }
+    }
+}
+int workflowControl(const QJsonObject &root, const QString &workflow) {
+    return WorkflowControlIndex(root).value(workflow);
+}
+} // namespace exagent::teams::orchestration

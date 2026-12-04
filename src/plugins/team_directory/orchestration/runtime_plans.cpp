@@ -1,6 +1,7 @@
 #include "../runtime_helpers.h"
 #include "../team_runtime.h"
 #include "plan_contract.h"
+#include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMap>
@@ -116,6 +117,7 @@ bool TeamRuntime::approvePlan(const QString &workflow) {
             *error = QStringLiteral("执行批次标识无效。");
             return false;
         }
+        if(orchestration::workflowControl(root,workflow)!=0){*error=QStringLiteral("批次已暂停或取消，不能确认执行。");return false;}
         auto tasks = root["tasks"].toArray();
         int found = 0;
         for (qsizetype index = 0; index < tasks.size(); ++index) {
@@ -253,54 +255,5 @@ QString TeamRuntime::requestPlan(const QString &bindingId, const QString &goal) 
                        {"prompt", prompt},
                        {"kind", 1},
                        {"purpose", int(orchestration::TaskPurpose::Planning)}});
-}
-QVariantList TeamRuntime::workflows() const {
-    QMap<QString, QVariantMap> groups;
-    for (const auto &v : m_data["tasks"].toArray()) {
-        const auto t = v.toObject();
-        const auto id = t["workflow"].toString();
-        auto g = groups.value(id);
-        if (g.isEmpty())
-            g = {{"id", id},
-                 {"planned", t.contains("plan") ? 1 : 0},
-                 {"title", t.contains("plan") ? t["plan"].toObject()["goal"].toString().left(120)
-                                              : t["title"].toString()},
-                 {"total", 0},
-                 {"complete", 0},
-                 {"failed", 0},
-                 {"active", 0},
-                 {"pending", 0},
-                 {"uncertain", 0},
-                 {"review", 0},
-                 {"rework", 0},
-                 {"state", 0}};
-        g["total"] = g["total"].toInt() + 1;
-        const int state = t["state"].toInt();
-        const bool rejected = state == 4 && t["kind"] == 2 && t["reviewDecision"] == 2;
-        const auto key = rejected                                 ? "failed"
-                         : state == 4                             ? "complete"
-                         : state == 7                             ? "uncertain"
-                         : state == 0                             ? "pending"
-                         : state == 5 || state == 6 || state == 8 ? "failed"
-                                                                  : "active";
-        g[key] = g[key].toInt() + 1;
-        if (state == 4 && t["kind"] == 2 && t["reviewDecision"] == 0)
-            g["review"] = g["review"].toInt() + 1;
-        if (rejected)
-            g["rework"] = g["rework"].toInt() + 1;
-        groups[id] = g;
-    }
-    QVariantList out;
-    for (auto g : groups) {
-        g["state"] =
-            int(g["uncertain"].toInt()                                 ? orchestration::PlanState::Uncertain
-                : g["failed"].toInt()                                  ? orchestration::PlanState::Failed
-                : g["review"].toInt()                                  ? orchestration::PlanState::Review
-                : g["complete"] == g["total"]                          ? orchestration::PlanState::Complete
-                : g["active"].toInt() == 0 && g["pending"].toInt() > 0 ? orchestration::PlanState::Decision
-                                                                       : orchestration::PlanState::Running);
-        out.append(g);
-    }
-    return out;
 }
 } // namespace exagent::teams

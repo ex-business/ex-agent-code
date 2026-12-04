@@ -3,6 +3,7 @@
 #include "plugins/network_workers/protocol.h"
 #include "runtime_helpers.h"
 #include "team_runtime.h"
+#include "orchestration/workflow_control.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -158,6 +159,9 @@ QString TeamRuntime::createTask(const QVariantMap &request) {
             const auto task = taskRecord(QJsonObject::fromVariantMap(request), root, error);
             if (task.isEmpty())
                 return false;
+            if (orchestration::workflowControl(root,task["workflow"].toString())!=0) {
+                *error=QStringLiteral("批次已暂停或取消，不能追加新任务。");return false;
+            }
             auto tasks = root["tasks"].toArray();
             tasks.append(task);
             root["tasks"] = tasks;
@@ -175,6 +179,11 @@ bool TeamRuntime::saveTask(QJsonObject row, int expectedState) {
         if (current["state"].toInt(-1) != expectedState || current["dispatch"] != row["dispatch"]) {
             *error = QStringLiteral("任务状态已变化，请重新读取。");
             return false;
+        }
+        // 获取任职租约后仍在账本锁内重验控制，暂停/取消不能与排队到派发的切换穿插。
+        if ((row["state"]==1 || row["state"]==2) &&
+            orchestration::workflowControl(root,row["workflow"].toString())!=0) {
+            *error=QStringLiteral("批次已暂停或取消，未开始新的派发。");return false;
         }
         return replace(root, "tasks", row);
     });

@@ -1,5 +1,6 @@
 #pragma once
 #include <QJsonObject>
+#include <QByteArray>
 #include <QString>
 #include <functional>
 namespace exagent::teams {
@@ -15,5 +16,7 @@ class RuntimeRepository {
 
   private:
     QString m_directory;
+    mutable QByteArray m_stamp;
+    mutable QJsonObject m_cached;
 };
 } // namespace exagent::teams
