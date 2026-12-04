@@ -61,3 +61,12 @@ function historical(group) {
     return ended && (tasks.some(t => t.kind === 2 && t.reviewDecision === 2)
                     || tasks.every(t => t.state === 6 || t.state === 8));
 }
+
+function preferredStep(tasks) {
+    const active = tasks.find(t => t.state === 2 || t.state === 3 || t.state === 7);
+    if (active) return active;
+    const review = tasks.find(t => t.kind === 2 && t.state === 4 && t.reviewDecision === 0);
+    if (review) return review;
+    for (let i = tasks.length - 1; i >= 0; --i) if (tasks[i].result) return tasks[i];
+    return tasks[0] || {};
+}

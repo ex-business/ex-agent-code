@@ -1769,6 +1769,13 @@
     "原项目任务不存在，不能创建重试。": "The original project task does not exist; a retry cannot be created.",
     "原任务仍有活动执行或自动重规划，不能同时创建人工重试。": "The task has active execution or automatic replanning; a manual retry cannot run concurrently.",
     "原任务仍在执行、等待确认或结果待核对，不能重试。": "The task is running, awaiting confirmation, or awaiting reconciliation and cannot be retried.",
-    "计划已存在于其他任务，不能作为本任务的重试。": "The plan already belongs to another task and cannot be used as this task’s retry."
+    "计划已存在于其他任务，不能作为本任务的重试。": "The plan already belongs to another task and cannot be used as this task’s retry.",
+    "返回项目概览": "Back to project overview",
+    "任务操作": "Task actions",
+    "查看待审结果": "View pending review",
+    "查看错误": "View errors",
+    "当前阶段执行异常，请查看错误记录。": "The current stage encountered an execution error. See error records.",
+    "查看角色会话": "View role conversation",
+    "复制当前阶段成果": "Copy full stage result"
   }
 }

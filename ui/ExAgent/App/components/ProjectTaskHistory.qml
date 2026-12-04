@@ -12,16 +12,17 @@ ColumnLayout {
     signal inspectRequested(string workflow)
     property bool errorsExpanded: false
     property bool attemptsExpanded: false
+    property int section: 0
     readonly property string taskIdentity: record.logicalId || record.id || ""
     onTaskIdentityChanged: { errorsExpanded = false; attemptsExpanded = false }
     spacing: 8
     Design.DialogAction {
-        visible: (history.record.errors || []).length > 0
+        visible: history.section === 0 && (history.record.errors || []).length > 0
         text: Design.UiText.get("错误记录") + " · " + (history.record.errors || []).length
         onClicked: history.errorsExpanded = !history.errorsExpanded
     }
     Repeater {
-        model: history.errorsExpanded ? history.record.errors || [] : []
+        model: history.section === 1 || history.errorsExpanded ? history.record.errors || [] : []
         delegate: ColumnLayout {
             id: errorRow
             required property var modelData
@@ -35,12 +36,12 @@ ColumnLayout {
         }
     }
     Design.DialogAction {
-        visible: (history.record.attempts || []).length > 1
+        visible: history.section === 0 && (history.record.attempts || []).length > 1
         text: Design.UiText.get("执行历史") + " · " + (history.record.attempts || []).length
         onClicked: history.attemptsExpanded = !history.attemptsExpanded
     }
     Repeater {
-        model: history.attemptsExpanded ? history.record.attempts || [] : []
+        model: history.section === 2 || history.attemptsExpanded ? history.record.attempts || [] : []
         delegate: Design.DialogAction {
             required property var modelData
             text: modelData.createdAt + " · " + modelData.id.slice(0,8)
