@@ -1,5 +1,8 @@
 # 微型团队领域契约、持久化与本地执行由独立内置插件维护。
 list(APPEND EX_BUILTIN_PLUGIN_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/requirement_flow.h"
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/requirement_flow.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/runtime_requirement_flow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/project_requirement.h"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/project_requirement.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/project_task.h"

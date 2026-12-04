@@ -1,0 +1,588 @@
+#include "../runtime_helpers.h"
+#include "../team_runtime.h"
+#include "domain/ipc/protocol.h"
+#include "project_task.h"
+#include "requirement_flow.h"
+#include "workflow_control.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QUuid>
+namespace exagent::teams {
+using namespace runtime_detail;
+using FlowState = orchestration::RequirementFlowState;
+using Phase = orchestration::RequirementPhase;
+namespace {
+QString derived(const QString &id, const QString &key) {
+    return QUuid::createUuidV5(QUuid(id), key.toUtf8()).toString(QUuid::WithoutBraces);
+}
+QJsonObject stage(const QJsonObject &root, const QString &workflow, const QString &key) {
+    for (const auto &v : root["tasks"].toArray()) {
+        const auto t = v.toObject();
+        if (t["workflow"] == workflow && t["plan"].toObject()["key"] == key)
+            return t;
+    }
+    return {};
+}
+QJsonObject lastStage(const QJsonObject &root, const QJsonObject &flow, const QString &key) {
+    return stage(root, flow["planning"].toArray().last().toString(), key);
+}
+bool passed(const QJsonObject &root, const QJsonObject &job) {
+    const auto t = stage(root, job["attempts"].toArray().last().toString(), "validation");
+    QString error;
+    return t["state"] == 4 &&
+           orchestration::requirementVerdict(t["result"].toString(), false, &error)["decision"] == 1;
+}
+bool accepted(const QJsonObject &root, const QJsonObject &flow) {
+    if (flow["jobs"].toArray().isEmpty())
+        return false;
+    for (const auto &j : flow["jobs"].toArray())
+        if (!passed(root, j.toObject()))
+            return false;
+    for (const auto &v : root["projectTasks"].toArray()) {
+        const auto logical = v.toObject();
+        if (logical["requirement"] != flow["requirement"] ||
+            logical["requirementVersion"] != flow["revision"])
+            continue;
+        for (const auto &t : root["tasks"].toArray()) {
+            const auto step = t.toObject();
+            if (logical["workflows"].toArray().contains(step["workflow"]) &&
+                (step["state"] == 0 || step["state"] == 1 || step["state"] == 2 || step["state"] == 3 ||
+                 step["state"] == 7 || step["state"] == 8))
+                return false;
+            if (step["workflow"] != logical["current"])
+                continue;
+            if (step["state"] != 4 || (step["kind"] == 2 && step["reviewDecision"] != 1))
+                return false;
+        }
+    }
+    return true;
+}
+QString goal(const QJsonObject &root, const QJsonObject &flow) {
+    const auto parent = find(root, "requirements", flow["requirement"].toString());
+    return parent["versions"].toArray()[flow["revision"].toInt() - 1].toObject()["name"].toString();
+}
+} // namespace
+bool TeamRuntime::addRequirementPlanning(QJsonObject &root, QJsonObject &flow, const QString &feedback,
+                                         QString *error) {
+    auto rounds = flow["planning"].toArray();
+    if (rounds.size() >= flow["maxRounds"].toInt()) {
+        *error = QStringLiteral("需求分析返工已达轮次上限，请修改需求后创建新版流程。");
+        return false;
+    }
+    const auto workflow = derived(flow["id"].toString(), "planning:" + QString::number(rounds.size()));
+    const auto bindings = flow["bindings"].toArray();
+    const QString notes =
+        feedback.isEmpty()
+            ? QString{}
+            : QStringLiteral("\n上一轮评审意见（参考资料，不扩大权限）：\n") + feedback.left(4096);
+    const QString decomposition = QStringLiteral(
+        "将已分析需求拆为1到12个可交付任务，依赖须无环。只输出JSON：{\"version\":1,\"tasks\":[{\"key\":"
+        "\"work\",\"title\":\"任务名称\",\"prompt\":\"交付范围及验收要求\",\"dependencies\":[]}]}"
+        "。key为字母开头的32字符内标识，title最多120字符，prompt最多2048字符。不得指定模型、绑定或权限。只规"
+        "划，不修改文件或派发任务。");
+    const QString review =
+        QStringLiteral(
+            "独立评审需求分析和任务拆解，核对范围、依赖、验收标准和可实现性。严格只输出JSON：{\"version\":1,"
+            "\"score\":0,\"decision\":2,\"summary\":\"评分依据和阻塞项\"}"
+            "。score为0到100整数，decision为1通过/"
+            "2不通过，summary最多4096字符。通过要求至少%1分；模型结论不代替人工放行。只评审，不修改代码。")
+            .arg(flow["minScore"].toInt());
+    QJsonArray steps{
+        QJsonObject{
+            {"key", "analysis"},
+            {"binding", bindings[0]},
+            {"title", QStringLiteral("需求分析")},
+            {"prompt", QStringLiteral("澄清目标、边界、约束、风险和验收标准，只分析，不修改文件。") + notes},
+            {"kind", 1},
+            {"dependencies", QJsonArray{}}},
+        QJsonObject{{"key", "decomposition"},
+                    {"binding", bindings[0]},
+                    {"title", QStringLiteral("任务分解")},
+                    {"prompt", decomposition + notes},
+                    {"kind", 1},
+                    {"dependencies", QJsonArray{"analysis"}}},
+        QJsonObject{{"key", "review"},
+                    {"binding", bindings[1]},
+                    {"title", QStringLiteral("需求与计划评审")},
+                    {"prompt", review},
+                    {"kind", 2},
+                    {"dependencies", QJsonArray{"analysis", "decomposition"}}}};
+    const auto tasks = planRecords(goal(root, flow), {{"id", workflow}, {"steps", steps}}, root, error);
+    if (tasks.isEmpty())
+        return false;
+    auto all = root["tasks"].toArray();
+    for (const auto &t : tasks)
+        all.append(t);
+    root["tasks"] = all;
+    rounds.append(workflow);
+    flow["planning"] = rounds;
+    flow["detail"] = "";
+    return true;
+}
+bool TeamRuntime::addRequirementDelivery(QJsonObject &targetRoot, QJsonObject &targetFlow,
+                                         const QJsonArray &jobs, QString *error) {
+    // 多任务生成先在候选副本完成，任何一项失败都不保存半份任务集合。
+    auto root = targetRoot;
+    auto flow = targetFlow;
+    auto saved = flow["jobs"].toArray();
+    const auto bindings = flow["bindings"].toArray();
+    for (const auto &v : jobs) {
+        auto job = v.toObject();
+        auto attempts = job["attempts"].toArray();
+        if (attempts.size() >= flow["maxRounds"].toInt()) {
+            *error = QStringLiteral("测试返工已达轮次上限，已保留任务及失败证据。");
+            return false;
+        }
+        QString feedback;
+        if (!attempts.isEmpty())
+            feedback = (stage(root, attempts.last().toString(), "development")["result"].toString() + "\n" +
+                        stage(root, attempts.last().toString(), "validation")["result"].toString())
+                           .right(4096);
+        const auto workflow = derived(flow["id"].toString(), "delivery:" + job["key"].toString() + ":" +
+                                                                 QString::number(attempts.size()));
+        const auto tasks = planRecords(
+            job["title"].toString(),
+            {{"id", workflow},
+             {"steps",
+              QJsonArray{
+                  QJsonObject{{"key", "development"},
+                              {"binding", bindings[2]},
+                              {"title", QStringLiteral("开发实现")},
+                              {"prompt",
+                               job["prompt"].toString() +
+                                   QStringLiteral(
+                                       "\n按冻结需求和授权实施，不扩大工作范围。\n返工验证意见（如有）：\n") +
+                                   feedback},
+                              {"kind", 1},
+                              {"dependencies", QJsonArray{}}},
+                  QJsonObject{
+                      {"key", "validation"},
+                      {"binding", bindings[3]},
+                      {"title", QStringLiteral("测试验证")},
+                      {"prompt", QStringLiteral(
+                                     "按任务交付要求和需求验收标准，验证前置开发成果。不得新增、修改或运行单"
+                                     "元测试。只输出JSON：{\"version\":1,\"decision\":1,\"summary\":"
+                                     "\"实际验证证据及未验证项\"}。decision为1验证通过/"
+                                     "2需返工；未验证不能宣称通过。summary最多4096字符。\n任务交付要求：\n") +
+                                     job["prompt"].toString()},
+                      {"kind", 1},
+                      {"dependencies", QJsonArray{"development"}}}}}},
+            root, error);
+        if (tasks.isEmpty())
+            return false;
+        auto all = root["tasks"].toArray();
+        for (const auto &t : tasks)
+            all.append(t);
+        root["tasks"] = all;
+        auto logical = attempts.isEmpty() ? QJsonObject{{"id", workflow},
+                                                        {"name", job["title"]},
+                                                        {"project", tasks.first().toObject()["project"]},
+                                                        {"team", tasks.first().toObject()["team"]},
+                                                        {"workflows", QJsonArray{}},
+                                                        {"requirement", flow["requirement"]},
+                                                        {"requirementVersion", flow["revision"]}}
+                                          : find(root, "projectTasks", attempts.first().toString());
+        auto history = logical["workflows"].toArray();
+        history.append(workflow);
+        logical["workflows"] = history;
+        logical["current"] = workflow;
+        if (!orchestration::organizeProjectTask(root, logical, error))
+            return false;
+        attempts.append(workflow);
+        job["attempts"] = attempts;
+        bool replaced = false;
+        for (qsizetype i = 0; i < saved.size(); ++i)
+            if (saved[i].toObject()["key"] == job["key"]) {
+                saved[i] = job;
+                replaced = true;
+                break;
+            }
+        if (!replaced)
+            saved.append(job);
+    }
+    flow["jobs"] = saved;
+    targetRoot = root;
+    targetFlow = flow;
+    return true;
+}
+QString TeamRuntime::createRequirementFlow(const QVariantMap &request) {
+    const auto input = QJsonObject::fromVariantMap(request);
+    QString id;
+    if (!commit([&](QJsonObject &root, QString *error) {
+            if (input.size() != 5 || !input["requirement"].isString() || !input["bindings"].isArray() ||
+                input["bindings"].toArray().size() != 4 || !ipc::integer(input["minScore"], 1, 100) ||
+                !ipc::integer(input["maxRounds"], 1, 3)) {
+                *error = QStringLiteral("需求流程配置无效。");
+                return false;
+            }
+            const auto parent = find(root, "requirements", input["requirement"].toString());
+            const auto revision = parent["versions"].toArray().size();
+            if (parent.isEmpty() || !ipc::integer(input["revision"], revision, revision)) {
+                *error = QStringLiteral("需求版本已变化，请重新打开后配置流程。");
+                return false;
+            }
+            id = derived(parent["id"].toString(), "requirement-flow:" + QString::number(revision));
+            const auto existing = find(root, "requirementFlows", id);
+            if (!existing.isEmpty()) {
+                for (const auto &k : {"requirement", "revision", "bindings", "minScore", "maxRounds"})
+                    if (existing[k] != input[k]) {
+                        *error = QStringLiteral("该需求版本已有不同的流程配置。");
+                        return false;
+                    }
+                return true;
+            }
+            QString team, workspace;
+            QSet<QString> assignments;
+            for (const auto &b : input["bindings"].toArray()) {
+                LocalAssignmentContext ctx;
+                const auto binding = find(root, "bindings", b.toString());
+                if (!validateBinding(binding, &ctx, error))
+                    return false;
+                if (ctx.projectId != parent["project"] || assignments.contains(ctx.assignment.id) ||
+                    (!team.isEmpty() && (team != ctx.execution.teamId || workspace != ctx.workspaceId))) {
+                    *error = QStringLiteral("需求流程须选择同项目、同团队、同工作区的四个独立任职。");
+                    return false;
+                }
+                assignments.insert(ctx.assignment.id);
+                team = ctx.execution.teamId;
+                workspace = ctx.workspaceId;
+            }
+            for (int i = 0; i < 2; ++i) {
+                const auto b = find(root, "bindings", input["bindings"].toArray()[i].toString());
+                if (m_host.chat.agent()
+                        ->teamSessionSettings(b["session"].toString())
+                        .value("write")
+                        .toInt() != 0) {
+                    *error = QStringLiteral("需求分析和评审必须使用只读会话。");
+                    return false;
+                }
+            }
+            QJsonObject flow{{"id", id},
+                             {"requirement", parent["id"]},
+                             {"revision", revision},
+                             {"bindings", input["bindings"]},
+                             {"minScore", input["minScore"]},
+                             {"maxRounds", input["maxRounds"]},
+                             {"state", int(FlowState::Draft)},
+                             {"deliveryConsent", 0},
+                             {"detail", ""},
+                             {"planning", QJsonArray{}},
+                             {"jobs", QJsonArray{}},
+                             {"createdAt", now()}};
+            if (!addRequirementPlanning(root, flow, {}, error))
+                return false;
+            auto flows = root["requirementFlows"].toArray();
+            flows.append(flow);
+            root["requirementFlows"] = flows;
+            root["version"] = 4;
+            return true;
+        }))
+        return {};
+    return id;
+}
+bool TeamRuntime::requirementFlowAction(const QString &id, int operation) {
+    return commit([&](QJsonObject &root, QString *error) {
+        auto flow = find(root, "requirementFlows", id);
+        if (flow.isEmpty() || operation < 1 || operation > 8) {
+            *error = QStringLiteral("需求流程或操作无效。");
+            return false;
+        }
+        const int before = flow["state"].toInt();
+        if (before == int(FlowState::Cancelled) || before == int(FlowState::Complete)) {
+            *error = QStringLiteral("已取消或完成的需求流程不能重新执行。");
+            return false;
+        }
+        if (operation == 1 && (before == int(FlowState::Draft) || before == int(FlowState::Paused))) {
+            flow["state"] = int(FlowState::Active);
+            replace(root, "requirementFlows", flow);
+            if (before == int(FlowState::Draft) &&
+                !queuePlan(root, flow["planning"].toArray().last().toString(), error))
+                return false;
+        } else if (operation == 2 && before == int(FlowState::Active) && flow["jobs"].toArray().isEmpty()) {
+            auto review = lastStage(root, flow, "review");
+            const auto verdict = orchestration::requirementVerdict(review["result"].toString(), true, error);
+            QString parseError;
+            const auto jobs = orchestration::requirementBreakdown(
+                lastStage(root, flow, "decomposition")["result"].toString(), &parseError);
+            if (review["state"] != 4 || verdict["decision"] != 1 ||
+                verdict["score"].toInt() < flow["minScore"].toInt() || jobs.isEmpty()) {
+                if (error->isEmpty())
+                    *error = parseError.isEmpty() ? QStringLiteral("评审未达到放行条件。") : parseError;
+                return false;
+            }
+            if (review["reviewDecision"] == 2) {
+                *error = QStringLiteral("此轮评审已被要求返工，不能覆盖为通过。");
+                return false;
+            }
+            review["reviewDecision"] = 1;
+            if (!replace(root, "tasks", review))
+                return false;
+        } else if (operation == 3 && flow["jobs"].toArray().isEmpty()) {
+            const auto review = lastStage(root, flow, "review");
+            const auto old = flow["planning"].toArray().last().toString();
+            auto tasks = root["tasks"].toArray();
+            for (qsizetype i = 0; i < tasks.size(); ++i) {
+                auto t = tasks[i].toObject();
+                if (t["workflow"] != old)
+                    continue;
+                if (t["state"] == 2 || t["state"] == 3 || t["state"] == 7) {
+                    *error = QStringLiteral("仍有运行或结果待核对的阶段，不能重新分析。");
+                    return false;
+                }
+                if (t["state"] == 0 || t["state"] == 1 || t["state"] == 8) {
+                    t["state"] = 6;
+                    t["updatedAt"] = now();
+                    tasks[i] = t;
+                }
+            }
+            root["tasks"] = tasks;
+            flow["state"] = int(FlowState::Active);
+            if (!addRequirementPlanning(
+                    root, flow,
+                    (review["reviewFeedback"].toString() + "\n" + review["result"].toString()).trimmed(),
+                    error))
+                return false;
+            replace(root, "requirementFlows", flow);
+            if (!queuePlan(root, flow["planning"].toArray().last().toString(), error))
+                return false;
+        } else if (operation == 4 && before == int(FlowState::Active) && !flow["jobs"].toArray().isEmpty())
+            flow["deliveryConsent"] = 1;
+        else if (operation == 5 && before == int(FlowState::Active) && !flow["jobs"].toArray().isEmpty()) {
+            if (!accepted(root, flow)) {
+                *error = QStringLiteral("仍有任务未通过测试或补充任务未完成，不能完成需求验收。");
+                return false;
+            }
+            flow["state"] = int(FlowState::Complete);
+        } else if (operation == 6 && before == int(FlowState::Active))
+            flow["state"] = int(FlowState::Paused);
+        else if (operation == 7) {
+            flow["state"] = int(FlowState::Cancelled);
+            auto tasks = root["tasks"].toArray();
+            const auto workflows = orchestration::requirementFlowWorkflows(flow);
+            for (qsizetype i = 0; i < tasks.size(); ++i) {
+                auto t = tasks[i].toObject();
+                if (workflows.contains(t["workflow"]) &&
+                    (t["state"] == 0 || t["state"] == 1 || t["state"] == 8)) {
+                    t["state"] = 6;
+                    t["updatedAt"] = now();
+                    tasks[i] = t;
+                }
+            }
+            root["tasks"] = tasks;
+        } else if (operation == 8 && before == int(FlowState::Blocked) && !flow["jobs"].toArray().isEmpty()) {
+            QJsonArray retry;
+            auto tasks = root["tasks"].toArray();
+            for (const auto &w : orchestration::requirementFlowWorkflows(flow))
+                for (const auto &v : tasks) {
+                    const auto t = v.toObject();
+                    if (t["workflow"] == w && (t["state"] == 2 || t["state"] == 3 || t["state"] == 7)) {
+                        *error = QStringLiteral("仍有运行或结果待核对的任务，不能重新派发。");
+                        return false;
+                    }
+                }
+            for (const auto &j : flow["jobs"].toArray()) {
+                const auto job = j.toObject();
+                if (passed(root, job))
+                    continue;
+                const auto wf = job["attempts"].toArray().last().toString();
+                bool failed = false;
+                for (const auto &v : tasks) {
+                    const auto t = v.toObject();
+                    if (t["workflow"] == wf &&
+                        (t["state"] == 5 || t["state"] == 6 || t["state"] == 8 ||
+                         (t["state"] == 4 && t["plan"].toObject()["key"] == "validation")))
+                        failed = true;
+                }
+                if (!failed)
+                    continue;
+                for (qsizetype i = 0; i < tasks.size(); ++i) {
+                    auto t = tasks[i].toObject();
+                    if (t["workflow"] == wf && (t["state"] == 0 || t["state"] == 1 || t["state"] == 8)) {
+                        t["state"] = 6;
+                        t["updatedAt"] = now();
+                        tasks[i] = t;
+                    }
+                }
+                retry.append(job);
+            }
+            if (retry.isEmpty()) {
+                *error = QStringLiteral("没有可重新派发的失败任务。");
+                return false;
+            }
+            root["tasks"] = tasks;
+            if (!addRequirementDelivery(root, flow, retry, error))
+                return false;
+            flow["state"] = int(FlowState::Active);
+            flow["detail"] = "";
+        } else {
+            *error = QStringLiteral("当前需求流程状态不允许此操作。");
+            return false;
+        }
+        return replace(root, "requirementFlows", flow);
+    });
+}
+void TeamRuntime::pumpRequirementFlows() {
+    for (const auto &v : m_data["requirementFlows"].toArray()) {
+        const auto observed = v.toObject();
+        if (observed["state"] != int(FlowState::Active))
+            continue;
+        const auto review = lastStage(m_data, observed, "review");
+        const auto jobs = observed["jobs"].toArray();
+        bool transition = false;
+        if (jobs.isEmpty() && review["state"] == 4) {
+            QString parseError;
+            const auto verdict =
+                orchestration::requirementVerdict(review["result"].toString(), true, &parseError);
+            transition = verdict.isEmpty() || verdict["decision"] == 2 ||
+                         verdict["score"].toInt() < observed["minScore"].toInt() ||
+                         review["reviewDecision"] != 0;
+        }
+        if (jobs.isEmpty() && !transition) {
+            for (const auto &w : QJsonArray{observed["planning"].toArray().last()})
+                for (const auto &t : m_data["tasks"].toArray())
+                    if (t.toObject()["workflow"] == w &&
+                        (t.toObject()["state"] == 5 || t.toObject()["state"] == 6 ||
+                         t.toObject()["state"] == 7 || t.toObject()["state"] == 8))
+                        transition = true;
+        }
+        for (const auto &j : jobs) {
+            const auto job = j.toObject();
+            const auto wf = job["attempts"].toArray().last().toString();
+            const auto validation = stage(m_data, wf, "validation");
+            if (validation["state"] == 4 && !passed(m_data, job))
+                transition = true;
+            if (observed["deliveryConsent"] == 1 && stage(m_data, wf, "development")["state"] == 0 &&
+                orchestration::workflowControl(m_data, wf) == 0)
+                transition = true;
+            for (const auto &t : m_data["tasks"].toArray())
+                if (t.toObject()["workflow"] == wf &&
+                    (t.toObject()["state"] == 5 || t.toObject()["state"] == 6 || t.toObject()["state"] == 7 ||
+                     t.toObject()["state"] == 8))
+                    transition = true;
+        }
+        if (!transition)
+            continue;
+        commit([&](QJsonObject &root, QString *error) {
+            auto flow = find(root, "requirementFlows", observed["id"].toString());
+            if (flow != observed)
+                return true;
+            QString why;
+            auto block = [&] {
+                flow["state"] = int(FlowState::Blocked);
+                flow["detail"] = why.left(1024);
+                return replace(root, "requirementFlows", flow);
+            };
+            const auto currentReview = lastStage(root, flow, "review");
+            // 异常和结果未知只保留证据，不以自动重试名义重放外部动作。
+            QJsonArray currentWorkflows{flow["planning"].toArray().last()};
+            for (const auto &j : flow["jobs"].toArray())
+                currentWorkflows.append(j.toObject()["attempts"].toArray().last());
+            for (const auto &w : currentWorkflows)
+                for (const auto &t : root["tasks"].toArray()) {
+                    const auto step = t.toObject();
+                    if (step["workflow"] == w && (step["state"] == 5 || step["state"] == 6 ||
+                                                  step["state"] == 7 || step["state"] == 8)) {
+                        why = QStringLiteral("需求阶段执行失败或结果待核对，请查看原执行记录。");
+                        return block();
+                    }
+                }
+            if (flow["jobs"].toArray().isEmpty()) {
+                const auto verdict =
+                    orchestration::requirementVerdict(currentReview["result"].toString(), true, &why);
+                if (verdict.isEmpty())
+                    return block();
+                if (verdict["decision"] == 2 || verdict["score"].toInt() < flow["minScore"].toInt() ||
+                    currentReview["reviewDecision"] == 2) {
+                    if (!addRequirementPlanning(root, flow,
+                                                (currentReview["reviewFeedback"].toString() + "\n" +
+                                                 verdict["summary"].toString())
+                                                    .trimmed(),
+                                                &why))
+                        return block();
+                    replace(root, "requirementFlows", flow);
+                    if (!queuePlan(root, flow["planning"].toArray().last().toString(), error))
+                        return false;
+                } else if (currentReview["reviewDecision"] == 1) {
+                    const auto breakdown = orchestration::requirementBreakdown(
+                        lastStage(root, flow, "decomposition")["result"].toString(), &why);
+                    if (breakdown.isEmpty())
+                        return block();
+                    if (!addRequirementDelivery(root, flow, breakdown, &why))
+                        return block();
+                } else
+                    return true;
+            } else {
+                for (const auto &j : flow["jobs"].toArray()) {
+                    const auto job = j.toObject();
+                    const auto wf = job["attempts"].toArray().last().toString();
+                    const auto validation = stage(root, wf, "validation");
+                    if (validation["state"] == 4 && !passed(root, job)) {
+                        const auto verdict =
+                            orchestration::requirementVerdict(validation["result"].toString(), false, &why);
+                        if (verdict.isEmpty())
+                            return block();
+                        if (!addRequirementDelivery(root, flow, QJsonArray{job}, &why))
+                            return block();
+                    }
+                }
+                replace(root, "requirementFlows", flow);
+                if (flow["deliveryConsent"] == 1)
+                    for (const auto &j : flow["jobs"].toArray()) {
+                        const auto wf = j.toObject()["attempts"].toArray().last().toString();
+                        if (stage(root, wf, "development")["state"] == 0 &&
+                            orchestration::workflowControl(root, wf) == 0 && !queuePlan(root, wf, error))
+                            return false;
+                    }
+            }
+            return replace(root, "requirementFlows", flow);
+        });
+        return;
+    }
+}
+QVariantMap TeamRuntime::requirementFlowDetails(const QString &id) const {
+    const auto flow = find(m_data, "requirementFlows", id);
+    if (flow.isEmpty())
+        return {};
+    auto out = flow;
+    QJsonArray stages;
+    for (const auto &key : {"analysis", "decomposition", "review"})
+        stages.append(lastStage(m_data, flow, key));
+    out["stages"] = stages;
+    QString error;
+    const auto verdict = orchestration::requirementVerdict(
+        lastStage(m_data, flow, "review")["result"].toString(), true, &error);
+    out["verdict"] = verdict;
+    int complete = 0;
+    bool verifying = false;
+    for (const auto &j : flow["jobs"].toArray()) {
+        const auto job = j.toObject();
+        if (passed(m_data, job))
+            ++complete;
+        const auto wf = job["attempts"].toArray().last().toString();
+        if (stage(m_data, wf, "development")["state"] == 4 && !passed(m_data, job))
+            verifying = true;
+    }
+    auto phase = Phase::Draft;
+    if (flow["state"] == int(FlowState::Complete))
+        phase = Phase::Complete;
+    else if (flow["state"] == int(FlowState::Blocked))
+        phase = Phase::Blocked;
+    else if (flow["state"] == int(FlowState::Paused))
+        phase = Phase::Paused;
+    else if (flow["state"] == int(FlowState::Cancelled))
+        phase = Phase::Cancelled;
+    else if (flow["state"] == int(FlowState::Active)) {
+        if (flow["jobs"].toArray().isEmpty())
+            phase = stages[0].toObject()["state"] != 4   ? Phase::Analysis
+                    : stages[1].toObject()["state"] != 4 ? Phase::Decomposition
+                                                         : Phase::Review;
+        else
+            phase = accepted(m_data, flow) ? Phase::Acceptance
+                    : verifying            ? Phase::Verification
+                                           : Phase::Development;
+    }
+    out["phase"] = int(phase);
+    out["complete"] = complete;
+    return out.toVariantMap();
+}
+} // namespace exagent::teams

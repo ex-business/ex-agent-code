@@ -57,7 +57,7 @@ ColumnLayout {
     }
     Design.ProjectRequirementPane {
         id: requirementsPane; visible: !pane.selected.id; Layout.fillWidth: true
-        controller: pane.controller; requirements: Tasks.requirements(pane.runtimeData,pane.controller.currentProjectId); tasks: pane.groups
+        controller: pane.controller; choices: pane.choices; requirements: Tasks.requirements(pane.runtimeData,pane.controller.currentProjectId); tasks: pane.groups
         onTaskRequested: workflow => pane.inspect(workflow)
         onCreateTaskRequested: requirement => composer.beginForRequirement(requirement)
         onConfigureRequested: pane.configureRequested()

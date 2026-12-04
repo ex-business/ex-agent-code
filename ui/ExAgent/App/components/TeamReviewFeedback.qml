@@ -7,6 +7,7 @@ import ExAgent.App as Design
 Design.WorkbenchDialog {
     id: dialog
     required property var runtime
+    signal reviewSaved(string task)
     property string taskId: ""
     property string error: ""
     title: Design.UiText.get("要求返工")
@@ -45,8 +46,10 @@ Design.WorkbenchDialog {
         primaryText: Design.UiText.get("确认返工")
         primaryEnabled: !!feedback.text.trim()
         onPrimaryRequested: {
-            if (dialog.runtime.requestChanges(dialog.taskId, feedback.text))
+            if (dialog.runtime.requestChanges(dialog.taskId, feedback.text)) {
+                dialog.reviewSaved(dialog.taskId);
                 dialog.close();
+            }
             else
                 dialog.error = dialog.runtime.error;
         }

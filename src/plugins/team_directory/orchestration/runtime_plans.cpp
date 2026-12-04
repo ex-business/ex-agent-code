@@ -3,6 +3,7 @@
 #include "plan_contract.h"
 #include "project_task.h"
 #include "project_requirement.h"
+#include "requirement_flow.h"
 #include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -121,6 +122,9 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json, const 
             root["tasks"] = all;
             auto record = projectTask.isEmpty() ? QJsonObject{} : find(root, "projectTasks", projectTask);
             if (!projectTask.isEmpty() && record.isEmpty()) { *error = QStringLiteral("原项目任务不存在，不能创建重试。"); return false; }
+            if(!record.isEmpty())for(const auto &f:root["requirementFlows"].toArray())
+                for(const auto &w:orchestration::requirementFlowWorkflows(f.toObject()))
+                    if(record["workflows"].toArray().contains(w)){*error=QStringLiteral("此任务由需求流程管理，请在需求页处理返工。");return false;}
             if (!record.isEmpty() && !requirement.isEmpty() && record["requirement"] != requirement) {
                 *error = QStringLiteral("重试必须保留原任务的需求归属。"); return false;
             }
@@ -168,7 +172,9 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json, const 
     return id;
 }
 bool TeamRuntime::approvePlan(const QString &workflow) {
-    return commit([&](QJsonObject &root, QString *error) {
+    return commit([&](QJsonObject &root, QString *error) { return queuePlan(root,workflow,error); });
+}
+bool TeamRuntime::queuePlan(QJsonObject &root,const QString &workflow,QString *error) {
         if (QUuid(workflow).isNull()) {
             *error = QStringLiteral("执行批次标识无效。");
             return false;
@@ -209,7 +215,6 @@ bool TeamRuntime::approvePlan(const QString &workflow) {
         // 只批准开始排队；独立审查结果仍需用户单独通过，集成门禁保持原规则。
         root["tasks"] = tasks;
         return true;
-    });
 }
 QString TeamRuntime::planTemplate() const {
     return QString::fromUtf8(

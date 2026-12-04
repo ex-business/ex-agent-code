@@ -40,6 +40,9 @@ class TeamRuntime final : public QObject {
     Q_INVOKABLE QString createTask(const QVariantMap &request);
     Q_INVOKABLE QVariantMap previewPlan(const QString &goal, const QString &json);
     Q_INVOKABLE QString createPlan(const QString &goal, const QString &json, const QString &projectTask = {}, const QString &requirement = {});
+    Q_INVOKABLE QString createRequirementFlow(const QVariantMap &request);
+    Q_INVOKABLE bool requirementFlowAction(const QString &id, int operation);
+    Q_INVOKABLE QVariantMap requirementFlowDetails(const QString &id) const;
     Q_INVOKABLE QString saveRequirement(const QVariantMap &record);
     Q_INVOKABLE bool attachTaskRequirement(const QString &task, const QString &requirement);
     Q_INVOKABLE bool organizeTask(const QVariantMap &record);
@@ -59,6 +62,10 @@ class TeamRuntime final : public QObject {
     void changed();
 
   private:
+    void pumpRequirementFlows();
+    bool queuePlan(QJsonObject &root,const QString &workflow,QString *error);
+    bool addRequirementPlanning(QJsonObject &root,QJsonObject &flow,const QString &feedback,QString *error);
+    bool addRequirementDelivery(QJsonObject &root,QJsonObject &flow,const QJsonArray &jobs,QString *error);
     void pumpReplanning();
     void stopCancelledWorkflows();
     QString planningPrompt(const QJsonObject &data, const QString &binding, const QString &goal,

@@ -4,6 +4,7 @@
 #include "plan_contract.h"
 #include "project_task.h"
 #include "replan_contract.h"
+#include "requirement_flow.h"
 #include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -34,6 +35,10 @@ bool TeamRuntime::configureReplanning(const QString &workflow,
     return false;
   }
   return commit([&](QJsonObject &root, QString *error) {
+    for(const auto &v:root["requirementFlows"].toArray())
+      if(orchestration::requirementFlowWorkflows(v.toObject()).contains(workflow)) {
+        *error=QStringLiteral("此批次由需求流程统一返工，不能启用另一套重规划策略。");return false;
+      }
         if(state==1 && orchestration::workflowControl(root,workflow)==int(orchestration::WorkflowControl::Cancelled)){*error=QStringLiteral("已取消批次不能启用自动重规划。");return false;}
     // 暂停始终可用，即使任职已撤权；只取消尚未派发的只读规划，不释放正在运行的任务。
     if (state == 0) {

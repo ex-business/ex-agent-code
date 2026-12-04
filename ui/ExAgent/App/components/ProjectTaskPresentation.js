@@ -10,7 +10,11 @@ function build(data, configuration, project) {
     const bindings = index(data.bindings), assignments = index(configuration.assignments);
     const members = index(configuration.members), positions = index(configuration.positions);
     const grades = index(configuration.grades), groups = {};
+    const planning = new Set();
+    for (const flow of data.requirementFlows || [])
+        for (const workflow of flow.planning || []) planning.add(workflow);
     for (const task of data.tasks || []) {
+        if (planning.has(task.workflow)) continue;
         if (task.project !== project) continue;
         const binding = bindings[task.binding] || {};
         const assignment = assignments[binding.assignment] || {};
@@ -75,6 +79,7 @@ function preferredStep(tasks) {
 function requirements(data, project) {
     return (data.requirements || []).filter(r => r.project === project).map(r => {
         const current = r.versions[r.versions.length - 1];
-        return Object.assign({}, current, {id:r.id, project:r.project, versions:r.versions});
+        const flow = (data.requirementFlows || []).find(f => f.requirement === r.id && f.revision === current.revision);
+        return Object.assign({}, current, {id:r.id, project:r.project, versions:r.versions, flowState:flow ? flow.state : -1});
     });
 }

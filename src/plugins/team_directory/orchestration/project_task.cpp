@@ -1,4 +1,5 @@
 #include "project_task.h"
+#include "requirement_flow.h"
 #include "../team_runtime.h"
 #include "../runtime_helpers.h"
 #include <QJsonArray>
@@ -72,11 +73,12 @@ QSet<QString> relatedProjectWorkflows(const QJsonObject &root, const QJsonArray 
 bool organizeProjectTask(QJsonObject &root, const QJsonObject &input, QString *error) {
     auto record = input;
     auto rows = root["projectTasks"].toArray();
+    QJsonObject priorRecord;
     bool found = false;
     bool previouslyLinked = false;
     for (qsizetype i = 0; i < rows.size(); ++i) if (rows[i].toObject()["id"] == record["id"]) {
         // 任务身份固定归属；整理不能换项目、团队或丢弃原执行历史。
-        const auto previous = rows[i].toObject();
+        const auto previous = rows[i].toObject();priorRecord=previous;
         if (previous["project"] != record["project"] || previous["team"] != record["team"] ||
             (previous.contains("requirement") && (previous["requirement"] != record["requirement"] || previous["requirementVersion"] != record["requirementVersion"]))) {
             *error = QStringLiteral("项目任务归属不能变更。"); return false;
@@ -86,6 +88,14 @@ bool organizeProjectTask(QJsonObject &root, const QJsonObject &input, QString *e
         }
         previouslyLinked = previous.contains("requirement");
         found = true; break;
+    }
+    // 已验收版本的交付集合冻结；新增工作必须先产生新需求版本。
+    for(const auto &v:root["requirementFlows"].toArray()) {
+        const auto flow=v.toObject();
+        if(flow["state"]==int(RequirementFlowState::Complete) && record.contains("requirement") && flow["requirement"]==record["requirement"] && flow["revision"]==record["requirementVersion"] &&
+            (!previouslyLinked || priorRecord.isEmpty() || priorRecord["requirement"]!=record["requirement"] || priorRecord["requirementVersion"]!=record["requirementVersion"] || priorRecord["workflows"]!=record["workflows"] || priorRecord["current"]!=record["current"])) {
+            *error=QStringLiteral("需求版本已完成验收，请先创建新版需求再新增任务。");return false;
+        }
     }
     // 旧自动返工已有明确来源链，整理时补齐历史；不凭标题猜测，也不关联尚未生成的目标。
     QSet<QString> existing;

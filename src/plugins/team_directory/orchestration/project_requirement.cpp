@@ -15,7 +15,7 @@ bool integer(const QJsonValue &v, int low, int high) {
 }
 }
 bool validRequirements(const QJsonObject &root) {
-    if (root.contains("requirements") && (root["version"] != 3 || !root["requirements"].isArray() || root["requirements"].toArray().size() > 256)) return false;
+    if (root.contains("requirements") && ((root["version"] != 3 && root["version"] != 4) || !root["requirements"].isArray() || root["requirements"].toArray().size() > 256)) return false;
     QMap<QString, QJsonObject> parents;
     for (const auto &v : root["requirements"].toArray()) {
         const auto r = v.toObject();
@@ -70,7 +70,7 @@ QString TeamRuntime::saveRequirement(const QVariantMap &request) {
         bool replaced=false;
         for (qsizetype i=0;i<rows.size();++i) if (rows[i].toObject()["id"] == id) { rows[i]=record; replaced=true; break; }
         if (!replaced) rows.append(record);
-        root["requirements"]=rows; root["version"]=3;
+        root["requirements"]=rows; root["version"]=qMax(3,root["version"].toInt());
         if (!orchestration::validRequirements(root)) { *error=QStringLiteral("需求内容无效：请填写名称、说明、验收标准并检查长度和状态。"); return false; }
         return true;
     })) return {};

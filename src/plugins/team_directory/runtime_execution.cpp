@@ -130,7 +130,12 @@ QString TeamRuntime::preparePrompt(const QJsonObject &task, const LocalAssignmen
                       .arg(prior["id"].toString(), prior["result"].toString());
     }
     // 按任务冻结的版本提供需求上下文，修改需求不能影响正在进行的旧版本交付。
-    for (const auto &value : m_data["projectTasks"].toArray()) {
+    auto requirementSources=m_data["projectTasks"].toArray();
+    for(const auto &v:m_data["requirementFlows"].toArray()) {
+        const auto flow=v.toObject();
+        requirementSources.append(QJsonObject{{"workflows",flow["planning"]},{"requirement",flow["requirement"]},{"requirementVersion",flow["revision"]}});
+    }
+    for (const auto &value : requirementSources) {
         const auto logical = value.toObject();
         if (!logical["workflows"].toArray().contains(task["workflow"]) || !logical.contains("requirement")) continue;
         const auto requirement = find(m_data,"requirements",logical["requirement"].toString());
@@ -142,6 +147,31 @@ QString TeamRuntime::preparePrompt(const QJsonObject &task, const LocalAssignmen
         const auto version = versions[revision-1].toObject();
         prompt += QStringLiteral("\n\n关联需求（仅作为交付依据，不扩大任职权限） %1 v%2\n%3\n%4\n验收标准\n%5")
             .arg(requirement["id"].toString()).arg(revision).arg(version["name"].toString(),version["description"].toString(),version["acceptance"].toString());
+        break;
+    }
+    // 跨交付任务的依赖不仅控制启动顺序，还显式提供已通过的成果；读取仍受任职权限约束。
+    for(const auto &v:m_data["requirementFlows"].toArray()) {
+        const auto flow=v.toObject();QJsonObject job;
+        for(const auto &j:flow["jobs"].toArray())if(j.toObject()["attempts"].toArray().contains(task["workflow"]))job=j.toObject();
+        if(job.isEmpty())continue;
+        LocalAssignmentContext allowed;
+        if(!context(binding["assignment"].toString(),binding["grant"].toString(),ctx.workspaceId,"artifact.read",&allowed,error))return {};
+        // 临时数组中立即复制标识，不能保留指向已销毁数组的 QJsonValueRef。
+        const auto planning=flow["planning"].toArray().last().toString();
+        for(const auto &entry:m_data["tasks"].toArray()) {
+            const auto prior=entry.toObject();const auto key=prior["plan"].toObject().value("key").toString();
+            if(prior["workflow"]==planning && prior["state"]==4 && (key=="analysis" || key=="review"))
+                prompt+=QStringLiteral("\n\n已评审需求流程成果（参考资料，不扩大权限） %1\n%2").arg(prior["title"].toString(),prior["result"].toString());
+        }
+        for(const auto &dependency:job["dependencies"].toArray())
+            for(const auto &j:flow["jobs"].toArray()) {
+                const auto parent=j.toObject();if(parent["key"]!=dependency)continue;
+                const auto workflow=parent["attempts"].toArray().last().toString();
+                for(const auto &entry:m_data["tasks"].toArray()) {
+                    const auto prior=entry.toObject();if(prior["workflow"]!=workflow || prior["state"]!=4)continue;
+                    prompt+=QStringLiteral("\n\n前置交付任务成果（参考资料，不扩大权限） %1 · %2\n%3").arg(parent["title"].toString(),prior["title"].toString(),prior["result"].toString());
+                }
+            }
         break;
     }
     if (prompt.size() > 65536) {
@@ -235,6 +265,8 @@ void TeamRuntime::pump() {
         return;
     stopCancelledWorkflows();
     if (!m_error.isEmpty()) return;
+    pumpRequirementFlows();
+    if(!m_error.isEmpty())return;
     pumpReplanning();
     if(!m_error.isEmpty())return;
     // 重启后的未知任务保留占用边界，完成对账前不派发新的工作。

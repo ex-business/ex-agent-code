@@ -8,6 +8,7 @@ ColumnLayout {
     id: pane
     required property var controller
     required property var requirements
+    required property var choices
     required property var tasks
     property string selectedRequirement: ""
     readonly property var selected: requirements.find(r => r.id === selectedRequirement) || ({})
@@ -17,8 +18,12 @@ ColumnLayout {
     signal configureRequested()
     property string failure: ""
     property int selectedRevision: 0
+    property bool showAllTaskVersions: false
+    onSelectedRevisionChanged: showAllTaskVersions = false
     readonly property var shown: selected.versions?.find(v => v.revision === selectedRevision) || selected
-    onSelectedRequirementChanged: selectedRevision = 0
+    readonly property var shownFlow: (controller.teamRuntime?.data.requirementFlows || []).find(f => f.requirement === selected.id && f.revision === shown.revision) || ({})
+    readonly property bool sealed: shownFlow.state === 4
+    onSelectedRequirementChanged: { selectedRevision = 0; showAllTaskVersions = false }
     spacing: 14
     onRequirementsChanged: if (selectedRequirement && !selected.id) selectedRequirement = ""
     Design.ProjectRequirementDialog {
@@ -30,7 +35,7 @@ ColumnLayout {
         Design.DialogAction { visible: !!pane.selected.id; quiet: true; text: Design.UiText.get("项目需求"); onClicked: pane.selectedRequirement = "" }
         Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: pane.selected.name || Design.UiText.get("项目需求"); color: Design.Theme.text; font.bold: true; font.pixelSize: 15; elide: Text.ElideRight }
         Design.DialogAction { visible: !!pane.selected.id; text: Design.UiText.get("编辑需求"); enabled: !!pane.controller.teamRuntime && pane.controller.teamRuntime.writable; onClicked: editor.begin(pane.selected) }
-        Design.DialogAction { primary: true; text: Design.UiText.get(pane.selected.id ? "新建任务" : "新建需求"); enabled: !!pane.controller.teamRuntime && pane.controller.teamRuntime.writable && (!pane.selected.id || pane.shown.revision === pane.selected.revision); onClicked: { if (pane.selected.id) pane.createTaskRequested(pane.selected.id); else editor.begin({}) } }
+        Design.DialogAction { visible: !pane.selected.id; primary: true; text: Design.UiText.get("新建需求"); enabled: !!pane.controller.teamRuntime && pane.controller.teamRuntime.writable && (!pane.selected.id || pane.shown.revision === pane.selected.revision); onClicked: { if (pane.selected.id) pane.createTaskRequested(pane.selected.id); else editor.begin({}) } }
     }
     Design.WorkbenchEmptyState {
         visible: !pane.selected.id && !pane.requirements.length; Layout.fillWidth: true; iconName: "file"
@@ -43,7 +48,7 @@ ColumnLayout {
         delegate: Design.ProjectEntryCard {
             required property var modelData
             Layout.fillWidth: true; title: modelData.name; iconName: "file"
-            detail: "v" + modelData.revision + " · " + Design.UiText.get(["草稿","待审核","已确认","已验收"][modelData.state]) + " · " + pane.tasks.filter(t => t.requirement === modelData.id).length + " " + Design.UiText.get("任务")
+            detail: "v" + modelData.revision + " · " + Design.UiText.get(modelData.flowState >= 0 ? ["流程草稿","执行中","已暂停","已取消","已完成","已阻塞"][modelData.flowState] : ["草稿","待审核","已确认","已验收"][modelData.state]) + " · " + pane.tasks.filter(t => t.requirement === modelData.id && t.requirementVersion === modelData.revision).length + " " + Design.UiText.get("任务")
             onClicked: pane.selectedRequirement = modelData.id
         }
     }
@@ -57,21 +62,27 @@ ColumnLayout {
             Design.DialogAction { visible: pane.shown.revision !== pane.selected.revision; quiet: true; text: Design.UiText.get("返回最新版"); onClicked: pane.selectedRevision = 0 }
         }
         Label { visible: !!pane.selected.id && pane.shown.revision !== pane.selected.revision; Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("历史版本只读，返回最新版后新建任务。"); color: Design.Theme.secondary }
-        Label { text: "v" + (pane.shown.revision || 1) + " · " + Design.UiText.get(["草稿","待审核","已确认","已验收"][pane.shown.state || 0]); color: Design.Theme.secondary }
+        Label { visible: !pane.shownFlow.id; text: "v" + (pane.shown.revision || 1) + " · " + Design.UiText.get(["草稿","待审核","已确认","已验收"][pane.shown.state || 0]); color: Design.Theme.secondary }
         Design.ProjectTaskResult { Layout.fillWidth: true; controller: pane.controller; identity: "requirement:" + pane.selected.id + ":" + pane.shown.revision; source: pane.shown.description || "" }
         Label { text: Design.UiText.get("验收标准"); color: Design.Theme.text; font.bold: true }
         Design.ProjectTaskResult { Layout.fillWidth: true; controller: pane.controller; identity: "acceptance:" + pane.selected.id + ":" + pane.shown.revision; source: pane.shown.acceptance || "" }
-        Label { text: Design.UiText.get("需求任务"); color: Design.Theme.text; font.bold: true }
+        Design.RequirementFlowPane { Layout.fillWidth: true; controller: pane.controller; requirement: Object.assign({},pane.shown,{id:pane.selected.id}); currentVersion: pane.shown.revision === pane.selected.revision; choices: pane.choices }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { Layout.fillWidth: true; text: pane.showAllTaskVersions ? Design.UiText.get("全部版本任务") : Design.UiText.get("需求任务") + " · v" + (pane.shown.revision || 1); color: Design.Theme.text; font.bold: true }
+            Design.DialogAction { quiet: true; text: Design.UiText.get(pane.showAllTaskVersions ? "仅当前版本" : "查看全部版本任务"); onClicked: pane.showAllTaskVersions = !pane.showAllTaskVersions }
+        }
         Repeater {
-            model: pane.tasks.filter(t => t.requirement === pane.selected.id)
+            model: pane.tasks.filter(t => t.requirement === pane.selected.id && (pane.showAllTaskVersions || t.requirementVersion === pane.shown.revision))
             delegate: Design.ProjectEntryCard {
                 required property var modelData
                 Layout.fillWidth: true; title: modelData.title; iconName: "branch"
-                detail: Design.UiText.get("已完成") + " " + modelData.complete + "/" + modelData.tasks.length + " · v" + modelData.requirementVersion + (modelData.requirementVersion !== pane.selected.revision ? " · " + Design.UiText.get("关联旧版需求") : "")
+                detail: Design.UiText.get("已完成") + " " + modelData.complete + "/" + modelData.tasks.length + " · v" + modelData.requirementVersion + (modelData.requirementVersion !== pane.shown.revision ? " · " + Design.UiText.get("关联旧版需求") : "")
                 onClicked: pane.taskRequested(modelData.id)
             }
         }
-        Design.DialogAction { visible: pane.legacy.some(t => !!t.logicalId); text: Design.UiText.get("关联已有任务"); onClicked: attach.open() }
+        Design.DialogAction { visible: pane.shown.revision === pane.selected.revision; quiet: true; text: Design.UiText.get("手动补充任务"); enabled: !pane.sealed && !!pane.controller.teamRuntime && pane.controller.teamRuntime.writable; onClicked: pane.createTaskRequested(pane.selected.id) }
+        Design.DialogAction { visible: pane.legacy.some(t => !!t.logicalId); text: Design.UiText.get("关联已有任务"); enabled: !pane.sealed; onClicked: attach.open() }
     }
     Label { visible: !pane.selected.id && !!pane.legacy.length; text: Design.UiText.get("未关联需求的历史任务"); color: Design.Theme.secondary }
     Repeater {

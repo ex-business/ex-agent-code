@@ -29,7 +29,7 @@ void install_team_directory(control::Host &host) {
                  }
                  const auto data = QJsonObject::fromVariantMap(runtime->data());
                  const auto collection = p["collection"].toString();
-                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements") {
+                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements" && collection != "requirementFlows") {
                      *error = QStringLiteral("未知团队运行集合。");
                      return QJsonObject{};
                  }
@@ -54,7 +54,7 @@ void install_team_directory(control::Host &host) {
             return QJsonObject{};
         }
         const auto collection = p["collection"].toString();
-        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements") {
+        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements" && collection != "requirementFlows") {
             *error = QStringLiteral("未知团队运行集合。");
             return QJsonObject{};
         }
@@ -111,6 +111,17 @@ void install_team_directory(control::Host &host) {
     });
     host.add("teams.plan-create", {"goal", "json", "projectTask", "requirement"}, [runtime](const QJsonObject &p, QString *error) {
         const auto id=runtime->createPlan(p["goal"].toString(),p["json"].toString(),p["projectTask"].toString(),p["requirement"].toString());if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.requirement-flow-create", {"record"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id=runtime->createRequirementFlow(p["record"].toObject().toVariantMap());
+        if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.requirement-flow-action", {"id","operation"}, [runtime](const QJsonObject &p, QString *error) {
+        if(!ipc::integer(p["operation"],1,8) || !runtime->requirementFlowAction(p["id"].toString(),p["operation"].toInt()))*error=runtime->error().isEmpty()?QStringLiteral("需求流程操作无效。"):runtime->error();return QJsonObject{{"ok",error->isEmpty()}};
+    });
+    host.add("teams.requirement-flow-details", {"id"}, [runtime](const QJsonObject &p, QString *error) {
+        runtime->reload();const auto details=runtime->requirementFlowDetails(p["id"].toString());
+        if(details.isEmpty())*error=runtime->error().isEmpty()?QStringLiteral("需求流程不存在。"):runtime->error();return QJsonObject::fromVariantMap(details);
     });
     host.add("teams.requirement-save", {"record"}, [runtime](const QJsonObject &p, QString *error) {
         const auto id = runtime->saveRequirement(p["record"].toObject().toVariantMap());

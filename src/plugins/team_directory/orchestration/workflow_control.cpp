@@ -1,4 +1,5 @@
 #include "workflow_control.h"
+#include "requirement_flow.h"
 #include "domain/ipc/protocol.h"
 #include <QDateTime>
 #include <QJsonArray>
@@ -32,6 +33,16 @@ WorkflowControlIndex::WorkflowControlIndex(const QJsonObject &root) {
         const auto c = v.toObject();
         m_states.insert(c["id"].toString(), c["state"].toInt());
     }
+    const auto requirementStates=requirementWorkflowStates(root);
+    for(auto it=requirementStates.begin();it!=requirementStates.end();++it)
+        m_states[it.key()]=qMax(m_states.value(it.key(),0),it.value());
+    // 已验收需求版本的全部关联批次封存，旧草稿也不能通过单项入口重新排队。
+    for(const auto &f:root["requirementFlows"].toArray())if(f.toObject()["state"]==int(RequirementFlowState::Complete))
+        for(const auto &p:root["projectTasks"].toArray()) {
+            const auto flow=f.toObject(),logical=p.toObject();
+            if(flow["requirement"]==logical["requirement"] && flow["revision"]==logical["requirementVersion"])
+                for(const auto &w:logical["workflows"].toArray())m_states[w.toString()]=2;
+        }
     const auto direct = m_states;
     QHash<QString, QString> planning;
     for (const auto &v : root["tasks"].toArray()) {

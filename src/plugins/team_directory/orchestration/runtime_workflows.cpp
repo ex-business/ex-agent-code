@@ -2,6 +2,7 @@
 #include "../team_runtime.h"
 #include "plan_contract.h"
 #include "workflow_control.h"
+#include "requirement_flow.h"
 #include <QJsonArray>
 #include <QMap>
 #include <QSet>
@@ -189,6 +190,17 @@ QVariantList TeamRuntime::workflows() const {
         int planned = 0, total = 0, complete = 0, failed = 0, active = 0, pending = 0, uncertain = 0,
             review = 0, rework = 0;
     };
+    QSet<QString> requirementWorkflows;
+    for(const auto &v:m_data["requirementFlows"].toArray())
+        for(const auto &w:orchestration::requirementFlowWorkflows(v.toObject()))requirementWorkflows.insert(w.toString());
+    QSet<QString> sealedWorkflows;
+    for(const auto &v:m_data["requirementFlows"].toArray()) {
+        const auto flow=v.toObject();if(flow["state"]!=int(orchestration::RequirementFlowState::Complete))continue;
+        for(const auto &p:m_data["projectTasks"].toArray()) {const auto logical=p.toObject();
+            if(logical["requirement"]==flow["requirement"] && logical["requirementVersion"]==flow["revision"])
+                for(const auto &w:logical["workflows"].toArray())sealedWorkflows.insert(w.toString());
+        }
+    }
     QMap<QString, Summary> groups;
     // 先用类型化计数汇总，每个批次最后只创建一次界面映射，避免每项任务复制整张QVariantMap。
     for (const auto &v : m_data["tasks"].toArray()) {
@@ -202,7 +214,11 @@ QVariantList TeamRuntime::workflows() const {
         ++g.total;
         const int state = task["state"].toInt();
         const bool rejected = state == 4 && task["kind"] == 2 && task["reviewDecision"] == 2;
-        if (rejected || state == 5 || state == 6 || state == 8)
+        QString verdictError;
+        const bool verificationFailed=requirementWorkflows.contains(task["workflow"].toString()) && state==4 &&
+            task["plan"].toObject()["key"]=="validation" &&
+            orchestration::requirementVerdict(task["result"].toString(),false,&verdictError)["decision"]!=1;
+        if (rejected || verificationFailed || state == 5 || state == 6 || state == 8)
             ++g.failed;
         else if (state == 4)
             ++g.complete;
@@ -228,9 +244,11 @@ QVariantList TeamRuntime::workflows() const {
                      : g.active == 0 && g.pending > 0 ? orchestration::PlanState::Decision
                                                       : orchestration::PlanState::Running;
         const auto control = controls.value(it.key());
-        if (control == int(Control::Paused) && g.uncertain == 0)
+        // 需求封存限制后续派发，不把已通过的交付任务伪装成暂停或取消。
+        const bool delivered=(requirementWorkflows.contains(it.key()) || sealedWorkflows.contains(it.key())) && state==orchestration::PlanState::Complete;
+        if (!delivered && control == int(Control::Paused) && g.uncertain == 0)
             state = orchestration::PlanState::Paused;
-        if (control == int(Control::Cancelled))
+        if (!delivered && control == int(Control::Cancelled))
             state = g.uncertain ? orchestration::PlanState::Uncertain
                     : g.active  ? orchestration::PlanState::Cancelling
                                 : orchestration::PlanState::Cancelled;
