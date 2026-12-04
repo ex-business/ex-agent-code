@@ -211,6 +211,8 @@ void TeamRuntime::pump() {
     reconcile();
     if (!m_error.isEmpty())
         return;
+    pumpReplanning();
+    if(!m_error.isEmpty())return;
     // 重启后的未知任务保留占用边界，完成对账前不派发新的工作。
     for (const auto &v : m_data["tasks"].toArray()) {
         const auto t = v.toObject();

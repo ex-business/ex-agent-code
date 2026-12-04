@@ -44,6 +44,8 @@ class TeamRuntime final : public QObject {
     Q_INVOKABLE QString requestPlan(const QString &binding, const QString &goal);
     Q_INVOKABLE QString planTemplate() const;
     Q_INVOKABLE QVariantList workflows() const;
+    Q_INVOKABLE bool configureReplanning(const QString &workflow, const QString &planner, int limit, int state);
+    Q_INVOKABLE bool requestChanges(const QString &task, const QString &feedback);
     Q_INVOKABLE bool action(const QString &task, int action);
     Q_INVOKABLE QString sendMessage(const QVariantMap &request);
     Q_INVOKABLE bool acknowledge(const QString &message, const QString &recipient);
@@ -51,6 +53,9 @@ class TeamRuntime final : public QObject {
     void changed();
 
   private:
+    void pumpReplanning();
+    QString planningPrompt(const QJsonObject &data, const QString &binding, const QString &goal,
+                           const QString &planId, const QString &extra, QJsonArray *allowed, QString *error);
     QJsonObject taskRecord(const QJsonObject &, const QJsonObject &, QString *error);
     QJsonArray planRecords(const QString &goal, const QJsonObject &plan, const QJsonObject &data, QString *error);
     bool context(const QString &assignment, const QString &grant, const QString &workspace,

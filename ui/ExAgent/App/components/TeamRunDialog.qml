@@ -26,6 +26,7 @@ Design.WorkbenchDialog {
     function openSession(bindingId) { const b=bindings.find(b => b.id===bindingId);if(b){controller.selectSession(b.session);close();sessionOpened()} }
     function act(id,operation) { if(runtime)runtime.action(id,operation) }
     onOpened: if(runtime)runtime.reload()
+    Design.TeamReviewFeedback { id:reviewFeedback;runtime:panel.runtime }
     Design.WorkbenchConfirmDialog {
         id: uncertain
         title: Design.UiText.get("关闭待核对任务")
@@ -101,7 +102,7 @@ Design.WorkbenchDialog {
                             Design.DialogAction { visible:trow.modelData.state===3;text:Design.UiText.get("拒绝当前审批");onClicked:panel.act(trow.modelData.id,5) }
                             Design.DialogAction { visible:trow.modelData.state===7;text:Design.UiText.get("核对后关闭");onClicked:{panel.closingTask=trow.modelData.id;uncertain.open()} }
                             Design.DialogAction { visible:trow.modelData.kind===2 && trow.modelData.state===4 && trow.modelData.reviewDecision===0;text:Design.UiText.get("审查通过");onClicked:panel.act(trow.modelData.id,6) }
-                            Design.DialogAction { visible:trow.modelData.kind===2 && trow.modelData.state===4 && trow.modelData.reviewDecision===0;text:Design.UiText.get("要求返工");onClicked:panel.act(trow.modelData.id,7) }
+                            Design.DialogAction { visible:trow.modelData.kind===2 && trow.modelData.state===4 && trow.modelData.reviewDecision===0;text:Design.UiText.get("要求返工");onClicked:reviewFeedback.review(trow.modelData.id) }
                             Design.DialogAction { text:Design.UiText.get("查看执行会话");onClicked:panel.openSession(trow.modelData.binding) }
                             Design.DialogAction { visible:!!trow.modelData.result;text:Design.UiText.get("结果");onClicked:panel.selectedTask=panel.selectedTask===trow.modelData.id?"":trow.modelData.id }
                             Design.DialogAction { visible:[5,6,7,8].includes(trow.modelData.state);text:Design.UiText.get("准备新任务");onClicked:{taskTitle.text=trow.modelData.title.slice(0,120);prompt.text=trow.modelData.prompt;panel.dependencies=trow.modelData.dependencies || [];taskKind.currentIndex=taskKind.model.findIndex(k => k.value===trow.modelData.kind);taskBinding.currentIndex=taskBinding.model.findIndex(b => b.id===trow.modelData.binding)} }

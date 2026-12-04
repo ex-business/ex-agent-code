@@ -56,6 +56,7 @@ ColumnLayout {
         }
     }
     Label { visible:!!pane.actionError || (!!pane.runtime && !!pane.runtime.error);Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get(pane.actionError || (pane.runtime?pane.runtime.error:""));color:Design.Theme.warning }
+    Design.TeamReplanControls { Layout.fillWidth:true;runtime:pane.runtime;choices:pane.choices;batches:pane.batches }
     Label { text:Design.UiText.get("执行批次");font.bold:true;color:Design.Theme.text }
     ListView { Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,260);clip:true;reuseItems:true;spacing:10;model:pane.batches
         delegate:ColumnLayout { id:batch;required property var modelData;width:ListView.view.width;spacing:5

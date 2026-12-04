@@ -29,7 +29,7 @@ void install_team_directory(control::Host &host) {
                  }
                  const auto data = QJsonObject::fromVariantMap(runtime->data());
                  const auto collection = p["collection"].toString();
-                 if (collection != "bindings" && collection != "tasks" && collection != "messages") {
+                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning") {
                      *error = QStringLiteral("未知团队运行集合。");
                      return QJsonObject{};
                  }
@@ -54,7 +54,7 @@ void install_team_directory(control::Host &host) {
             return QJsonObject{};
         }
         const auto collection = p["collection"].toString();
-        if (collection != "bindings" && collection != "tasks" && collection != "messages") {
+        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning") {
             *error = QStringLiteral("未知团队运行集合。");
             return QJsonObject{};
         }
@@ -91,6 +91,12 @@ void install_team_directory(control::Host &host) {
                      *error = runtime->error();
                  return QJsonObject{{"id", id}};
              });
+    host.add("teams.replanning", {"workflow","planner","limit","state"}, [runtime](const QJsonObject &p,QString *error){
+        const bool ok=ipc::integer(p["limit"],1,3)&&ipc::integer(p["state"],0,1)&&runtime->configureReplanning(p["workflow"].toString(),p["planner"].toString(),p["limit"].toInt(),p["state"].toInt());if(!ok)*error=runtime->error().isEmpty()?QStringLiteral("重规划参数无效。"):runtime->error();return QJsonObject{{"ok",ok}};
+    });
+    host.add("teams.review-changes", {"task","feedback"}, [runtime](const QJsonObject &p,QString *error){
+        const bool ok=runtime->requestChanges(p["task"].toString(),p["feedback"].toString());if(!ok)*error=runtime->error();return QJsonObject{{"ok",ok}};
+    });
     host.add("teams.plan-template", {}, [runtime](const QJsonObject &, QString *) { return QJsonObject{{"json", runtime->planTemplate()}}; });
     host.add("teams.plan-preview", {"goal", "json"}, [runtime](const QJsonObject &p, QString *error) {
         const auto value=runtime->previewPlan(p["goal"].toString(),p["json"].toString());if(value.isEmpty())*error=runtime->error();return QJsonObject::fromVariantMap(value);

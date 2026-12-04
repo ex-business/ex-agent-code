@@ -1,5 +1,6 @@
 #include "runtime_repository.h"
 #include "orchestration/plan_contract.h"
+#include "orchestration/replan_contract.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -35,7 +36,7 @@ bool fields(const QJsonObject &r, const QStringList &names) {
     return true;
 }
 bool valid(const QJsonObject &root) {
-    if (root.size() != 5 || root["version"] != 1 || !root["revision"].isDouble() ||
+    if ((root.size() != 5 && !(root.size()==6 && root.contains("replanning"))) || root["version"] != 1 || !root["revision"].isDouble() ||
         root["revision"].toDouble() != root["revision"].toInt(-1) || root["revision"].toInt() < 0)
         return false;
     for (const auto &collection : {"bindings", "tasks", "messages"}) {
@@ -72,6 +73,7 @@ bool valid(const QJsonObject &root) {
     for (const auto &v : root["tasks"].toArray()) {
         const auto r = v.toObject();
         auto legacy=r;legacy.remove("executionSnapshot");
+        if(r.contains("reviewFeedback")){if(r["kind"]!=2||r["state"]!=4||r["reviewDecision"]!=2||!string(r["reviewFeedback"],4096))return false;legacy.remove("reviewFeedback");}
         if(r.contains("plan")){
             const auto plan=r["plan"].toObject();
             static const QRegularExpression keyPattern("^[A-Za-z][A-Za-z0-9_-]{0,31}$");
@@ -177,7 +179,7 @@ bool valid(const QJsonObject &root) {
             b.isEmpty() || a["project"] != r["project"] || b["project"] != r["project"])
             return false;
     }
-    return true;
+    return orchestration::validReplanning(root);
 }
 } // namespace
 RuntimeRepository::RuntimeRepository(QString directory) : m_directory(std::move(directory)) {}
