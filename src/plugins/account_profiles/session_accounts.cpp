@@ -40,14 +40,14 @@ bool AgentController::useProfile(const QString &id, const QString &model,
   s->agent.insert("account", p["kind"].toInt());
   s->agent.insert("model", model.trimmed());
   s->agent.insert("credentialFile", p["credentialFile"].toString());
-  s->agent.insert("autoAccountSwitch", automatic ? 1 : 0);
+  s->agent.insert("autoAccountSwitch", automatic && p["kind"] != 7 ? 1 : 0);
   const auto b = s->agent.value("profileBindings").toMap().value(id).toMap();
   for (auto it = b.begin(); it != b.end(); ++it)
     s->agent.insert(it.key(), it.value());
-  if (p["kind"] == 3 || p["kind"] == 6)
+  if (p["kind"] == 3 || p["kind"] == 6 || p["kind"] == 7)
     s->agent.insert("fullAccess", false);
   // 兼容模型连接只开放文件工具，不能继承旧 API 会话的 Shell 权限。
-  if (p["kind"] == 6)
+  if (p["kind"] == 6 || p["kind"] == 7)
     s->agent.insert("terminalPolicy", 0);
   if (!save()) {
     s->agent = before;

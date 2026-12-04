@@ -24,6 +24,10 @@ qt_add_library(ex_agent_cli STATIC cli/pi_guard_install.cpp cli/process_scope.cp
 qt_add_resources(ex_agent_cli native_cli_guard PREFIX "/native-cli" BASE cli FILES cli/pi_guard.mjs)
 target_link_libraries(ex_agent_cli PUBLIC ex_agent_runtime_contract ex_agent_codex)
 target_compile_options(ex_agent_cli PRIVATE -Wall -Wextra -Wpedantic)
+qt_add_library(ex_agent_acp STATIC ../plugins/acp_agent/connection.cpp ../plugins/acp_agent/connection.h
+    ../plugins/acp_agent/acp_run.cpp ../plugins/acp_agent/acp_run.h)
+target_link_libraries(ex_agent_acp PUBLIC ex_agent_runtime_contract ex_agent_cli)
+target_compile_options(ex_agent_acp PRIVATE -Wall -Wextra -Wpedantic)
 qt_add_library(ex_agent_runtime STATIC runtime_worker.cpp runtime_worker.h)
-target_link_libraries(ex_agent_runtime PUBLIC ex_agent_codex ex_agent_openai ex_agent_cli ex_agent_model_gateway)
+target_link_libraries(ex_agent_runtime PUBLIC ex_agent_codex ex_agent_openai ex_agent_cli ex_agent_model_gateway ex_agent_acp)
 target_compile_options(ex_agent_runtime PRIVATE -Wall -Wextra -Wpedantic)

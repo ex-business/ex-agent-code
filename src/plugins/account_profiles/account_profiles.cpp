@@ -2,6 +2,7 @@
 #include "agent/openai/credentials.h"
 #include "agent/runtime_run.h"
 #include "plugins/model_gateway/connection.h"
+#include "plugins/acp_agent/connection.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -21,7 +22,7 @@ QString reference(const QVariantMap &config) {
   const auto explicitId = config.value("accountProfile").toString();
   if (!explicitId.isEmpty())
     return explicitId;
-  if (config.value("account").toInt() == agent::ModelGateway)
+  if (config.value("account").toInt() == agent::ModelGateway || config.value("account").toInt() == agent::AcpNative)
     return {}; // 第三方连接缺失时拒绝派发，不能回退到系统账号。
   if (config.value("account").toInt() == 3)
     return "legacy-api-" +
@@ -140,11 +141,11 @@ Profiles::Profiles(QObject *parent) : QObject(parent) {
       const bool idOk = (id == "system" && kind == 1 && builtin) ||
                         (id == "dedicated" && kind == 2 && builtin) ||
                         (legacy && kind == 3 && builtin) ||
-                        (uuid && (kind == 1 || kind == 3 || kind == 6) &&
+                        (uuid && (kind == 1 || kind == 3 || kind == 6 || kind == 7) &&
                          p["builtin"].isBool() && !builtin);
       if (!idOk || p["id"] != id || p["name"].toString().isEmpty() ||
           p["name"].toString().size() > 80 ||
-          (kind != 1 && kind != 2 && kind != 3 && kind != 6) || status < 0 || status > 4 ||
+          (kind != 1 && kind != 2 && kind != 3 && kind != 6 && kind != 7) || status < 0 || status > 4 ||
           (enabled != 1 && enabled != 2) ||
           p["credentialFile"].toString().size() > 4096 ||
           p["model"].toString().size() > 128 ||
@@ -153,6 +154,7 @@ Profiles::Profiles(QObject *parent) : QObject(parent) {
         break;
       }
       QString connectionError;
+      if(kind == 7 && !acp::validate(p["acp"].toObject(), &connectionError, false)){valid=false;break;}
       if(kind == 6 && !gateway::validate(p["gateway"].toObject(), &connectionError)) {
         valid = false; break;
       }
@@ -327,6 +329,17 @@ QString Profiles::createGateway(const QString &name, const QString &file,
       {"gateway",gatewayConfig},{"enabled",1},{"status",Unverified},{"builtin",false}};
   return put(p)?id:QString{};
 }
+QString Profiles::createAcp(const QString &name,const QString &model,const QVariantMap &connection) {
+  QString error;const auto config=QJsonObject::fromVariantMap(connection);
+  if(!writable() || m_profiles.size()>=64 || name.trimmed().isEmpty() || name.size()>80 || model.size()>128 || !acp::validate(config,&error)){
+    m_error=error.isEmpty()?QStringLiteral("ACP名称、模型或账号存储无效。"):error;emit failure(m_error);return {};
+  }
+  const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+  // 只保存用户选择的CLI连接，不读取或复制原生Agent的登录凭据。
+  const QJsonObject p{{"id",id},{"name",name.trimmed()},{"kind",7},{"credentialFile",""},
+      {"model",model.trimmed()},{"scope",""},{"acp",config},{"enabled",1},{"status",Unverified},{"builtin",false}};
+  return put(p)?id:QString{};
+}
 bool Profiles::legacyApi(const QString &file, const QString &model) {
   auto p = profile(reference({{"account", 3}, {"credentialFile", file}}));
   if (p.isEmpty() && m_profiles.size() >= 64) {
@@ -372,13 +385,13 @@ QJsonObject Profiles::route(const QString &id, const QString &model,
   if (s != Limited && s != NeedsLogin)
     return selected;
   // 只在新派发前从已验证、同引擎且模型相容的账号选择；不重试原提示，也不跨工具能力换引擎。
-  if (automatic && s == Limited)
+  if (automatic && s == Limited && selected["kind"] != agent::AcpNative)
     for (const auto &v : m_profiles) {
       const auto p = v.toObject();
       const auto a = selected["kind"].toInt(), b = p["kind"].toInt();
       if (p["id"] == id || p["enabled"] != 1 || state(p) != Ready ||
           (a == 3) != (b == 3) ||
-          (a == 6) != (b == 6) ||
+          (a == 6) != (b == 6) || (a == 7) != (b == 7) ||
           (a == 6 && selected["gateway"] != p["gateway"]) ||
           (!p["model"].toString().isEmpty() && p["model"] != model))
         continue;

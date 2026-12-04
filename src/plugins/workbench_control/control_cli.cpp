@@ -21,6 +21,7 @@ int runCli(QStringList args)
     const auto method = args.isEmpty() ? QStringLiteral("help") : args.takeFirst();
     if (method == "help" || method == "--help") {
         std::puts("ex-agent-code control <method> [JSON | --stdin] [--json]\n"
+                  "  acp.create | acp.configure  创建或配置本机ACP连接；账号选择沿用accounts.select\n"
                   "  capabilities | projects.list | projects.create | projects.open\n"
                   "  groups.scan | groups.scan-result | groups.cancel-scan | groups.import | groups.list | groups.create-folder | groups.archive | groups.restore | groups.remove-member | groups.delete\n"
                   "  workspaces.list | workspaces.bind | workspaces.checkpoint\n"

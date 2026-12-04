@@ -3,6 +3,7 @@
 #include "cli/cli_run.h"
 #include "domain/ipc/protocol.h"
 #include "openai/responses_run.h"
+#include "plugins/acp_agent/acp_run.h"
 #include "plugins/model_gateway/chat_run.h"
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -10,6 +11,7 @@
 namespace exagent::agent {
 Worker::Worker(QObject *parent, QHash<int, Factory> adapters)
     : QObject(parent), m_factories(std::move(adapters)) {
+  registerAdapter(AcpNative,[](QJsonObject p,QObject *owner){return new acp::Run(std::move(p),owner);});
   registerAdapter(PiNative,cli::createPi);
   registerAdapter(ClaudeNative,cli::createClaude);
   registerAdapter(SystemCodex, [](QJsonObject p, QObject *owner) {

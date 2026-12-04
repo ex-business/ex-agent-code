@@ -202,7 +202,7 @@ bool AgentController::configureApi(const QString &model, const QString &file, bo
 void AgentController::configure(int account, const QString &model, bool write, bool fullAccess)
 {
     auto *s = find(m_selected);
-    if (!s || !m_writable || busy() || account < 0 || (account > 2 && account != agent::ModelGateway) || model.size() > 128)
+    if (!s || !m_writable || busy() || account < 0 || (account > 2 && account != agent::ModelGateway && account != agent::AcpNative) || model.size() > 128)
         return;
     if (!s->history.value("terminalSource").toMap().isEmpty()) {
         emit failure(QStringLiteral("此会话使用终端适配器，请通过续接当前聊天打开对应 Agent；尚未接入其原生执行器。"));return;
@@ -211,6 +211,7 @@ void AgentController::configure(int account, const QString &model, bool write, b
         emit failure(QStringLiteral("请先退出正在使用此线程的终端，再修改会话配置。"));
         return;
     }
+    if (account == agent::AcpNative && (m_profiles.profile(selectedProfile())["kind"] != 7 || fullAccess)) return;
     if (account == agent::ModelGateway && (m_profiles.profile(selectedProfile())["kind"] != 6 || model.trimmed().isEmpty() || fullAccess)) return;
     updateProfileBinding(*s,accounts::reference(s->agent),s->agent);
     if(m_profiles.profile(s->agent.value("accountProfile").toString())["kind"].toInt()!=account)s->agent.remove("accountProfile");
@@ -218,7 +219,7 @@ void AgentController::configure(int account, const QString &model, bool write, b
     s->agent.insert("model", model.trimmed());
     s->agent.insert("write", write || fullAccess);
     s->agent.insert("fullAccess", fullAccess);
-    if (account == agent::ModelGateway) s->agent.insert("terminalPolicy", 0);
+    if (account == agent::ModelGateway || account == agent::AcpNative) s->agent.insert("terminalPolicy", 0);
     for(const auto &key:{"threadId","identity","boundAccount","boundCwd","responseId","apiCwd"})s->agent.remove(key);
     const auto binding=s->agent.value("profileBindings").toMap().value(accounts::reference(s->agent)).toMap();
     for(auto it=binding.begin();it!=binding.end();++it)s->agent.insert(it.key(),it.value());
@@ -335,7 +336,7 @@ QVariantMap AgentController::terminalBinding(const QString& workspace) const
         auto spec=source;
         spec.insert("source",source);spec.insert("conversationId",s->id);spec.insert("native",s->history.value("nativeAgent"));return spec;
     }
-    if (!s || !m_writable || busy() || m_syncing.contains(s->id) || authenticating() || !m_profiles.home(selectedProfile()).isEmpty() || (account() == agent::OpenAIResponses || account() == agent::ModelGateway) || !account()
+    if (!s || !m_writable || busy() || m_syncing.contains(s->id) || authenticating() || !m_profiles.home(selectedProfile()).isEmpty() || (account() == agent::OpenAIResponses || account() == agent::ModelGateway || account() == agent::AcpNative) || !account()
         || binding.value("boundAccount").toInt() != account() || binding.value("identity").toString().isEmpty()
         || QUuid(binding.value("threadId").toString()).isNull()) return {};
     if (workspaceAvailable && !workspaceAvailable(*s)) return {};
@@ -514,6 +515,9 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
         spec.remove("threadId");spec.insert("credentialFile",runConfig.value("credentialFile").toString());
         if(runConfig.value("apiCwd").toString()==directory)spec.insert("responseId",runConfig.value("responseId").toString());
     }
+    if(runConfig.value("account").toInt()==agent::AcpNative) {
+        spec.insert("acp",selected["acp"]);spec.insert("engine",QStringLiteral("ACP Agent"));
+    }
     if(runConfig.value("account").toInt()==agent::ModelGateway) {
         spec.remove("threadId");
         spec.insert("gateway",selected["gateway"]);
@@ -561,7 +565,7 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
     marker.id = run;
     marker.role = MessageRole::Notice;
     marker.status = MessageStatus::Running;
-    marker.content = runConfig.value("account").toInt()==agent::ModelGateway ? QStringLiteral("模型 API 正在准备执行") : runConfig.value("account").toInt()==agent::OpenAIResponses ? QStringLiteral("OpenAI API 正在准备执行") : QStringLiteral("Codex 正在准备执行");
+    marker.content = runConfig.value("account").toInt()==agent::AcpNative ? QStringLiteral("ACP Agent 正在准备执行") : runConfig.value("account").toInt()==agent::ModelGateway ? QStringLiteral("模型 API 正在准备执行") : runConfig.value("account").toInt()==agent::OpenAIResponses ? QStringLiteral("OpenAI API 正在准备执行") : QStringLiteral("Codex 正在准备执行");
     marker.activity = { { "serviceId", "codex-agent" }, { "taskState", int(State::Created) }, { "cwd", directory },
         { "account", runConfig.value("account").toInt() }, { "requestedModel", runConfig.value("model").toString() } };
     marker.activity.insert("profileId",profile);
@@ -623,6 +627,7 @@ void AgentController::reconcile()
     if (!s || !m_writable || busy())
         return;
     if(!s->history.value("terminalSource").toMap().isEmpty()){auto binding=s->history.value("terminalSource").toMap();binding.insert("source",binding);binding.insert("conversationId",s->id);syncTerminalConversation(binding);return;}
+    if(s->agent.value("account").toInt()==agent::AcpNative){emit failure(QStringLiteral("ACP中断不会重放工具；可发送新消息加载已保存会话继续。"));return;}
     if(s->agent.value("account").toInt()==agent::OpenAIResponses || s->agent.value("account").toInt()==agent::ModelGateway) {emit failure(QStringLiteral("API 中断后可发送新消息续接最近完成的响应；不会重放待审批工具。"));return;}
     for (auto it = s->messages.crbegin(); it != s->messages.crend(); ++it) {
         const auto &m = *it;

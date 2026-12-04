@@ -9,7 +9,8 @@ enum AccountKind {
   OpenAIResponses = 3,
   PiNative = 4,
   ClaudeNative = 5,
-  ModelGateway = 6
+  ModelGateway = 6,
+  AcpNative = 7
 };
 // 适配器只发布统一事件；聊天、审批和持久化不依赖具体模型协议。
 class RuntimeRun : public QObject {

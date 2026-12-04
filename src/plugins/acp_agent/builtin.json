@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "acp_agent",
+  "name": "ACP 原生 Agent",
+  "description": "本机 ACP v1 协议 Agent、流式消息、逐次审批、停止与会话加载。",
+  "configuration": "agent",
+  "dependencies": ["account_profiles", "native_chat"],
+  "runtimeKind": 3,
+  "method": "",
+  "canDisable": 0,
+  "stopPolicy": "运行由统一Agent宿主管理，不能在活动回合中单独停用。"
+}

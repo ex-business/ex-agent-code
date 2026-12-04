@@ -17,7 +17,7 @@ WorkbenchDialog {
     sizeClass: WorkbenchDialog.Compact
     standardButtons: Dialog.NoButton
     footer: WorkbenchDialogActions {
-        primaryEnabled: !root.agent.authenticating && (mode.currentIndex < 3 || modelName.text.trim().length > 0) && (!attachHistory.visible || !attachHistory.checked || !!root.contextPreview.text)
+        primaryEnabled: !root.agent.authenticating && (mode.currentIndex < 3 || mode.currentIndex===5 || modelName.text.trim().length > 0) && (!attachHistory.visible || !attachHistory.checked || !!root.contextPreview.text)
         onPrimaryRequested: root.applySettings()
         onCancelled: root.reject()
     }
@@ -25,18 +25,22 @@ WorkbenchDialog {
         turns = controller.transfer.turns(controller.currentSessionId)
         attachHistory.checked = false
         contextPreview = ({})
-        mode.currentIndex = agent.account === 6 ? 4 : agent.account
+        mode.currentIndex = agent.account === 7 ? 5 : agent.account === 6 ? 4 : agent.account
         modelName.text = agent.model
         credentialPath.text = agent.credentialFile
         terminalAccess.checked = agent.apiTerminalPolicy === 1
-        access.currentIndex = agent.fullAccess ? 2 : agent.workspaceWrite ? 1 : 0
+        access.currentIndex = Math.min(mode.currentIndex>=3?1:2,agent.fullAccess ? 2 : agent.workspaceWrite ? 1 : 0)
         feedback.text = ""
     }
     function applySettings() {
+        if(mode.currentIndex === 5 && root.agent.account !== 7) { feedback.text=Design.UiText.get("请先在账号与用量中选择 ACP 连接。");return }
         if(mode.currentIndex === 4 && root.agent.account !== 6) { feedback.text = Design.UiText.get("请先在账号与用量中选择第三方模型连接。"); return }
         if(mode.currentIndex === 3) {
             if(!agent.configureApi(modelName.text, credentialPath.text, access.currentIndex === 1, terminalAccess.checked ? 1 : 0)) return
-        } else agent.configure(mode.currentIndex === 4 ? 6 : mode.currentIndex, modelName.text, access.currentIndex === 2 ? agent.workspaceWrite : access.currentIndex === 1, access.currentIndex === 2)
+        } else agent.configure(mode.currentIndex === 5 ? 7 : mode.currentIndex === 4 ? 6 : mode.currentIndex, modelName.text, access.currentIndex === 2 ? agent.workspaceWrite : access.currentIndex === 1, access.currentIndex === 2)
+        if(mode.currentIndex===5 && (agent.account!==7 || agent.model!==modelName.text.trim() || agent.workspaceWrite!==(access.currentIndex===1) || agent.fullAccess)) {
+            feedback.text=Design.UiText.get("ACP设置未保存，请核对运行状态与账号权限。");return
+        }
         if (attachHistory.checked && mode.currentIndex > 0 && contextPreview.text)
             agent.includeHistory(first.currentIndex,last.currentIndex)
         else agent.includeHistory(-1,-1)
@@ -60,7 +64,7 @@ WorkbenchDialog {
         width: body.availableWidth
         spacing: 9
         Label { text: Design.UiText.get("运行账号") }
-        DialogSelect { id: mode; Layout.fillWidth: true; translateOptions: true; model: ["仅本地聊天", "本机 Codex 账号", "EX 专用 OpenAI API Key", "OpenAI API Agent", "当前第三方模型连接"] }
+        DialogSelect { id: mode; Layout.fillWidth: true; translateOptions: true; model: ["仅本地聊天", "本机 Codex 账号", "EX 专用 OpenAI API Key", "OpenAI API Agent", "当前第三方模型连接", "当前 ACP 连接"]; onActivated:access.currentIndex=Math.min(Math.max(0,access.currentIndex),currentIndex>=3?1:2) }
         RowLayout {
             visible: mode.currentIndex === 2
             DialogInput {
@@ -111,7 +115,7 @@ WorkbenchDialog {
         Label {
             visible: mode.currentIndex > 0; Layout.fillWidth: true; wrapMode: Text.Wrap
             color: Design.Theme.tokens.panelPlaceholderText; font.pixelSize: 12
-            text: mode.currentIndex === 3 ? Design.UiText.get("文件工具每次都需审批；仅允许当前工作区，不支持命令执行。") : access.currentIndex === 2 ? Design.UiText.get("可访问文件和网络，执行时无需审批。")
+            text: mode.currentIndex === 5 ? Design.UiText.get("ACP工具逐次审批，只读模式须由Agent声明；不提供系统级沙箱。") : mode.currentIndex === 3 ? Design.UiText.get("文件工具每次都需审批；仅允许当前工作区，不支持命令执行。") : access.currentIndex === 2 ? Design.UiText.get("可访问文件和网络，执行时无需审批。")
                 : access.currentIndex === 1 ? Design.UiText.get("允许修改当前工作区中的文件。") : Design.UiText.get("允许读取文件。")
         }
         Label {

@@ -74,7 +74,7 @@ WorkbenchDialog {
                     id: row
                     required property var modelData
                     width: accountList.width; implicitHeight: 66
-                    onClicked: { root.selectedId=modelData.id; nextModel.text=modelData.model || root.agent.model; root.feedback="" }
+                    onClicked: { root.selectedId=modelData.id; nextModel.text=modelData.model || (modelData.kind===7?"":root.agent.model); if(modelData.kind===7)automatic.checked=false; root.feedback="" }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     background: Rectangle { radius: 8; color: root.selectedId === row.modelData.id ? root.palette.button : row.hovered ? root.palette.base : "transparent"; border.color: root.selectedId === row.modelData.id ? root.palette.highlight : root.palette.mid }
                     contentItem: Column {
@@ -95,10 +95,11 @@ WorkbenchDialog {
             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: Design.Theme.tokens.panelPlaceholderText
                 text: (root.selected.owner || "") + (root.selected.scope ? "\n"+Design.UiText.get("计费范围：")+root.selected.scope : "") + (root.selected.limits ? "\n"+root.limitText(root.selected.limits) : "") }
             Label { text: Design.UiText.get("下一轮模型") }
-            DialogInput { id: nextModel; Layout.fillWidth: true; maximumLength: 128; placeholderText: root.selected.kind === 3 || root.selected.kind === 6 ? Design.UiText.get("模型 ID") : Design.UiText.get("Codex 默认模型") }
+            DialogInput { id: nextModel; Layout.fillWidth: true; maximumLength: 128; placeholderText: root.selected.kind === 7 ? Design.UiText.get("留空使用 Agent 默认模型") : root.selected.kind === 3 || root.selected.kind === 6 ? Design.UiText.get("模型 ID") : Design.UiText.get("Codex 默认模型") }
+            Label { visible: root.selected.kind === 7; Layout.fillWidth:true;wrapMode:Text.Wrap;color:Design.Theme.secondary;text:root.selected.acp ? root.selected.acp.program : "";textFormat:Text.PlainText }
             Label { visible: root.selected.kind === 6; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary; text: root.selected.gateway ? root.selected.gateway.baseUrl : ""; textFormat: Text.PlainText }
             Design.DialogCheckBox {
-                id: automatic; text: Design.UiText.get("新一轮遇限额时自动选择已验证的候选账号"); Layout.fillWidth: true
+                id: automatic; enabled:root.selected.kind!==7; text: Design.UiText.get("新一轮遇限额时自动选择已验证的候选账号"); Layout.fillWidth: true
 
             }
             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.tokens.panelPlaceholderText; font.pixelSize: 12
@@ -110,11 +111,13 @@ WorkbenchDialog {
     WorkbenchDialog {
         id: create
         title: "添加账号"; modal: true; anchors.centerIn: Overlay.overlay; sizeClass: WorkbenchDialog.Compact
-        onOpened: { name.clear(); credential.clear(); model.clear(); scope.clear(); root.feedback=""; gatewayImages.checked=false; gatewayTools.checked=false }
+        onOpened: { acpForm.reset(); name.clear(); credential.clear(); model.clear(); scope.clear(); root.feedback=""; gatewayImages.checked=false; gatewayTools.checked=false }
         footer: WorkbenchDialogActions {
-            primaryText: "添加"; primaryEnabled: !!name.text.trim() && (kind.currentIndex < 2 || (!!model.text.trim() && !!credential.text.trim() && !!gatewayAddress.text.trim()))
+            primaryText: "添加"; primaryEnabled: !!name.text.trim() && (kind.currentIndex === 5 ? acpForm.hasProgram : kind.currentIndex < 2 || (!!model.text.trim() && !!credential.text.trim() && !!gatewayAddress.text.trim()))
             onPrimaryRequested: {
-                const id=kind.currentIndex < 2 ? root.profiles.create(kind.currentIndex===0?1:3,name.text,credential.text,model.text,scope.text) : root.profiles.createGateway(name.text,credential.text,model.text,{version:1,protocol:1,provider:kind.currentIndex===2?"google":kind.currentIndex===3?"xai":"custom",baseUrl:gatewayAddress.text,development:0,images:gatewayImages.checked?1:0,tools:gatewayTools.checked?1:0})
+                let id=""
+                if(kind.currentIndex===5) { const connection=acpForm.value(); if(!connection)return; id=root.profiles.createAcp(name.text,model.text,connection) }
+                else id=kind.currentIndex < 2 ? root.profiles.create(kind.currentIndex===0?1:3,name.text,credential.text,model.text,scope.text) : root.profiles.createGateway(name.text,credential.text,model.text,{version:1,protocol:1,provider:kind.currentIndex===2?"google":kind.currentIndex===3?"xai":"custom",baseUrl:gatewayAddress.text,development:0,images:gatewayImages.checked?1:0,tools:gatewayTools.checked?1:0})
                 if(id){root.selectedId=id;nextModel.text=model.text;create.close()}
             }
             onCancelled: create.close()
@@ -127,17 +130,18 @@ WorkbenchDialog {
             ColumnLayout {
             id: createForm; width: createBody.availableWidth
             spacing: 10
-            DialogSelect { id: kind; Layout.fillWidth: true; translateOptions: true; model: ["独立 Codex 登录", "OpenAI API 凭据引用", "Google Gemini", "xAI Grok", "自定义兼容 API"]
+            DialogSelect { id: kind; Layout.fillWidth: true; translateOptions: true; model: ["独立 Codex 登录", "OpenAI API 凭据引用", "Google Gemini", "xAI Grok", "自定义兼容 API", "ACP 原生 Agent"]
                 onActivated: { gatewayAddress.text=currentIndex===2?"https://generativelanguage.googleapis.com/v1beta/openai/":currentIndex===3?"https://api.x.ai/v1/":""; credential.clear(); gatewayImages.checked=false; gatewayTools.checked=false }
             }
             DialogInput { id: name; Layout.fillWidth: true; placeholderText: Design.UiText.get("账号名称"); maximumLength: 80 }
-            DialogInput { id: gatewayAddress; visible: kind.currentIndex>=2; Layout.fillWidth: true; maximumLength: 2048; placeholderText: Design.UiText.get("兼容 API 基础地址（HTTPS）") }
-            DialogInput { id: credential; visible: kind.currentIndex>=1; Layout.fillWidth: true; maximumLength:4096; placeholderText: kind.currentIndex>=2 ? Design.UiText.get("包含 MODEL_API_KEY 的私有 env 文件绝对路径") : Design.UiText.get("私有 env 文件绝对路径；留空使用启动环境") }
+            DialogInput { id: gatewayAddress; visible: kind.currentIndex>=2 && kind.currentIndex<5; Layout.fillWidth: true; maximumLength: 2048; placeholderText: Design.UiText.get("兼容 API 基础地址（HTTPS）") }
+            DialogInput { id: credential; visible: kind.currentIndex>=1 && kind.currentIndex<5; Layout.fillWidth: true; maximumLength:4096; placeholderText: kind.currentIndex>=2 ? Design.UiText.get("包含 MODEL_API_KEY 的私有 env 文件绝对路径") : Design.UiText.get("私有 env 文件绝对路径；留空使用启动环境") }
+            Design.AcpConnectionForm { id:acpForm; visible:kind.currentIndex===5; Layout.fillWidth:true }
             DialogInput { id: model; Layout.fillWidth: true; placeholderText: Design.UiText.get("默认模型（可在使用时修改）"); maximumLength: 128 }
             DialogInput { id: scope; visible:kind.currentIndex<2; Layout.fillWidth: true; placeholderText: Design.UiText.get("计费范围标识（可选，同范围不互相切换）"); maximumLength: 200 }
-            Design.DialogCheckBox { id: gatewayImages; visible:kind.currentIndex>=2; Layout.fillWidth:true; text:Design.UiText.get("启用兼容图片输入（模型须支持）") }
-            Design.DialogCheckBox { id: gatewayTools; visible:kind.currentIndex>=2; Layout.fillWidth:true; text:Design.UiText.get("启用工作区文件工具（每次审批）") }
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: Design.Theme.tokens.panelPlaceholderText; text: kind.currentIndex===0 ? Design.UiText.get("使用独立私有登录目录，创建后点击登录所选账号。") : Design.UiText.get("这里只保存文件路径，不保存密钥；新账号先手动发送一次完成核验。") }
+            Design.DialogCheckBox { id: gatewayImages; visible:kind.currentIndex>=2 && kind.currentIndex<5; Layout.fillWidth:true; text:Design.UiText.get("启用兼容图片输入（模型须支持）") }
+            Design.DialogCheckBox { id: gatewayTools; visible:kind.currentIndex>=2 && kind.currentIndex<5; Layout.fillWidth:true; text:Design.UiText.get("启用工作区文件工具（每次审批）") }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: Design.Theme.tokens.panelPlaceholderText; visible:kind.currentIndex!==5; text: kind.currentIndex===0 ? Design.UiText.get("使用独立私有登录目录，创建后点击登录所选账号。") : Design.UiText.get("这里只保存文件路径，不保存密钥；新账号先手动发送一次完成核验。") }
             Label { visible: !!root.feedback; text: root.feedback; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
