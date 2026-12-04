@@ -5,11 +5,16 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import ExAgent.App as Design
 import ExAgent.Chat
+import "ProjectTaskPresentation.js" as Tasks
 
 Rectangle {
     id: root
     required property ChatController controller
     signal collapseRequested()
+    signal workflowRequested(string project, string workflow, string workspace)
+    property string workflowSelection: ""
+    TeamDirectory { id: taskDirectory; projects: root.controller.projects }
+    Connections { target: root.controller; function onWorkspaceChanged() { taskDirectory.reload() } }
     property alias searchField: searchInput
     property var sleepingWorkspaces: []
     property var folded: ({})
@@ -24,8 +29,27 @@ Rectangle {
         const exampleWorkspaces = new Set(source.filter(row => row.sample).map(row => row.workspace))
         const exampleUnbound = new Set(source.filter(row => row.sample && !row.workspace).map(row => row.project))
         for (const row of source) if (exampleProjects.has(row.project) && row.parentGroup) exampleProjects.add(row.parentGroup)
-        const all = source.filter(row => resourceMode ? (row.kind === ProjectNavigator.SessionRow ? row.sample : row.sampleGroup || (row.kind === ProjectNavigator.ProjectRow ? exampleProjects.has(row.project) : row.kind === ProjectNavigator.UnboundRow ? exampleUnbound.has(row.project) : exampleWorkspaces.has(row.workspace))) : !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.SessionRow && row.kind !== ProjectNavigator.UnboundRow).map(row => sleeping.has(row.path)
+        let all = source.filter(row => resourceMode ? (row.kind === ProjectNavigator.SessionRow ? row.sample : row.sampleGroup || (row.kind === ProjectNavigator.ProjectRow ? exampleProjects.has(row.project) : row.kind === ProjectNavigator.UnboundRow ? exampleUnbound.has(row.project) : exampleWorkspaces.has(row.workspace))) : !row.sample && !row.sampleGroup && row.kind !== ProjectNavigator.SessionRow && row.kind !== ProjectNavigator.UnboundRow).map(row => sleeping.has(row.path)
             ? Object.assign({},row,{title: row.title + " · 有休眠终端"}) : row)
+        if (!resourceMode) {
+            const grouped = Tasks.build(controller.teamRuntime ? controller.teamRuntime.data : ({}), taskDirectory.data, controller.currentProjectId)
+            const projected = []
+            for (const row of all) {
+                // 有团队任务时，普通目录留在项目概览，避免把目录名误认为任务名。
+                if (grouped.length && row.project === controller.currentProjectId && row.kind === ProjectNavigator.WorkspaceRow && !row.launch?.name) continue
+                projected.push(row)
+                if (row.kind !== ProjectNavigator.ProjectRow || row.project !== controller.currentProjectId) continue
+                for (const task of grouped.filter(g => !Tasks.historical(g) || !!searchInput.text.trim())) {
+                    projected.push({kind:ProjectNavigator.WorkspaceRow, project:row.project, workspace:"", title:task.title, depth:(row.depth || 0)+1, navigationKey:task.id, taskWorkflow:task.id, taskWorkspace:task.tasks[0]?.workspace || ""})
+                    const seen = new Set()
+                    for (const step of task.tasks) if (step.session && !seen.has(step.session)) {
+                        seen.add(step.session)
+                        projected.push({kind:ProjectNavigator.SessionRow, project:row.project, workspace:step.workspace, title:step.role, context:step.model, session:step.session, depth:(row.depth || 0)+2, parentNavigationKey:task.id, roleSession:true})
+                    }
+                }
+            }
+            all = projected
+        }
         if (resourceMode && Design.WorkbenchPreferences.developerMode === 1 && resources.length) {
             all.push({kind: ProjectNavigator.ProjectRow, project: "@resources", workspace: "", title: "历史资源"})
             for (const item of resources)
@@ -40,15 +64,17 @@ Rectangle {
                 if (item.parentGroup) matches.add(item.parentGroup)
                 if (item.workspace) matches.add(item.workspace)
                 if (item.parentNavigationKey) matches.add(item.parentNavigationKey)
+                if (item.navigationKey) matches.add(item.navigationKey)
             }
         }
         return all.filter(item => {
             if (query) return item.title.toLocaleLowerCase().includes(query)
                 || (item.kind === ProjectNavigator.ProjectRow && matches.has(item.project))
-                || (item.kind === ProjectNavigator.WorkspaceRow && matches.has(item.workspace))
+                || (item.kind === ProjectNavigator.WorkspaceRow && (matches.has(item.workspace) || matches.has(item.navigationKey)))
                 || (item.kind === ProjectNavigator.UnboundRow && matches.has(item.navigationKey))
             if (!resourceMode && item.kind !== ProjectNavigator.ProjectRow && item.project !== controller.currentProjectId) return false
             if (item.parentGroup && folded[item.parentGroup]) return false
+            if (item.roleSession && folded[item.parentNavigationKey] !== false) return false
             if (item.parentNavigationKey && folded[item.parentNavigationKey]) return false
             if (archived.has(item.workspace) && item.workspace !== controller.currentWorkspaceId) return false
             if (item.kind !== ProjectNavigator.ProjectRow && folded[item.project]) return false
@@ -57,7 +83,8 @@ Rectangle {
     }
     function toggle(key: string) {
         const next = Object.assign({}, folded)
-        next[key] = !next[key]
+        const task = rows.some(row => row.taskWorkflow === key)
+        next[key] = !(next[key] === undefined ? task : next[key])
         folded = next
     }
     function createProject() { createDialog.open() }
@@ -138,7 +165,7 @@ Rectangle {
             Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: root.navigationMode === 0; onClicked: root.navigationMode = 0 }
             Design.SidebarModeButton { visible: Design.WorkbenchPreferences.developerMode === 1; text: Design.UiText.get("展示资源"); checked: root.resourceMode; onClicked: root.navigationMode = 2 }
         }
-        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目与工作树"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
+        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目、任务与角色会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
         ListView {
             id: tree
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -155,14 +182,16 @@ Rectangle {
                 entry: modelData; width: tree.width; height: 31
                 readonly property string key: entry.navigationKey || entry.workspace || entry.project
                 readonly property bool library: entry.project === "@resources"
-                writable: !library && root.controller.projects.writable
-                collapsed: !!root.folded[key]
+                writable: !library && !entry.taskWorkflow && root.controller.projects.writable
+                collapsed: entry.taskWorkflow ? root.folded[key] !== false : !!root.folded[key]
                 canMove: !root.controller.previewMode && entry.project === root.controller.currentProjectId
                     && entry.workspace !== root.controller.currentWorkspaceId
                 selected: root.controller.previewMode ? !!entry.resource && entry.resource === root.controller.currentResourceId
+                    : entry.taskWorkflow ? entry.taskWorkflow === root.workflowSelection && !root.controller.currentSessionId
                     : entry.session ? entry.session === root.controller.currentSessionId : entry.project === root.controller.currentProjectId && (root.controller.currentWorkspaceId ? entry.kind === ProjectNavigator.WorkspaceRow && entry.workspace === root.controller.currentWorkspaceId : entry.kind === ProjectNavigator.ProjectRow)
                 onToggled: root.toggle(key)
                 onOpened: {
+                    if (entry.taskWorkflow) { if (collapsed) root.toggle(key); const workspace = root.controller.projects.rows.find(r => r.kind === ProjectNavigator.WorkspaceRow && r.project === entry.project && r.workspace === entry.taskWorkspace && r.state === 0); root.workflowRequested(entry.project, entry.taskWorkflow, workspace ? workspace.workspace : ""); return }
                     if (entry.resource) root.controller.loadResourceConversation(entry.resource)
                     else if (library || entry.kind === ProjectNavigator.UnboundRow) root.toggle(key)
                     else if (entry.session) root.controller.selectSession(entry.session)

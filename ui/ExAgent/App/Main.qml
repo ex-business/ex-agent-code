@@ -331,6 +331,8 @@ Design.WorkbenchWindow {
                 id: navSlot; host: dock; panelId: "navigation"
                 Design.Sidebar {
                     id: sidebar; anchors.fill: parent
+                    workflowSelection: projectWorkbench.selectedWorkflow
+                    onWorkflowRequested: (project, workflow, workspace) => { window.controller.openProject(project, workspace); window.revealConversation(); projectWorkbench.selectedWorkflow = workflow }
                     sleepingWorkspaces: consoleWindow.sleepingWorkspaces
                     controller: window.controller
                     onCollapseRequested: dock.togglePanel("navigation")
@@ -375,6 +377,7 @@ Design.WorkbenchWindow {
                             onImageRequested: (image) => imagePreview.openImage(image)
                         }
                         Design.ProjectWorkbench {
+                            id: projectWorkbench
                             anchors.fill: parent
                             visible: !window.controller.currentSessionId && !window.controller.previewMode
                             controller: window.controller

@@ -573,7 +573,8 @@ bool AgentController::submitTo(const QString &session, const QString &text, cons
     if(!m_teamDispatches.value(session).isEmpty())marker.activity.insert("teamDispatch",m_teamDispatches.value(session));
     // 用户输入与派发意图必须一起写入。失败时保留草稿，不能让 worker 收到半次派发。
     const auto before = *s;
-    if (s->messages.isEmpty())
+    // 团队会话名称承载岗位身份，不能被包含团队上下文的首条长提示覆盖。
+    if (s->messages.isEmpty() && sessionExtension(session, "micro-team").isEmpty())
         s->title = text.simplified().left(32);
     if (!reviewNote.isEmpty()) user.activity = {{"reviewNote", reviewNote}, {"reviewRunId", run}};
     s->messages.append(user);

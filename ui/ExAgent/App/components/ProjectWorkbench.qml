@@ -20,7 +20,11 @@ ScrollView {
     readonly property var repositories: allRows.filter(row => row.kind === ProjectNavigator.ProjectRow && !row.sampleGroup && row.project !== "inbox" && (root.gallery ? !row.parentGroup : row.parentGroup === controller.currentProjectId))
     readonly property var visibleRepositories: repositories.filter(row => (row.title || "").toLowerCase().includes(projectSearch.text.trim().toLowerCase()))
     readonly property var workspaces: allRows.filter(row => row.kind === ProjectNavigator.WorkspaceRow && row.project === controller.currentProjectId)
-    readonly property var conversations: allRows.filter(row => row.kind === ProjectNavigator.SessionRow && !row.sample && row.project === controller.currentProjectId && (!controller.currentWorkspaceId || row.workspace === controller.currentWorkspaceId))
+    readonly property var taskSessions: new Set((controller.teamRuntime ? controller.teamRuntime.data.bindings || [] : []).filter(b => b.project === controller.currentProjectId).map(b => b.session))
+    readonly property var conversations: allRows.filter(row => row.kind === ProjectNavigator.SessionRow && !taskSessions.has(row.session) && !row.sample && row.project === controller.currentProjectId && (!controller.currentWorkspaceId || row.workspace === controller.currentWorkspaceId))
+    property alias selectedWorkflow: taskPane.selectedWorkflow
+    TeamDirectory { id: taskDirectory; projects: root.controller.projects }
+    onVisibleChanged: if (visible) taskDirectory.reload()
     property bool showConversations: false
     property int conversationLimit: 30
     onConversationsChanged: conversationLimit = 30
@@ -87,9 +91,11 @@ ScrollView {
             actionEnabled: !!projectSearch.text.trim() || root.controller.projects.writable
             onActionRequested: { if(projectSearch.text.trim())projectSearch.clear(); else if(root.group)root.addWorkspace(); else root.newProjectRequested() }
         }
+        Label { visible: !root.gallery && !!root.controller.workspacePath; Layout.fillWidth: true; text: Design.UiText.get("工作目录") + " · " + root.controller.workspacePath; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Design.Theme.secondary }
+        Design.ProjectTaskPane { id: taskPane; visible: !root.gallery && !root.group; Layout.fillWidth: true; controller: root.controller; configuration: taskDirectory.data; onConfigureRequested: root.teamRequested(true) }
         RowLayout {
             visible: (!root.gallery && !root.group) || root.workspaces.length > 0; Layout.fillWidth: true; spacing: 12
-            Label { text: Design.UiText.get(root.gallery ? "未归档工作区" : "任务与工作树") + " · " + root.workspaces.length; color: Design.Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Label { text: Design.UiText.get(root.gallery ? "未归档工作区" : "工作目录与工作树") + " · " + root.workspaces.length; color: Design.Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Repeater {
                 model: !root.group && root.controller.currentWorkspaceId ? root.controller.projects.taskProviders : []
                 delegate: Design.DialogAction {
@@ -120,7 +126,7 @@ ScrollView {
         Rectangle { visible: (!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations; Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border; Layout.topMargin: 6 }
         RowLayout {
             visible: (!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations; Layout.fillWidth: true
-            Label { text: Design.UiText.get(root.gallery ? "未归档会话" : "会话记录") + " · " + root.conversations.length; color: Design.Theme.secondary; Layout.fillWidth: true; elide: Text.ElideRight }
+            Label { text: Design.UiText.get(root.gallery ? "未归档会话" : "其他项目会话") + " · " + root.conversations.length; color: Design.Theme.secondary; Layout.fillWidth: true; elide: Text.ElideRight }
             Design.DialogAction { text: Design.UiText.get(root.showConversations ? "收起记录" : "展开记录"); quiet: true; onClicked: root.showConversations = !root.showConversations }
         }
         Flow {

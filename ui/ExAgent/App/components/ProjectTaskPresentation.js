@@ -1,0 +1,47 @@
+.pragma library
+
+// 仅投影既有账本，不迁移任务、不合并批次，也不改变审批与派发规则。
+function index(rows) {
+    const result = {};
+    for (const row of rows || []) result[row.id] = row;
+    return result;
+}
+function build(data, configuration, project) {
+    const bindings = index(data.bindings), assignments = index(configuration.assignments);
+    const members = index(configuration.members), positions = index(configuration.positions);
+    const grades = index(configuration.grades), groups = {};
+    for (const task of data.tasks || []) {
+        if (task.project !== project) continue;
+        const binding = bindings[task.binding] || {};
+        const assignment = assignments[binding.assignment] || {};
+        const member = members[assignment.memberId] || {};
+        const position = positions[member.positionId] || {};
+        const grade = grades[member.gradeId] || {};
+        const group = groups[task.workflow] || (groups[task.workflow] = {
+            id: task.workflow, project: project, title: (task.plan?.goal || task.title || "").split("\n")[0],
+            createdAt: task.createdAt || "", updatedAt: "", tasks: [], complete: 0
+        });
+        group.tasks.push(Object.assign({}, task, {role: position.name || task.title,
+            session: binding.session || "", model: task.executionSnapshot?.model || grade.model || ""}));
+        if (task.state === 4) ++group.complete;
+        if ((task.updatedAt || "") > group.updatedAt) group.updatedAt = task.updatedAt;
+    }
+    return Object.values(groups).sort((a,b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+}
+function choices(data, configuration, project, projectRows) {
+    const assignments = index(configuration.assignments), members = index(configuration.members);
+    const positions = index(configuration.positions), teams = index(configuration.teams), grades = index(configuration.grades);
+    return (data.bindings || []).filter(b => b.project === project && b.state === 1).map(b => {
+        const assignment = assignments[b.assignment] || {}, member = members[assignment.memberId] || {};
+        const position = positions[member.positionId] || {}, grade = grades[member.gradeId] || {};
+        const workspace = (projectRows || []).find(r => r.workspace === b.workspace && r.kind === 2) || {};
+        return {id:b.id, assignment:b.assignment, workspace:b.workspace, workspaceName:workspace.launch?.name || workspace.title || b.workspace.slice(0,8), teamName:teams[member.teamId]?.name || "", team:member.teamId || "",
+            role:position.name || "", name:[position.name, teams[member.teamId]?.name, grade.model].filter(Boolean).join(" · ")};
+    });
+}
+function historical(group) {
+    const tasks = group.tasks || [];
+    const ended = tasks.length > 0 && tasks.every(t => t.state >= 4 && t.state !== 7);
+    return ended && (tasks.some(t => t.kind === 2 && t.reviewDecision === 2)
+                    || tasks.every(t => t.state === 6 || t.state === 8));
+}
