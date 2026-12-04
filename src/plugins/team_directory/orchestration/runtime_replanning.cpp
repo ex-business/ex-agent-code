@@ -2,6 +2,7 @@
 #include "../team_runtime.h"
 #include "domain/ipc/protocol.h"
 #include "plan_contract.h"
+#include "project_task.h"
 #include "replan_contract.h"
 #include "workflow_control.h"
 #include <QJsonArray>
@@ -244,6 +245,7 @@ void TeamRuntime::pumpReplanning() {
                     for (const auto &v : rows)
                       all.append(v);
                     root["tasks"] = all;
+                    if (!orchestration::inheritProjectTask(root, r["source"].toString(), r["workflow"].toString(), true, error)) return false;
                     roundState = int(Round::DraftReady);
                     reason = QStringLiteral(
                         "新计划已保存为待确认批次，原任务和返工意见保留。");
@@ -402,6 +404,8 @@ void TeamRuntime::pumpReplanning() {
           }
           all.append(planning);
           root["tasks"] = all;
+          // 只读规划也属于原任务历史；与派发意图同事务保存，不能另列成业务任务。
+          if (!orchestration::inheritProjectTask(root, sourceId, planning["workflow"].toString(), false, error)) return false;
           auto rs = next["rounds"].toArray();
           rs.append(
               QJsonObject{{"source", sourceId},

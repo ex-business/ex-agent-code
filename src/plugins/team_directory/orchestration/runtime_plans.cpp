@@ -1,6 +1,7 @@
 #include "../runtime_helpers.h"
 #include "../team_runtime.h"
 #include "plan_contract.h"
+#include "project_task.h"
 #include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -67,7 +68,7 @@ QVariantMap TeamRuntime::previewPlan(const QString &goal, const QString &json) {
     return tasks.isEmpty() ? QVariantMap{}
                            : QVariantMap{{"id", plan["id"].toString()}, {"tasks", tasks.toVariantList()}};
 }
-QString TeamRuntime::createPlan(const QString &goal, const QString &json) {
+QString TeamRuntime::createPlan(const QString &goal, const QString &json, const QString &projectTask) {
     QString parseError;
     const auto plan = orchestration::parsePlan(json, &parseError);
     if (plan.isEmpty()) {
@@ -99,6 +100,9 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json) {
                             return false;
                         }
                 }
+                if (!projectTask.isEmpty() && !find(root, "projectTasks", projectTask)["workflows"].toArray().contains(id)) {
+                    *error = QStringLiteral("计划已存在于其他任务，不能作为本任务的重试。"); return false;
+                }
                 return true;
             }
             // 所有步骤先完成既有授权/快照/依赖校验，再由同一次原子保存创建，失败不留下半份计划。
@@ -106,7 +110,38 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json) {
             for (const auto &v : tasks)
                 all.append(v);
             root["tasks"] = all;
-            return true;
+            auto record = projectTask.isEmpty() ? QJsonObject{} : find(root, "projectTasks", projectTask);
+            if (!projectTask.isEmpty() && record.isEmpty()) { *error = QStringLiteral("原项目任务不存在，不能创建重试。"); return false; }
+            if (!record.isEmpty()) {
+                // 被前置失败阻止且从未派发的步骤只留作历史，不当作运行占用；原状态保持不变。
+                // 策略及关联规划仍交给统一索引核对，不能绕过自动重规划的占用。
+                auto activityRoot = root;
+                QJsonArray actionable;
+                for (const auto &v : root["tasks"].toArray()) if (v.toObject()["state"] != 8) actionable.append(v);
+                activityRoot["tasks"] = actionable;
+                const orchestration::WorkflowControlIndex activity(activityRoot);
+                const auto related = orchestration::relatedProjectWorkflows(root, record["workflows"].toArray());
+                for (const auto &workflow : related) {
+                    if (activity.hasWork(workflow)) {
+                        *error = QStringLiteral("原任务仍有活动执行或自动重规划，不能同时创建人工重试。"); return false;
+                    }
+                }
+                // 未结束或结果未知时不得另起执行，避免同一任务出现并发重试。
+                for (const auto &v : root["tasks"].toArray()) {
+                    const auto previous = v.toObject();
+                    if (related.contains(previous["workflow"].toString()) &&
+                        (previous["state"].toInt() < 4 || previous["state"] == 7)) {
+                        *error = QStringLiteral("原任务仍在执行、等待确认或结果待核对，不能重试。"); return false;
+                    }
+                }
+            } else {
+                const auto first = tasks.first().toObject();
+                record = {{"id", id}, {"name", goal.trimmed().section('\n', 0, 0).trimmed().left(120)},
+                          {"project", first["project"]}, {"team", first["team"]}, {"workflows", QJsonArray{}}};
+            }
+            auto workflows = record["workflows"].toArray(); workflows.append(id);
+            record["workflows"] = workflows; record["current"] = id;
+            return orchestration::organizeProjectTask(root, record, error);
         }))
         return {};
     return id;

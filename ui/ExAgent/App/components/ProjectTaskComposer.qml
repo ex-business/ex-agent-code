@@ -12,6 +12,7 @@ Design.WorkbenchDialog {
     signal saved(string workflow)
     property var selections: ["", "", "", ""]
     property string failure: ""
+    property string projectTask: ""
     property string validatedGoal: ""
     property string validatedPlan: ""
     property var preview: ({})
@@ -28,7 +29,13 @@ Design.WorkbenchDialog {
         invalidate()
     }
     function invalidate() { validatedPlan = ""; preview = ({}); failure = "" }
-    function begin() { taskName.clear(); goal.text = ""; invalidate(); open(); resetRoles(); taskName.forceActiveFocus() }
+    function begin() { projectTask = ""; taskName.clear(); goal.text = ""; invalidate(); open(); resetRoles(); taskName.forceActiveFocus() }
+    function retry(record) {
+        begin(); projectTask = record.logicalId || record.id;
+        taskName.text = record.title;
+        const original = record.tasks[0]?.plan?.goal || "";
+        goal.text = original.startsWith(record.title + "\n") ? original.slice(record.title.length + 1) : original;
+    }
     function check() {
         const plan = JSON.parse(runtime.planTemplate())
         const keys = ["analysis", "review", "development", "validation"]
@@ -74,7 +81,7 @@ Design.WorkbenchDialog {
         primaryText: Design.UiText.get("保存任务草稿")
         primaryEnabled: !!dialog.runtime && dialog.runtime.writable && dialog.complete && !!dialog.validatedPlan && dialog.validatedGoal === dialog.goalText
         onPrimaryRequested: {
-            const id = dialog.runtime.createPlan(dialog.validatedGoal, dialog.validatedPlan)
+            const id = dialog.runtime.createPlan(dialog.validatedGoal, dialog.validatedPlan, dialog.projectTask)
             if (id) { dialog.saved(id); dialog.close() } else dialog.failure = dialog.runtime.error
         }
         onCancelled: dialog.close()

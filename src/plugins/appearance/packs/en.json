@@ -1757,6 +1757,18 @@
     "需要同一团队、同一工作区的四个独立任职会话。保存仅创建草稿，开始任务才执行；审查结果仍需单独通过或返工。": "Select four independent assignments in one team and workspace. Saving creates a draft. Starting executes it; review decisions remain explicit.",
     "预览通过：分析 → 审核 → 开发 → 测试。会沿用所选会话的模型与权限。": "Preview validated: analysis → review → development → validation. Selected models and permissions are preserved.",
     "停止未开始的阶段，并请求停止正在执行的阶段。保留会话与结果，不撤销文件修改。": "Stop queued stages and request cancellation of running stages. Conversations and results are retained; file changes are not reverted.",
-    "返回任务列表": "Back to task list"
+    "返回任务列表": "Back to task list",
+    "错误记录": "Errors",
+    "执行历史": "Execution history",
+    "重试此任务": "Retry this task",
+    "项目任务归属不能变更。": "A project task cannot change its project or team.",
+    "整理任务不能移除已有执行历史。": "Organizing a task cannot remove existing execution history.",
+    "项目任务记录无效，执行批次必须唯一归属同一项目和团队。": "Invalid task association. Each execution batch must belong uniquely to one task in the same project and team.",
+    "原任务不存在，不能继承执行归属。": "The source task does not exist; execution ownership cannot be inherited.",
+    "请提供项目任务归属记录。": "Provide a project task association record.",
+    "原项目任务不存在，不能创建重试。": "The original project task does not exist; a retry cannot be created.",
+    "原任务仍有活动执行或自动重规划，不能同时创建人工重试。": "The task has active execution or automatic replanning; a manual retry cannot run concurrently.",
+    "原任务仍在执行、等待确认或结果待核对，不能重试。": "The task is running, awaiting confirmation, or awaiting reconciliation and cannot be retried.",
+    "计划已存在于其他任务，不能作为本任务的重试。": "The plan already belongs to another task and cannot be used as this task’s retry."
   }
 }

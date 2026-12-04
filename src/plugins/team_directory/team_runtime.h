@@ -39,7 +39,9 @@ class TeamRuntime final : public QObject {
     Q_INVOKABLE bool bindingAction(const QString &binding, int state);
     Q_INVOKABLE QString createTask(const QVariantMap &request);
     Q_INVOKABLE QVariantMap previewPlan(const QString &goal, const QString &json);
-    Q_INVOKABLE QString createPlan(const QString &goal, const QString &json);
+    Q_INVOKABLE QString createPlan(const QString &goal, const QString &json, const QString &projectTask = {});
+    Q_INVOKABLE bool organizeTask(const QVariantMap &record);
+    Q_INVOKABLE QVariantMap taskError(const QString &id) const;
     Q_INVOKABLE bool approvePlan(const QString &workflow);
     Q_INVOKABLE QString requestPlan(const QString &binding, const QString &goal);
     Q_INVOKABLE QString planTemplate() const;

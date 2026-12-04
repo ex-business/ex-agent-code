@@ -87,12 +87,14 @@ ColumnLayout {
         }
         Flow {
             Layout.fillWidth: true; spacing: 6
+            Design.DialogAction { visible: !!pane.selected.logicalId && pane.summary.manageable !== 1 && pane.summary.uncertain === 0; text: Design.UiText.get("重试此任务"); enabled: !!pane.runtime && pane.runtime.writable; onClicked: composer.retry(pane.selected) }
             Design.DialogAction { visible: pane.summary.pending === pane.summary.total && pane.summary.total > 0 && pane.summary.control === 0; text: Design.UiText.get("开始任务"); primary: true; enabled: !!pane.runtime && pane.runtime.writable; onClicked: { if (!pane.runtime.approvePlan(pane.selected.id)) pane.failure = pane.runtime.error; else pane.failure = "" } }
             Design.DialogAction { visible: pane.summary.manageable === 1 && pane.summary.control === 0; text: Design.UiText.get("暂停任务"); onClicked: pane.act(1) }
             Design.DialogAction { visible: pane.summary.control === 1; text: Design.UiText.get("恢复任务"); onClicked: pane.act(2) }
             Design.DialogAction { visible: pane.summary.manageable === 1 && pane.summary.control !== 2; text: Design.UiText.get("取消任务"); onClicked: { pane.cancellingWorkflow = pane.selected.id; cancelTask.open() } }
             Design.DialogAction { text: Design.UiText.get("成果与执行详情"); onClicked: details.show(pane.selected.id) }
         }
+        Design.ProjectTaskHistory { Layout.fillWidth: true; record: pane.selected; runtime: pane.runtime; onInspectRequested: workflow => details.show(workflow) }
         Label { visible: !!pane.step.id; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: [pane.step.role, pane.step.model].filter(Boolean).join(" · "); color: Design.Theme.secondary }
         Flow {
             visible: !!pane.step.id; Layout.fillWidth: true; spacing: 6
