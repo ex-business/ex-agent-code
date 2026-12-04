@@ -68,7 +68,7 @@ Item {
             text: root.presentation.html || ""
             textFormat: TextEdit.RichText
             wrapMode: TextEdit.Wrap
-            color: Design.Theme.onAccent
+            color: Design.Theme.accentForeground
             selectedTextColor: Design.Theme.tokens.panelHighlightedText
             font.family: Design.Theme.font
             font.pixelSize: 14

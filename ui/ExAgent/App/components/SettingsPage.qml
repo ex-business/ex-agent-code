@@ -23,7 +23,7 @@ Control {
     palette.window: Design.Theme.background; palette.windowText: Design.Theme.text
     palette.text: Design.Theme.text; palette.buttonText: Design.Theme.text; palette.button: Design.Theme.surface
     palette.base: Design.Theme.surface; palette.mid: Design.Theme.hover; palette.accent: Design.Theme.accent
-    palette.brightText: Design.Theme.onAccent; palette.placeholderText: Design.Theme.muted
+    palette.brightText: Design.Theme.accentForeground; palette.placeholderText: Design.Theme.muted
     background: Rectangle { color: Design.Theme.background }
     Design.ChatDisplaySettings { id: chatSettings; projectId: root.controller.currentProjectId }
     Design.EditorDisplaySettings { id: editorDisplay }

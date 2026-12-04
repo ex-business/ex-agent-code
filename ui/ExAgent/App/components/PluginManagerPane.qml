@@ -19,7 +19,7 @@ Control {
     font.pixelSize: Design.Theme.bodySize
     // 嵌入设置页和独立容器时均使用同一主题，主按钮文字不能继承平台默认黑色。
     palette.accent: Design.Theme.accent
-    palette.brightText: Design.Theme.onAccent
+    palette.brightText: Design.Theme.accentForeground
     palette.windowText: Design.Theme.text
     palette.text: Design.Theme.text
     palette.button: Design.Theme.surface

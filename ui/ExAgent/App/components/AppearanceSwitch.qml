@@ -17,7 +17,7 @@ Switch {
         border.color: Design.Theme.tokens.panelHighlight
         Rectangle {
             x: control.checked ? 19 : 3; y: 3; width: 18; height: 18; radius: 9
-            color: control.checked ? Design.Theme.onAccent : Design.Theme.background
+            color: control.checked ? Design.Theme.accentForeground : Design.Theme.background
             Behavior on x { NumberAnimation { duration: Design.Theme.pressDuration; easing.type: Easing.OutCubic } }
         }
     }

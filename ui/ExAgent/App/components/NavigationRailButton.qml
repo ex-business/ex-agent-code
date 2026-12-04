@@ -42,6 +42,6 @@ AbstractButton {
         anchors.top: parent.top; anchors.right: parent.right
         anchors.topMargin: 3; anchors.rightMargin: 3
         width: Math.max(16,label.implicitWidth+6); height: 16; radius: 8; color: Design.Theme.accent
-        Text { id: label; anchors.centerIn: parent; text: root.badgeCount > 99 ? "99+" : root.badgeCount; color: Design.Theme.onAccent; font.pixelSize: 9 }
+        Text { id: label; anchors.centerIn: parent; text: root.badgeCount > 99 ? "99+" : root.badgeCount; color: Design.Theme.accentForeground; font.pixelSize: 9 }
     }
 }

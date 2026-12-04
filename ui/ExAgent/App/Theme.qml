@@ -59,7 +59,8 @@ QtObject {
     readonly property color code: tokens.code
     readonly property color selected: tokens.selected
     readonly property color accent: tokens.accent
-    readonly property color onAccent: tokens.onAccent
+    // 主题包键保持兼容；QML 属性避开 on 前缀，防止被解析为信号处理器。
+    readonly property color accentForeground: tokens["onAccent"]
     readonly property color danger: tokens.danger
     readonly property color warning: tokens.warning
     readonly property string font: typography.font || (Qt.platform.os === "osx" ? ".AppleSystemUIFont" : "Sans Serif")

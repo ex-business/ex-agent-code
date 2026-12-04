@@ -22,13 +22,13 @@ Item {
     Accessible.name: running ? (stopping ? "正在停止" : "停止执行") : "发送消息"
     Accessible.onPressAction: if (enabled) triggered()
     Rectangle { anchors.fill: parent; radius: width / 2; color: Design.Theme.accent }
-    Design.Icon { x: 6; y: 6; width: 18; height: 18; name: "arrow"; visible: !root.running; color: Design.Theme.onAccent }
+    Design.Icon { x: 6; y: 6; width: 18; height: 18; name: "arrow"; visible: !root.running; color: Design.Theme.accentForeground }
     Design.Icon {
         anchors.centerIn: parent
         visible: root.running
         width: 16; height: 16
         name: "stop"
-        color: Design.Theme.onAccent
+        color: Design.Theme.accentForeground
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.triggered() }
     Keys.onSpacePressed: triggered()
