@@ -1,4 +1,5 @@
 #include "domain/ipc/protocol.h"
+#include "orchestration/plan_contract.h"
 #include "plugins/network_workers/protocol.h"
 #include "runtime_helpers.h"
 #include "team_runtime.h"
@@ -13,107 +14,103 @@
 #include <QUuid>
 namespace exagent::teams {
 using namespace runtime_detail;
-QString TeamRuntime::createTask(const QVariantMap &request) {
-    const auto p = QJsonObject::fromVariantMap(request);
-    const QSet<QString> fields{"binding", "title", "prompt", "dependencies", "run", "kind", "timeoutSeconds"};
+QJsonObject TeamRuntime::taskRecord(const QJsonObject &p, const QJsonObject &data, QString *error) {
+    const QSet<QString> fields{"binding", "title", "prompt",         "dependencies",
+                               "run",     "kind",  "timeoutSeconds", "purpose"};
     for (auto it = p.begin(); it != p.end(); ++it)
         if (!fields.contains(it.key())) {
-            m_error = QStringLiteral("任务包含未知字段。");
-            emit changed();
+            *error = QStringLiteral("任务包含未知字段。");
             return {};
         }
-    reload();
     LocalAssignmentContext ctx;
-    const auto binding = find(m_data, "bindings", p["binding"].toString());
-    if (!text(p["title"], 120) || !text(p["prompt"], 8192) || !validateBinding(binding, &ctx, &m_error)) {
-        if (m_error.isEmpty())
-            m_error = QStringLiteral("请填写任务标题、正文与有效任职绑定。");
-        emit changed();
+    const auto binding = find(data, "bindings", p["binding"].toString());
+    if (!text(p["title"], 120) || !text(p["prompt"], 8192) || !validateBinding(binding, &ctx, error)) {
+        if (error->isEmpty())
+            *error = QStringLiteral("请填写任务标题、正文与有效任职绑定。");
         return {};
     }
     const auto dependencies = p["dependencies"].isUndefined() ? QJsonArray{} : p["dependencies"].toArray();
     if ((!p["dependencies"].isUndefined() && !p["dependencies"].isArray()) || dependencies.size() > 64) {
-        m_error = QStringLiteral("任务依赖格式无效。");
-        emit changed();
+        *error = QStringLiteral("任务依赖格式无效。");
         return {};
     }
     QSet<QString> seen;
     const auto kindValue = p["kind"].isUndefined() ? QJsonValue(1) : p["kind"];
     if (!ipc::integer(kindValue, 1, 3)) {
-        m_error = QStringLiteral("任务类型须为工作1、审查2或集成3。");
-        emit changed();
+        *error = QStringLiteral("任务类型须为工作1、审查2或集成3。");
         return {};
     }
     const int kind = kindValue.toInt();
     const auto timeout = p["timeoutSeconds"].isUndefined() ? QJsonValue(900) : p["timeoutSeconds"];
     if (!ipc::integer(timeout, 30, 86400)) {
-        m_error = QStringLiteral("执行时限须为30到86400秒。");
-        emit changed();
+        *error = QStringLiteral("执行时限须为30到86400秒。");
         return {};
     }
     if (kind > 1) {
         LocalAssignmentContext allowed;
         if (!context(binding["assignment"].toString(), binding["grant"].toString(), ctx.workspaceId,
-                     kind == 2 ? "review.create" : "git.merge", &allowed, &m_error)) {
-            emit changed();
+                     kind == 2 ? "review.create" : "git.merge", &allowed, error)) {
             return {};
         }
     }
     bool reviewDependency = false;
     for (const auto &dep : dependencies) {
-        const auto prior = find(m_data, "tasks", dep.toString());
+        const auto prior = find(data, "tasks", dep.toString());
         if (prior.isEmpty() || prior["project"] != ctx.projectId || prior["team"] != ctx.execution.teamId ||
             seen.contains(dep.toString())) {
-            m_error = QStringLiteral("依赖任务必须是同团队同项目中已存在的任务，不能重复。");
-            emit changed();
+            *error = QStringLiteral("依赖任务必须是同团队同项目中已存在的任务，不能重复。");
             return {};
         }
         seen.insert(dep.toString());
         if (kind == 2 && prior["assignment"] == ctx.assignment.id) {
-            m_error = QStringLiteral("审查必须由独立任职承担，不能自审。");
-            emit changed();
+            *error = QStringLiteral("审查必须由独立任职承担，不能自审。");
             return {};
         }
         if (prior["kind"] == 2)
             reviewDependency = true;
     }
     if ((kind == 2 && dependencies.isEmpty()) || (kind == 3 && !reviewDependency)) {
-        m_error = QStringLiteral("审查需要前置工作，集成需要前置审查。");
-        emit changed();
+        *error = QStringLiteral("审查需要前置工作，集成需要前置审查。");
         return {};
     }
     QString workflow = p["run"].toString();
     if (workflow.isEmpty())
         workflow = dependencies.isEmpty()
                        ? uuid()
-                       : find(m_data, "tasks", dependencies.first().toString())["workflow"].toString();
+                       : find(data, "tasks", dependencies.first().toString())["workflow"].toString();
     if (QUuid(workflow).isNull()) {
-        m_error = QStringLiteral("团队执行批次标识无效。");
-        emit changed();
+        *error = QStringLiteral("团队执行批次标识无效。");
         return {};
     }
     for (const auto &dep : dependencies)
-        if (find(m_data, "tasks", dep.toString())["workflow"] != workflow) {
-            m_error = QStringLiteral("前置任务须属于同一执行批次。");
-            emit changed();
+        if (find(data, "tasks", dep.toString())["workflow"] != workflow) {
+            *error = QStringLiteral("前置任务须属于同一执行批次。");
             return {};
         }
-    for (const auto &v : m_data["tasks"].toArray()) {
+    for (const auto &v : data["tasks"].toArray()) {
         const auto prior = v.toObject();
         if (prior["workflow"] == workflow &&
             (prior["project"] != ctx.projectId || prior["team"] != ctx.execution.teamId)) {
-            m_error = QStringLiteral("执行批次不能跨团队或项目复用。");
-            emit changed();
+            *error = QStringLiteral("执行批次不能跨团队或项目复用。");
             return {};
         }
     }
     int workflowTasks = 0;
-    for (const auto &v : m_data["tasks"].toArray())
+    for (const auto &v : data["tasks"].toArray())
         if (v.toObject()["workflow"] == workflow)
             ++workflowTasks;
     if (workflowTasks >= 64) {
-        m_error = QStringLiteral("单个执行批次最多64项任务，请拆分目标。");
-        emit changed();
+        *error = QStringLiteral("单个执行批次最多64项任务，请拆分目标。");
+        return {};
+    }
+    if (p.contains("purpose") &&
+        (!ipc::integer(p["purpose"], int(orchestration::TaskPurpose::Work),
+                       int(orchestration::TaskPurpose::Planning)) ||
+         (p["purpose"] == int(orchestration::TaskPurpose::Planning) &&
+          (kind != 1 ||
+           m_host.chat.agent()->teamSessionSettings(binding["session"].toString()).value("write").toInt() !=
+               0)))) {
+        *error = QStringLiteral("规划任务用途须为1且使用只读工作任务。");
         return {};
     }
     const auto id = uuid();
@@ -139,10 +136,32 @@ QString TeamRuntime::createTask(const QVariantMap &request) {
                      {"updatedAt", now()},
                      {"run", ""},
                      {"result", ""}};
-    if (!commit([&](QJsonObject &root, QString *) {
+    if (p.contains("purpose"))
+        task["purpose"] = p["purpose"];
+    return task;
+}
+
+QString TeamRuntime::createTask(const QVariantMap &request) {
+    QString id;
+    if (!commit([&](QJsonObject &root, QString *error) {
+            // 已保存计划的步骤集合固定，不能经单项入口暗中追加未预览工作。
+            const auto workflow = request.value("run").toString();
+            if (!workflow.isEmpty())
+                for (const auto &v : root["tasks"].toArray()) {
+                    const auto prior = v.toObject();
+                    if (prior["workflow"] == workflow && prior.contains("plan")) {
+                        *error = QStringLiteral("计划批次不能追加单项任务，请创建新计划重新确认。");
+                        return false;
+                    }
+                }
+            // 单项与整批计划共用同一校验，在账本锁内确定依赖、权限和执行快照。
+            const auto task = taskRecord(QJsonObject::fromVariantMap(request), root, error);
+            if (task.isEmpty())
+                return false;
             auto tasks = root["tasks"].toArray();
             tasks.append(task);
             root["tasks"] = tasks;
+            id = task["id"].toString();
             return true;
         }))
         return {};

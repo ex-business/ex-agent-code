@@ -1,4 +1,5 @@
 #include "runtime_repository.h"
+#include "orchestration/plan_contract.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -66,9 +67,23 @@ bool valid(const QJsonObject &root) {
     }
     QSet<QString> dispatches;
     QMap<QString, QString> workflows;
+    QMap<QString, QString> planGoals;
+    QMap<QString, int> workflowKinds;
     for (const auto &v : root["tasks"].toArray()) {
         const auto r = v.toObject();
         auto legacy=r;legacy.remove("executionSnapshot");
+        if(r.contains("plan")){
+            const auto plan=r["plan"].toObject();
+            static const QRegularExpression keyPattern("^[A-Za-z][A-Za-z0-9_-]{0,31}$");
+            if(!fields(plan,{"version","goal","key"}) || plan["version"]!=1 || !string(plan["goal"],4096)
+                || !plan["key"].isString() || !keyPattern.match(plan["key"].toString()).hasMatch())return false;
+            const auto workflow=r["workflow"].toString();
+            if(QUuid::createUuidV5(QUuid(workflow),plan["key"].toString().toUtf8()).toString(QUuid::WithoutBraces)!=r["id"]
+                ||(planGoals.contains(workflow) && planGoals[workflow]!=plan["goal"].toString()))return false;
+            planGoals[workflow]=plan["goal"].toString();
+            legacy.remove("plan");
+        }
+        if(r.contains("purpose")){if(!integer(r["purpose"],int(orchestration::TaskPurpose::Work),int(orchestration::TaskPurpose::Planning)) || (r["purpose"]==int(orchestration::TaskPurpose::Planning) && r["kind"]!=1))return false;legacy.remove("purpose");}
         if(r.contains("executionSnapshot")){
             const auto s=r["executionSnapshot"].toObject();
             if(!fields(s,{"member","team","position","grade","adapter","model","revision","skills"})
@@ -82,6 +97,9 @@ bool valid(const QJsonObject &root) {
                 skills.insert(skill["id"].toString());
             }
         }
+        const auto workflowId=r["workflow"].toString();const int workflowKind=r.contains("plan")?1:0;
+        if(workflowKinds.contains(workflowId) && workflowKinds[workflowId]!=workflowKind)return false;
+        workflowKinds[workflowId]=workflowKind;
         const auto b = bindings.value(r["binding"].toString());
         if (!fields(legacy, {"id",
                         "workflow",

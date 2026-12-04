@@ -91,6 +91,22 @@ void install_team_directory(control::Host &host) {
                      *error = runtime->error();
                  return QJsonObject{{"id", id}};
              });
+    host.add("teams.plan-template", {}, [runtime](const QJsonObject &, QString *) { return QJsonObject{{"json", runtime->planTemplate()}}; });
+    host.add("teams.plan-preview", {"goal", "json"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto value=runtime->previewPlan(p["goal"].toString(),p["json"].toString());if(value.isEmpty())*error=runtime->error();return QJsonObject::fromVariantMap(value);
+    });
+    host.add("teams.plan-create", {"goal", "json"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id=runtime->createPlan(p["goal"].toString(),p["json"].toString());if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.plan-approve", {"workflow"}, [runtime](const QJsonObject &p, QString *error) {
+        const bool ok=runtime->approvePlan(p["workflow"].toString());if(!ok)*error=runtime->error();return QJsonObject{{"ok",ok}};
+    });
+    host.add("teams.plan-request", {"binding", "goal"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id=runtime->requestPlan(p["binding"].toString(),p["goal"].toString());if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.workflows", {}, [runtime](const QJsonObject &, QString *error) {
+        runtime->reload();if(!runtime->error().isEmpty())*error=runtime->error();return QJsonObject{{"items",QJsonArray::fromVariantList(runtime->workflows())}};
+    });
     host.add("teams.task-action", {"task", "action"}, [runtime](const QJsonObject &p, QString *error) {
         if (!ipc::integer(p["action"], 1, 7) || !runtime->action(p["task"].toString(), p["action"].toInt()))
             *error = runtime->error().isEmpty() ? QStringLiteral("任务操作无效。") : runtime->error();

@@ -1,5 +1,8 @@
 # 微型团队领域契约、持久化与本地执行由独立内置插件维护。
 list(APPEND EX_BUILTIN_PLUGIN_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/plan_contract.h"
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/plan_contract.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/runtime_plans.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/runtime_helpers.h"
     "${CMAKE_CURRENT_LIST_DIR}/runtime_bindings.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/runtime_tasks.cpp"

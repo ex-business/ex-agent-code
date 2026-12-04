@@ -25,6 +25,7 @@ int runCli(QStringList args)
                   "  capabilities | projects.list | projects.create | projects.open\n"
                   "  groups.scan | groups.scan-result | groups.cancel-scan | groups.import | groups.list | groups.create-folder | groups.archive | groups.restore | groups.remove-member | groups.delete\n"
                   "  workspaces.list | workspaces.bind | workspaces.checkpoint\n"
+                  "  teams.plan-template | teams.plan-request | teams.plan-preview | teams.plan-create | teams.plan-approve | teams.workflows\n"
                   "  sessions.list | sessions.create | sessions.select | sessions.show | sessions.send | runs.show\n"
                   "  automations.list | automations.get | automations.create | automations.update | automations.set | automations.archive | automations.restore\n"
                   "  automations.run | automations.runs | automations.approval | automations.decide | automations.stop\n"

@@ -38,6 +38,12 @@ class TeamRuntime final : public QObject {
     Q_INVOKABLE QString bind(const QVariantMap &request);
     Q_INVOKABLE bool bindingAction(const QString &binding, int state);
     Q_INVOKABLE QString createTask(const QVariantMap &request);
+    Q_INVOKABLE QVariantMap previewPlan(const QString &goal, const QString &json);
+    Q_INVOKABLE QString createPlan(const QString &goal, const QString &json);
+    Q_INVOKABLE bool approvePlan(const QString &workflow);
+    Q_INVOKABLE QString requestPlan(const QString &binding, const QString &goal);
+    Q_INVOKABLE QString planTemplate() const;
+    Q_INVOKABLE QVariantList workflows() const;
     Q_INVOKABLE bool action(const QString &task, int action);
     Q_INVOKABLE QString sendMessage(const QVariantMap &request);
     Q_INVOKABLE bool acknowledge(const QString &message, const QString &recipient);
@@ -45,6 +51,8 @@ class TeamRuntime final : public QObject {
     void changed();
 
   private:
+    QJsonObject taskRecord(const QJsonObject &, const QJsonObject &, QString *error);
+    QJsonArray planRecords(const QString &goal, const QJsonObject &plan, const QJsonObject &data, QString *error);
     bool context(const QString &assignment, const QString &grant, const QString &workspace,
                  const QString &capability, LocalAssignmentContext *, QString *error);
     bool validateBinding(const QJsonObject &, LocalAssignmentContext *, QString *error);

@@ -41,7 +41,7 @@ Design.WorkbenchDialog {
             Label { Layout.fillWidth:true;wrapMode:Text.Wrap;color:Design.Theme.secondary;text:Design.UiText.get("任职使用独立模型会话；任务确认后执行。原生工具沿用现有工作区沙箱，不代表操作系统级项目隔离。输入关闭后保留，可继续编辑。") }
             Label { visible:!panel.runtime || !panel.runtime.writable;Layout.fillWidth:true;wrapMode:Text.Wrap;color:Design.Theme.secondary;text:Design.UiText.get("当前为只读执行视图，请在持有项目写权限的主窗口操作。") }
             Flow { Layout.fillWidth:true;spacing:6
-                Repeater { model:["任职会话","团队任务","成员消息"]
+                Repeater { model:["任职会话","团队任务","成员消息","目标计划"]
                     delegate:Design.DialogAction { required property int index;required property string modelData;text:Design.UiText.get(modelData);primary:panel.section===index;onClicked:panel.section=index }
                 }
                 Design.DialogAction { text:Design.UiText.get("重新加载");onClicked:if(panel.runtime)panel.runtime.reload() }
@@ -127,7 +127,8 @@ Design.WorkbenchDialog {
                     }
                 }
             }
-            Label { visible:!!panel.runtime && !!panel.runtime.error;Layout.fillWidth:true;wrapMode:Text.Wrap;text:panel.runtime?panel.runtime.error:"";color:panel.warningBorder }
+            Design.TeamPlanPane { visible:panel.section===3;Layout.fillWidth:true;runtime:panel.runtime;bindings:panel.bindings;choices:panel.bindingChoices }
+            Label { visible:panel.section!==3 && !!panel.runtime && !!panel.runtime.error;Layout.fillWidth:true;wrapMode:Text.Wrap;text:panel.runtime?Design.UiText.get(panel.runtime.error):"";color:panel.warningBorder }
         }
     }
     footer:Design.WorkbenchDialogActions { primaryText:Design.UiText.get("完成");onPrimaryRequested:panel.close();onCancelled:panel.close() }
