@@ -9,6 +9,11 @@ RowLayout {
     required property var editor
     property LanguageDocument service
     property bool compact: false
+    property bool choosingSnippet: false
+    function acceptCandidate(index) {
+        if (service) { if (choosingSnippet) service.chooseSnippet(index); else service.acceptCompletion(index) }
+        completionPopup.close()
+    }
     function showMenu(anchor) { actions.popup(anchor, 0, anchor.height) }
     spacing: 5
     function showDiagnostics() { diagnosticsPopup.open() }
@@ -46,7 +51,13 @@ RowLayout {
     }
     Connections {
         target: root.service
-        function onCompletionsReady() { if (root.service && root.service.completions.length && root.editor.cursorPosition === root.service.completionPosition) completionPopup.open() }
+        function onCompletionsReady() { root.choosingSnippet=false; if (root.service && root.service.completions.length && root.editor.cursorPosition === root.service.completionPosition) completionPopup.open() }
+        function onSnippetChoicesReady() {
+            // 先等待补全弹层关闭并归还编辑焦点，再展示当前占位符的选项。
+            const expectedService=root.service
+            Qt.callLater(() => { if(root.service === expectedService && root.service && root.service.snippetChoices.length) { completionPopup.close(); root.choosingSnippet=true; candidates.currentIndex=0; completionPopup.open() } })
+        }
+        function onChanged() { if(root.choosingSnippet && (!root.service || !root.service.snippetActive))completionPopup.close() }
         function onDefinitionsReady() { if (root.service && root.service.locations.length) definitionsPopup.open() }
         function onRenameReady() { renamePreview.open() }
     }
@@ -54,20 +65,20 @@ RowLayout {
         id: completionPopup
         parent: root.editor
         width: Math.min(440, root.editor.width)
-        height: Math.min(260, root.service ? root.service.completions.length * 42 + 12 : 12)
+        height: Math.min(260, candidates.count * 42 + 12)
         property rect caret: root.editor.positionToRectangle(root.editor.cursorPosition)
         x: Math.max(0, Math.min(root.editor.width - width, caret.x))
         y: Math.max(0, Math.min(root.editor.height - height, caret.y + caret.height))
         padding: 6; focus: true
         background: Rectangle { radius: 8; color: Design.Theme.surface; border.color: Design.Theme.border }
-        onOpened: { candidates.currentIndex=0; candidates.forceActiveFocus() }
+        onOpened: { candidates.currentIndex=root.choosingSnippet && root.service ? Math.max(0,root.service.snippetChoices.indexOf(root.editor.selectedText)) : 0; candidates.forceActiveFocus() }
         onClosed: root.editor.forceActiveFocus()
         contentItem: ListView {
             id: candidates
-            clip: true; model: root.service ? root.service.completions : []
+            clip: true; model: root.service ? (root.choosingSnippet ? root.service.snippetChoices.map(value => ({label:value,detail:""})) : root.service.completions) : []
             keyNavigationWraps: true
-            Keys.onReturnPressed: event => { if (root.service) root.service.acceptCompletion(currentIndex); completionPopup.close(); event.accepted=true }
-            Keys.onTabPressed: event => { if (root.service) root.service.acceptCompletion(currentIndex); completionPopup.close(); event.accepted=true }
+            Keys.onReturnPressed: event => { root.acceptCandidate(currentIndex); event.accepted=true }
+            Keys.onTabPressed: event => { root.acceptCandidate(currentIndex); event.accepted=true }
             delegate: ItemDelegate {
                 required property var modelData
                 required property int index
@@ -78,7 +89,7 @@ RowLayout {
                     Text { width: parent ? parent.width : 0; text: modelData.label; textFormat: Text.PlainText; font.family: Design.Theme.monoFont; color: Design.Theme.text; elide: Text.ElideRight }
                     Text { width: parent ? parent.width : 0; text: modelData.detail; textFormat: Text.PlainText; font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
                 }
-                onClicked: { if (root.service) root.service.acceptCompletion(index); completionPopup.close() }
+                onClicked: root.acceptCandidate(index)
             }
         }
     }

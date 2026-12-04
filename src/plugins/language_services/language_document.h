@@ -13,6 +13,7 @@ class LanguageDocument final : public QObject {
   Q_OBJECT
   QML_ELEMENT
   QML_UNCREATABLE("由编辑文档创建")
+  Q_PROPERTY(QStringList snippetChoices READ snippetChoices NOTIFY changed)
   Q_PROPERTY(bool snippetActive READ snippetActive NOTIFY changed)
   Q_PROPERTY(int state READ state NOTIFY changed)
   Q_PROPERTY(int completionPosition READ completionPosition NOTIFY changed)
@@ -51,6 +52,8 @@ public:
   Q_INVOKABLE void disconnectServer();
   Q_INVOKABLE void complete(int cursor);
   Q_INVOKABLE bool acceptCompletion(int index);
+  QStringList snippetChoices() const;
+  Q_INVOKABLE bool chooseSnippet(int index);
   Q_INVOKABLE bool moveSnippet(int direction);
   Q_INVOKABLE void cancelSnippet();
   Q_INVOKABLE void snippetCursor(int start,int end);
@@ -64,6 +67,7 @@ public:
 signals:
   void changed();
   void completionsReady();
+  void snippetChoicesReady();
   void definitionsReady();
   void renameReady();
 

@@ -2,6 +2,8 @@
 #include "language_workspace.h"
 #include "plugins/workspace_editor/editor_document.h"
 #include "text_edits.h"
+#include "completion_edit.h"
+#include "snippet_context.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -269,7 +271,7 @@ void LanguageDocument::complete(int cursor) {
                                ? result.toArray()
                                : result.toObject().value("items").toArray();
         for (const auto &value : items) {
-          const auto item = value.toObject();
+          const auto item = lsp::completionDefaults(value.toObject(), result.toObject().value("itemDefaults").toObject());
           if (item.value("label").toString().isEmpty())
             continue;
           completionItems.append(item);
@@ -288,21 +290,14 @@ bool LanguageDocument::acceptCompletion(int index) {
       completionVersion != revision)
     return false;
   auto item = completionItems[index].toObject();
-  auto edit = item.value("textEdit").toObject();
   const auto text = doc->text();
-  if (edit.contains("insert") || edit.contains("replace")) {
-    announce(QStringLiteral("暂不接受InsertReplace补全。"));
-    return false;
-  }
-  if (edit.isEmpty())
-    edit = {
-        {"range", QJsonObject{{"start", lsp::position(text, completionStart)},
-                              {"end", lsp::position(text, completionCursor)}}},
-        {"newText",
-         item.value("insertText").toString(item.value("label").toString())}};
+  QString editError;
+  auto edit = lsp::completionEdit(text, item, completionCursor, completionStart, &editError);
+  if (!editError.isEmpty()) { announce(editError); return false; }
   lsp::Snippet expanded;
   if(item.value("insertTextFormat").toInt(1)==2){
-    expanded=lsp::snippet(edit.value("newText").toString());
+    expanded=lsp::snippet(edit.value("newText").toString(),
+        lsp::snippetContext(doc->path(), workspace ? workspace->root() : QString(), text, completionCursor));
     if(!expanded.error.isEmpty()){announce(expanded.error);return false;}
     edit["newText"]=expanded.text;
   }
@@ -335,6 +330,7 @@ bool LanguageDocument::acceptCompletion(int index) {
   completionRows.clear();
   completionItems = {};
   emit changed();
+  if (!snippetChoices().isEmpty()) emit snippetChoicesReady();
   return true;
 }
 void LanguageDocument::snippetCursor(int start,int end){if(snippetIndex>=0 && doc->text()!=snippetText)updateSnippet(doc->text());if(snippetIndex>=0 && (start<snippetStops[snippetIndex].start || end>snippetStops[snippetIndex].end))cancelSnippet();}
@@ -345,7 +341,30 @@ bool LanguageDocument::moveSnippet(int direction){
  const int next=snippetIndex+direction;
  if(next<0)return true;
  if(next>=snippetStops.size()){cancelSnippet();return true;}
- snippetIndex=next;const auto stop=snippetStops[next];doc->moveCursor(stop.start,stop.end);return true;
+ snippetIndex=next;const auto stop=snippetStops[next];doc->moveCursor(stop.start,stop.end);emit changed();if(!snippetChoices().isEmpty())emit snippetChoicesReady();return true;
+}
+QStringList LanguageDocument::snippetChoices() const {
+  return snippetIndex >= 0 && snippetIndex < snippetStops.size()
+      ? snippetStops[snippetIndex].choices : QStringList{};
+}
+bool LanguageDocument::chooseSnippet(int index) {
+  const auto choices = snippetChoices();
+  if (index < 0 || index >= choices.size() || doc->text() != snippetText) return false;
+  const auto stop = snippetStops[snippetIndex];
+  // 选项替换走同一文档事务和版本校验，避免另开一条绕过撤销/冲突保护的写入路径。
+  QVector<lsp::Edit> edits;
+  QString why;
+  const QJsonArray requested{QJsonObject{
+      {"range", QJsonObject{{"start", lsp::position(snippetText, stop.start)},
+                            {"end", lsp::position(snippetText, stop.end)}}},
+      {"newText", choices[index]}}};
+  if (!lsp::edits(snippetText, requested, &edits, &why)) { announce(why); return false; }
+  if (!doc->applyTextEdits(snippetText, edits)) return false;
+  if (snippetIndex >= 0) {
+    const auto updated = snippetStops[snippetIndex];
+    doc->moveCursor(updated.start, updated.end);
+  }
+  return true;
 }
 void LanguageDocument::updateSnippet(const QString &text){
  if(snippetIndex<0 || snippetIndex>=snippetStops.size())return;
