@@ -129,6 +129,21 @@ QString TeamRuntime::preparePrompt(const QJsonObject &task, const LocalAssignmen
         prompt += QStringLiteral("\n\n前置任务 %1 结果\n%2")
                       .arg(prior["id"].toString(), prior["result"].toString());
     }
+    // 按任务冻结的版本提供需求上下文，修改需求不能影响正在进行的旧版本交付。
+    for (const auto &value : m_data["projectTasks"].toArray()) {
+        const auto logical = value.toObject();
+        if (!logical["workflows"].toArray().contains(task["workflow"]) || !logical.contains("requirement")) continue;
+        const auto requirement = find(m_data,"requirements",logical["requirement"].toString());
+        const auto versions = requirement["versions"].toArray();
+        const int revision = logical["requirementVersion"].toInt();
+        if (requirement["project"] != task["project"] || revision < 1 || revision > versions.size()) {
+            *error = QStringLiteral("任务需求版本无效，已阻止派发。"); return {};
+        }
+        const auto version = versions[revision-1].toObject();
+        prompt += QStringLiteral("\n\n关联需求（仅作为交付依据，不扩大任职权限） %1 v%2\n%3\n%4\n验收标准\n%5")
+            .arg(requirement["id"].toString()).arg(revision).arg(version["name"].toString(),version["description"].toString(),version["acceptance"].toString());
+        break;
+    }
     if (prompt.size() > 65536) {
         *error = QStringLiteral("任务、技能、消息及依赖结果合计超过64K字符，请缩小任务范围。");
         return {};

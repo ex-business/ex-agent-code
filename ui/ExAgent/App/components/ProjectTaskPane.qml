@@ -13,6 +13,7 @@ ColumnLayout {
     required property var configuration
     property string selectedWorkflow: ""
     property string selectedStep: ""
+    property alias selectedRequirement: requirementsPane.selectedRequirement
     property string failure: ""
     property string cancellingWorkflow: ""
     property int limit: 20
@@ -27,12 +28,13 @@ ColumnLayout {
     readonly property var summary: { const revision = runtimeData.revision; return runtime && selected.id ? runtime.workflowDetails(selected.id) : ({}) }
     readonly property var choices: Tasks.choices(runtimeData, configuration, controller.currentProjectId, controller.projects.rows)
     onGroupsChanged: if (selectedWorkflow && !groups.some(g => g.id === selectedWorkflow)) { selectedWorkflow = ""; selectedStep = "" }
-    function inspect(id) { selectedWorkflow = id; selectedStep = "" }
+    function inspect(id) { selectedWorkflow = id; selectedStep = ""; const group = groups.find(g => g.id === id); requirementsPane.selectedRequirement = group?.requirement || "" }
     function act(operation, workflow) { if (!runtime.workflowAction(workflow || selected.id, operation)) failure = runtime.error; else failure = "" }
     readonly property var waitingReview: (selected.tasks || []).find(t => t.kind === 2 && t.state === 4 && t.reviewDecision === 0) || ({})
     readonly property bool blockingError: (selected.errors || []).some(t => t.workflow === selected.id) && (summary.state === 4 || summary.state === 6)
     readonly property int primaryMode: summary.pending === summary.total && summary.total > 0 && summary.control === 0 ? 1 : waitingReview.id ? 2 : blockingError ? 3 : summary.control === 1 ? 4 : 0
     readonly property string projectTitle: (controller.projects.rows.find(r => r.kind === ProjectNavigator.ProjectRow && r.project === controller.currentProjectId) || {}).title || ""
+    readonly property var requirement: Tasks.requirements(runtimeData,controller.currentProjectId).find(r => r.id === selected.requirement) || ({})
     readonly property string menuContextKey: (selected.id || "") + ":" + (step.id || "")
     onMenuContextKeyChanged: taskMenu.close()
     function primaryAction() {
@@ -53,38 +55,21 @@ ColumnLayout {
         primaryText: Design.UiText.get("取消任务"); destructive: true
         onPrimaryRequested: { pane.act(3, pane.cancellingWorkflow); if (!pane.failure) close(); else { detail = pane.failure; detailIsError = true } }
     }
-    RowLayout {
-        visible: !pane.selected.id; Layout.fillWidth: true
-        Label { text: Design.UiText.get("项目任务"); color: Design.Theme.text; font.pixelSize: 15; font.bold: true; Layout.fillWidth: true }
-        Design.DialogAction { text: Design.UiText.get("新建任务"); primary: true; enabled: !!pane.runtime && pane.runtime.writable; onClicked: composer.begin() }
-    }
-    Design.WorkbenchEmptyState {
-        visible: !pane.groups.length; Layout.fillWidth: true; iconName: "branch"
-        heading: Design.UiText.get("从一个任务开始")
-        description: Design.UiText.get("填写目标，选择四个角色的独立会话，预览后保存任务。确认执行后才会调用模型。")
-        actionText: Design.UiText.get("配置团队与角色"); onActionRequested: pane.configureRequested()
-    }
-    Repeater {
-        model: pane.selected.id ? [] : pane.visibleGroups.slice(0, pane.limit)
-        delegate: Design.ProjectEntryCard {
-            required property var modelData
-            Layout.fillWidth: true; title: modelData.title; iconName: "branch"
-            detail: Design.UiText.get("已完成") + " " + modelData.complete + " / " + modelData.tasks.length
-            checked: pane.selectedWorkflow === modelData.id
-            onClicked: pane.inspect(modelData.id)
-        }
-    }
-    Flow {
-        visible: !pane.selected.id; Layout.fillWidth: true; spacing: 6
-        Design.DialogAction { visible: pane.visibleGroups.length > pane.limit; text: Design.UiText.get("显示更多任务"); onClicked: pane.limit += 20 }
-        Design.DialogAction { visible: pane.visibleGroups.length < pane.groups.length || pane.showHistory; quiet: true; text: Design.UiText.get(pane.showHistory ? "收起历史批次" : "历史与返工批次"); onClicked: pane.showHistory = !pane.showHistory }
+    Design.ProjectRequirementPane {
+        id: requirementsPane; visible: !pane.selected.id; Layout.fillWidth: true
+        controller: pane.controller; requirements: Tasks.requirements(pane.runtimeData,pane.controller.currentProjectId); tasks: pane.groups
+        onTaskRequested: workflow => pane.inspect(workflow)
+        onCreateTaskRequested: requirement => composer.beginForRequirement(requirement)
+        onConfigureRequested: pane.configureRequested()
     }
     ColumnLayout {
         visible: !!pane.selected.id; Layout.fillWidth: true; spacing: 16
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            Design.DialogAction { quiet: true; text: pane.projectTitle; Accessible.name: Design.UiText.get("返回项目概览"); onClicked: { pane.selectedWorkflow = ""; pane.selectedStep = "" } }
+            Design.DialogAction { quiet: true; text: pane.projectTitle; Accessible.name: Design.UiText.get("返回项目概览"); onClicked: { pane.selectedWorkflow = ""; pane.selectedStep = ""; requirementsPane.selectedRequirement = "" } }
             Design.Icon { name: "right"; implicitWidth: 12; implicitHeight: 12 }
+            Design.DialogAction { visible: !!pane.requirement.id; Layout.maximumWidth: Math.max(70,pane.width * 0.28); quiet: true; text: pane.requirement.name || ""; onClicked: { requirementsPane.selectedRequirement = pane.requirement.id; pane.selectedWorkflow = ""; pane.selectedStep = "" } }
+            Design.Icon { visible: !!pane.requirement.id; name: "right"; implicitWidth: 12; implicitHeight: 12 }
             Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: pane.selected.title || ""; elide: Text.ElideRight; color: Design.Theme.text; font.bold: true }
             Design.IconButton {
                 id: more; iconName: "dots"; tooltip: Design.UiText.get("任务操作")
@@ -100,6 +85,7 @@ ColumnLayout {
                 onClicked: pane.primaryAction()
             }
         }
+        Label { visible: !!pane.requirement.id; Layout.fillWidth: true; text: Design.UiText.get("需求版本") + " v" + pane.selected.requirementVersion + (pane.selected.requirementVersion !== pane.requirement.revision ? " · " + Design.UiText.get("关联旧版需求") : ""); color: Design.Theme.secondary }
         Flow {
             Layout.fillWidth: true; spacing: 14
             Repeater {

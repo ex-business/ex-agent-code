@@ -29,7 +29,7 @@ void install_team_directory(control::Host &host) {
                  }
                  const auto data = QJsonObject::fromVariantMap(runtime->data());
                  const auto collection = p["collection"].toString();
-                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks") {
+                 if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements") {
                      *error = QStringLiteral("未知团队运行集合。");
                      return QJsonObject{};
                  }
@@ -54,7 +54,7 @@ void install_team_directory(control::Host &host) {
             return QJsonObject{};
         }
         const auto collection = p["collection"].toString();
-        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks") {
+        if (collection != "bindings" && collection != "tasks" && collection != "messages" && collection != "replanning" && collection != "workflowControls" && collection != "projectTasks" && collection != "requirements") {
             *error = QStringLiteral("未知团队运行集合。");
             return QJsonObject{};
         }
@@ -109,8 +109,18 @@ void install_team_directory(control::Host &host) {
     host.add("teams.plan-preview", {"goal", "json"}, [runtime](const QJsonObject &p, QString *error) {
         const auto value=runtime->previewPlan(p["goal"].toString(),p["json"].toString());if(value.isEmpty())*error=runtime->error();return QJsonObject::fromVariantMap(value);
     });
-    host.add("teams.plan-create", {"goal", "json", "projectTask"}, [runtime](const QJsonObject &p, QString *error) {
-        const auto id=runtime->createPlan(p["goal"].toString(),p["json"].toString(),p["projectTask"].toString());if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    host.add("teams.plan-create", {"goal", "json", "projectTask", "requirement"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id=runtime->createPlan(p["goal"].toString(),p["json"].toString(),p["projectTask"].toString(),p["requirement"].toString());if(id.isEmpty())*error=runtime->error();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.requirement-save", {"record"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id = runtime->saveRequirement(p["record"].toObject().toVariantMap());
+        if (id.isEmpty()) *error = runtime->error();
+        return QJsonObject{{"id", id}};
+    });
+    host.add("teams.task-requirement", {"task", "requirement"}, [runtime](const QJsonObject &p, QString *error) {
+        const bool ok = runtime->attachTaskRequirement(p["task"].toString(), p["requirement"].toString());
+        if (!ok) *error = runtime->error();
+        return QJsonObject{{"ok", ok}};
     });
     host.add("teams.task-organize", {"record"}, [runtime](const QJsonObject &p, QString *error) {
         if (!p["record"].isObject() || !runtime->organizeTask(p["record"].toObject().toVariantMap()))

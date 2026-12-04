@@ -23,7 +23,8 @@ ScrollView {
     readonly property var taskSessions: new Set((controller.teamRuntime ? controller.teamRuntime.data.bindings || [] : []).filter(b => b.project === controller.currentProjectId).map(b => b.session))
     readonly property var conversations: allRows.filter(row => row.kind === ProjectNavigator.SessionRow && !taskSessions.has(row.session) && !row.sample && row.project === controller.currentProjectId && (!controller.currentWorkspaceId || row.workspace === controller.currentWorkspaceId))
     property alias selectedWorkflow: taskPane.selectedWorkflow
-    readonly property bool taskActive: !!taskPane.selectedWorkflow && !root.gallery && !root.group
+    property alias selectedRequirement: taskPane.selectedRequirement
+    readonly property bool taskActive: (!!taskPane.selectedWorkflow || !!taskPane.selectedRequirement) && !root.gallery && !root.group
     TeamDirectory { id: taskDirectory; projects: root.controller.projects }
     onVisibleChanged: if (visible) taskDirectory.reload()
     property bool showConversations: false

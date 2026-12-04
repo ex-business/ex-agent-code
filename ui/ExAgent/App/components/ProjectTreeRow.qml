@@ -35,7 +35,7 @@ Rectangle {
         anchors.rightMargin: 4
         spacing: 1
         Design.IconButton {
-            visible: root.group
+            visible: root.group && !root.entry.taskWorkflow
             implicitWidth: 22; implicitHeight: 26; iconSize: 14
             iconName: root.collapsed ? "right" : "down"
             tooltip: (root.collapsed ? "展开 " : "收起 ") + root.entry.title
@@ -63,7 +63,7 @@ Rectangle {
                 spacing: 6
                 Design.Icon {
                     implicitWidth: 15; implicitHeight: 15
-                    name: root.project ? root.projectGroup ? "workspace" : "folder" : root.entry.kind === ProjectNavigator.UnboundRow ? "files" : root.group ? "branch" : "chat"
+                    name: root.entry.requirementId ? "file" : root.project ? root.projectGroup ? "workspace" : "folder" : root.entry.kind === ProjectNavigator.UnboundRow ? "files" : root.group ? "branch" : "chat"
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2

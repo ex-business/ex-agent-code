@@ -25,8 +25,9 @@ bool validProjectTasks(const QJsonObject &root) {
     QSet<QString> ids, claimed;
     for (const auto &value : root["projectTasks"].toArray()) {
         const auto row = value.toObject();
-        const QSet<QString> fields{"id", "name", "project", "team", "workflows", "current"};
-        if (row.size() != fields.size()) return false;
+        const QSet<QString> fields{"id", "name", "project", "team", "workflows", "current", "requirement", "requirementVersion"};
+        if (row.size() != 6 && row.size() != 8) return false;
+        if (row.contains("requirement") != row.contains("requirementVersion")) return false;
         for (auto it = row.begin(); it != row.end(); ++it) if (!fields.contains(it.key())) return false;
         const auto name = row["name"].toString();
         if (!canonical(row["id"]) || ids.contains(row["id"].toString()) || !row["name"].isString() ||
@@ -72,15 +73,18 @@ bool organizeProjectTask(QJsonObject &root, const QJsonObject &input, QString *e
     auto record = input;
     auto rows = root["projectTasks"].toArray();
     bool found = false;
+    bool previouslyLinked = false;
     for (qsizetype i = 0; i < rows.size(); ++i) if (rows[i].toObject()["id"] == record["id"]) {
         // 任务身份固定归属；整理不能换项目、团队或丢弃原执行历史。
         const auto previous = rows[i].toObject();
-        if (previous["project"] != record["project"] || previous["team"] != record["team"]) {
+        if (previous["project"] != record["project"] || previous["team"] != record["team"] ||
+            (previous.contains("requirement") && (previous["requirement"] != record["requirement"] || previous["requirementVersion"] != record["requirementVersion"]))) {
             *error = QStringLiteral("项目任务归属不能变更。"); return false;
         }
         for (const auto &id : previous["workflows"].toArray()) if (!record["workflows"].toArray().contains(id)) {
             *error = QStringLiteral("整理任务不能移除已有执行历史。"); return false;
         }
+        previouslyLinked = previous.contains("requirement");
         found = true; break;
     }
     // 旧自动返工已有明确来源链，整理时补齐历史；不凭标题猜测，也不关联尚未生成的目标。
@@ -89,6 +93,16 @@ bool organizeProjectTask(QJsonObject &root, const QJsonObject &input, QString *e
     auto workflows = record["workflows"].toArray();
     auto related = relatedProjectWorkflows(root, workflows).values(); related.sort();
     for (const auto &id : related) if (existing.contains(id) && !workflows.contains(id)) workflows.append(id);
+    // 在补齐自动返工来源链后检查全部批次，所有入口共用同一规则。
+    if (!previouslyLinked && record.contains("requirement")) {
+        for (const auto &v : root["tasks"].toArray()) {
+            const auto step=v.toObject();
+            if (workflows.contains(step["workflow"]) &&
+                (step["state"] == 1 || step["state"] == 2 || step["state"] == 3 || step["state"] == 7)) {
+                *error=QStringLiteral("任务正在排队、运行或等待核对，不能修改需求归属。"); return false;
+            }
+        }
+    }
     record["workflows"] = workflows;
     if (!found) rows.append(record);
     else for (qsizetype i = 0; i < rows.size(); ++i) if (rows[i].toObject()["id"] == record["id"]) { rows[i] = record; break; }
@@ -96,7 +110,7 @@ bool organizeProjectTask(QJsonObject &root, const QJsonObject &input, QString *e
     if (!validProjectTasks(candidate)) {
         *error = QStringLiteral("项目任务记录无效，执行批次必须唯一归属同一项目和团队。"); return false;
     }
-    root["version"] = 2;
+    root["version"] = qMax(2, root["version"].toInt());
     root["projectTasks"] = rows;
     return true;
 }

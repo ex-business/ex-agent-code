@@ -2,6 +2,7 @@
 #include "../team_runtime.h"
 #include "plan_contract.h"
 #include "project_task.h"
+#include "project_requirement.h"
 #include "workflow_control.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -68,7 +69,7 @@ QVariantMap TeamRuntime::previewPlan(const QString &goal, const QString &json) {
     return tasks.isEmpty() ? QVariantMap{}
                            : QVariantMap{{"id", plan["id"].toString()}, {"tasks", tasks.toVariantList()}};
 }
-QString TeamRuntime::createPlan(const QString &goal, const QString &json, const QString &projectTask) {
+QString TeamRuntime::createPlan(const QString &goal, const QString &json, const QString &projectTask, const QString &requirement) {
     QString parseError;
     const auto plan = orchestration::parsePlan(json, &parseError);
     if (plan.isEmpty()) {
@@ -103,6 +104,14 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json, const 
                 if (!projectTask.isEmpty() && !find(root, "projectTasks", projectTask)["workflows"].toArray().contains(id)) {
                     *error = QStringLiteral("计划已存在于其他任务，不能作为本任务的重试。"); return false;
                 }
+                if (!requirement.isEmpty()) {
+                    QJsonObject owner;
+                    for (const auto &v : root["projectTasks"].toArray())
+                        if (v.toObject()["workflows"].toArray().contains(id)) { owner=v.toObject(); break; }
+                    if (owner["requirement"] != requirement) {
+                        *error = QStringLiteral("计划已存在且需求归属不同，未更改原任务。"); return false;
+                    }
+                }
                 return true;
             }
             // 所有步骤先完成既有授权/快照/依赖校验，再由同一次原子保存创建，失败不留下半份计划。
@@ -112,6 +121,9 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json, const 
             root["tasks"] = all;
             auto record = projectTask.isEmpty() ? QJsonObject{} : find(root, "projectTasks", projectTask);
             if (!projectTask.isEmpty() && record.isEmpty()) { *error = QStringLiteral("原项目任务不存在，不能创建重试。"); return false; }
+            if (!record.isEmpty() && !requirement.isEmpty() && record["requirement"] != requirement) {
+                *error = QStringLiteral("重试必须保留原任务的需求归属。"); return false;
+            }
             if (!record.isEmpty()) {
                 // 被前置失败阻止且从未派发的步骤只留作历史，不当作运行占用；原状态保持不变。
                 // 策略及关联规划仍交给统一索引核对，不能绕过自动重规划的占用。
@@ -138,6 +150,15 @@ QString TeamRuntime::createPlan(const QString &goal, const QString &json, const 
                 const auto first = tasks.first().toObject();
                 record = {{"id", id}, {"name", goal.trimmed().section('\n', 0, 0).trimmed().left(120)},
                           {"project", first["project"]}, {"team", first["team"]}, {"workflows", QJsonArray{}}};
+            }
+            // 重试固定保留原需求版本；新任务只绑定明确指定的同项目需求。
+            if (projectTask.isEmpty() && !requirement.isEmpty()) {
+                const auto parent = find(root, "requirements", requirement);
+                if (parent.isEmpty() || parent["project"] != record["project"]) {
+                    *error = QStringLiteral("需求不存在或不属于当前项目。"); return false;
+                }
+                record["requirement"] = requirement;
+                record["requirementVersion"] = parent["versions"].toArray().size();
             }
             auto workflows = record["workflows"].toArray(); workflows.append(id);
             record["workflows"] = workflows; record["current"] = id;

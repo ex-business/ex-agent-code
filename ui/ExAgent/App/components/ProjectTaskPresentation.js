@@ -37,7 +37,7 @@ function build(data, configuration, project) {
         const errors = [];
         for (const attempt of attempts)
             for (const step of attempt.tasks) if (step.state === 5 || step.state === 7) errors.push(step);
-        organized.push(Object.assign({}, current, {logicalId:record.id, title:record.name, attempts:attempts, errors:errors}));
+        organized.push(Object.assign({}, current, {logicalId:record.id, requirement:record.requirement || "", requirementVersion:record.requirementVersion || 0, title:record.name, attempts:attempts, errors:errors}));
     }
     for (const group of Object.values(groups)) if (!claimed.has(group.id))
         organized.push(Object.assign({}, group, {attempts:[group], errors:group.tasks.filter(t => t.state === 5 || t.state === 7)}));
@@ -69,4 +69,12 @@ function preferredStep(tasks) {
     if (review) return review;
     for (let i = tasks.length - 1; i >= 0; --i) if (tasks[i].result) return tasks[i];
     return tasks[0] || {};
+}
+
+// 需求是显式实体；旧任务保留在未关联分区，不用标题猜测归属。
+function requirements(data, project) {
+    return (data.requirements || []).filter(r => r.project === project).map(r => {
+        const current = r.versions[r.versions.length - 1];
+        return Object.assign({}, current, {id:r.id, project:r.project, versions:r.versions});
+    });
 }

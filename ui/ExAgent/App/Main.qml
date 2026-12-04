@@ -332,6 +332,8 @@ Design.WorkbenchWindow {
                 Design.Sidebar {
                     id: sidebar; anchors.fill: parent
                     workflowSelection: projectWorkbench.selectedWorkflow
+                    requirementSelection: projectWorkbench.selectedRequirement
+                    onRequirementRequested: (project, requirement) => { window.controller.openProject(project, ""); window.revealConversation(); projectWorkbench.selectedWorkflow = ""; projectWorkbench.selectedRequirement = requirement }
                     onWorkflowRequested: (project, workflow, workspace) => { window.controller.openProject(project, workspace); window.revealConversation(); projectWorkbench.selectedWorkflow = workflow }
                     sleepingWorkspaces: consoleWindow.sleepingWorkspaces
                     controller: window.controller

@@ -13,6 +13,7 @@ Design.WorkbenchDialog {
     property var selections: ["", "", "", ""]
     property string failure: ""
     property string projectTask: ""
+    property string requirement: ""
     property string validatedGoal: ""
     property string validatedPlan: ""
     property var preview: ({})
@@ -29,7 +30,8 @@ Design.WorkbenchDialog {
         invalidate()
     }
     function invalidate() { validatedPlan = ""; preview = ({}); failure = "" }
-    function begin() { projectTask = ""; taskName.clear(); goal.text = ""; invalidate(); open(); resetRoles(); taskName.forceActiveFocus() }
+    function beginForRequirement(id) { begin(); requirement = id }
+    function begin() { requirement = ""; projectTask = ""; taskName.clear(); goal.text = ""; invalidate(); open(); resetRoles(); taskName.forceActiveFocus() }
     function retry(record) {
         begin(); projectTask = record.logicalId || record.id;
         taskName.text = record.title;
@@ -81,7 +83,7 @@ Design.WorkbenchDialog {
         primaryText: Design.UiText.get("保存任务草稿")
         primaryEnabled: !!dialog.runtime && dialog.runtime.writable && dialog.complete && !!dialog.validatedPlan && dialog.validatedGoal === dialog.goalText
         onPrimaryRequested: {
-            const id = dialog.runtime.createPlan(dialog.validatedGoal, dialog.validatedPlan, dialog.projectTask)
+            const id = dialog.runtime.createPlan(dialog.validatedGoal, dialog.validatedPlan, dialog.projectTask, dialog.requirement)
             if (id) { dialog.saved(id); dialog.close() } else dialog.failure = dialog.runtime.error
         }
         onCancelled: dialog.close()

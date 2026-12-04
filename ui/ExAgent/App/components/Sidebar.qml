@@ -13,6 +13,8 @@ Rectangle {
     signal collapseRequested()
     signal workflowRequested(string project, string workflow, string workspace)
     property string workflowSelection: ""
+    property string requirementSelection: ""
+    signal requirementRequested(string project, string requirement)
     TeamDirectory { id: taskDirectory; projects: root.controller.projects }
     Connections { target: root.controller; function onWorkspaceChanged() { taskDirectory.reload() } }
     property alias searchField: searchInput
@@ -39,14 +41,14 @@ Rectangle {
                 if (grouped.length && row.project === controller.currentProjectId && row.kind === ProjectNavigator.WorkspaceRow && !row.launch?.name) continue
                 projected.push(row)
                 if (row.kind !== ProjectNavigator.ProjectRow || row.project !== controller.currentProjectId) continue
-                for (const task of grouped.filter(g => !Tasks.historical(g) || !!searchInput.text.trim())) {
-                    projected.push({kind:ProjectNavigator.WorkspaceRow, project:row.project, workspace:"", title:task.title, depth:(row.depth || 0)+1, navigationKey:task.id, taskWorkflow:task.id, taskWorkspace:task.tasks[0]?.workspace || ""})
-                    const seen = new Set()
-                    for (const step of task.tasks) if (step.session && !seen.has(step.session)) {
-                        seen.add(step.session)
-                        projected.push({kind:ProjectNavigator.SessionRow, project:row.project, workspace:step.workspace, title:step.role, context:step.model, session:step.session, depth:(row.depth || 0)+2, parentNavigationKey:task.id, roleSession:true})
-                    }
+                const requirements = Tasks.requirements(controller.teamRuntime ? controller.teamRuntime.data : ({}),row.project)
+                for (const requirement of requirements) {
+                    projected.push({kind:ProjectNavigator.WorkspaceRow, project:row.project, workspace:"", title:requirement.name, depth:(row.depth || 0)+1, navigationKey:requirement.id, requirementId:requirement.id})
+                    for (const task of grouped.filter(g => g.requirement === requirement.id))
+                        projected.push({kind:ProjectNavigator.WorkspaceRow, project:row.project, workspace:"", title:task.title, depth:(row.depth || 0)+2, navigationKey:task.id, parentNavigationKey:requirement.id, taskWorkflow:task.id, taskWorkspace:task.tasks[0]?.workspace || ""})
                 }
+                for (const task of grouped.filter(g => !g.requirement && (!Tasks.historical(g) || !!searchInput.text.trim())))
+                    projected.push({kind:ProjectNavigator.WorkspaceRow, project:row.project, workspace:"", title:task.title, depth:(row.depth || 0)+1, navigationKey:task.id, taskWorkflow:task.id, taskWorkspace:task.tasks[0]?.workspace || ""})
             }
             all = projected
         }
@@ -165,7 +167,7 @@ Rectangle {
             Design.SidebarModeButton { text: Design.UiText.get("项目层级"); checked: root.navigationMode === 0; onClicked: root.navigationMode = 0 }
             Design.SidebarModeButton { visible: Design.WorkbenchPreferences.developerMode === 1; text: Design.UiText.get("展示资源"); checked: root.resourceMode; onClicked: root.navigationMode = 2 }
         }
-        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目、任务与角色会话"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
+        Text { visible: root.navigationMode === 0; Layout.fillWidth: true; text: Design.UiText.get("项目、需求与任务"); font.pixelSize: 11; color: Design.Theme.secondary; elide: Text.ElideRight }
         ListView {
             id: tree
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -182,15 +184,17 @@ Rectangle {
                 entry: modelData; width: tree.width; height: 31
                 readonly property string key: entry.navigationKey || entry.workspace || entry.project
                 readonly property bool library: entry.project === "@resources"
-                writable: !library && !entry.taskWorkflow && root.controller.projects.writable
+                writable: !library && !entry.taskWorkflow && !entry.requirementId && root.controller.projects.writable
                 collapsed: entry.taskWorkflow ? root.folded[key] !== false : !!root.folded[key]
                 canMove: !root.controller.previewMode && entry.project === root.controller.currentProjectId
                     && entry.workspace !== root.controller.currentWorkspaceId
                 selected: root.controller.previewMode ? !!entry.resource && entry.resource === root.controller.currentResourceId
+                    : entry.requirementId ? entry.requirementId === root.requirementSelection && !root.workflowSelection && !root.controller.currentSessionId
                     : entry.taskWorkflow ? entry.taskWorkflow === root.workflowSelection && !root.controller.currentSessionId
                     : entry.session ? entry.session === root.controller.currentSessionId : entry.project === root.controller.currentProjectId && (root.controller.currentWorkspaceId ? entry.kind === ProjectNavigator.WorkspaceRow && entry.workspace === root.controller.currentWorkspaceId : entry.kind === ProjectNavigator.ProjectRow)
                 onToggled: root.toggle(key)
                 onOpened: {
+                    if (entry.requirementId) { if (collapsed) root.toggle(key); root.requirementRequested(entry.project,entry.requirementId); return }
                     if (entry.taskWorkflow) { if (collapsed) root.toggle(key); const workspace = root.controller.projects.rows.find(r => r.kind === ProjectNavigator.WorkspaceRow && r.project === entry.project && r.workspace === entry.taskWorkspace && r.state === 0); root.workflowRequested(entry.project, entry.taskWorkflow, workspace ? workspace.workspace : ""); return }
                     if (entry.resource) root.controller.loadResourceConversation(entry.resource)
                     else if (library || entry.kind === ProjectNavigator.UnboundRow) root.toggle(key)
