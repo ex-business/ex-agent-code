@@ -25,7 +25,8 @@ ScrollView {
     property alias selectedWorkflow: taskPane.selectedWorkflow
     property alias selectedRequirement: taskPane.selectedRequirement
     readonly property bool taskActive: (!!taskPane.selectedWorkflow || !!taskPane.selectedRequirement) && !root.gallery && !root.group
-    readonly property bool detailActive: taskActive || (!!versionBoard.selectedId && !showRequirements)
+    readonly property bool boardActive: !gallery && !group && !showRequirements && !taskActive
+    readonly property bool detailActive: taskActive || boardActive
     TeamDirectory { id: taskDirectory; projects: root.controller.projects }
     onVisibleChanged: if (visible) taskDirectory.reload()
     property bool showRequirements: false
@@ -54,12 +55,13 @@ ScrollView {
     }
     clip: true; contentWidth: availableWidth
     ColumnLayout {
-        width: Math.max(0, Math.min(root.detailActive ? 920 : 1100, root.availableWidth - 36)); x: Math.max(18, (root.availableWidth - width) / 2); spacing: 18
+        width: Math.max(0, Math.min(root.taskActive ? 920 : 1100, root.availableWidth - 36)); x: Math.max(18, (root.availableWidth - width) / 2); spacing: 18
         Item { implicitHeight: 6 }
         GridLayout {
-            visible: !root.detailActive; Layout.fillWidth: true; columns: root.availableWidth < 700 ? 1 : 2; columnSpacing: 18; rowSpacing: 12
+            visible: !root.taskActive; Layout.fillWidth: true; columns: root.availableWidth < 700 ? 1 : 2; columnSpacing: 18; rowSpacing: 12
             Design.WorkbenchPageHeader { Layout.fillWidth: true; heading: root.gallery ? Design.UiText.get("项目") : (root.project.title || "") }
             Flow {
+                visible: !root.boardActive
                 Layout.alignment: root.availableWidth < 700 ? Qt.AlignLeft : Qt.AlignRight; spacing: 8
                 Layout.preferredWidth: primaryAction.implicitWidth + more.implicitWidth + spacing + (browseAction.visible ? browseAction.implicitWidth + spacing : 0)
                 Layout.minimumWidth: 0; Layout.maximumWidth: Math.max(0, root.availableWidth - 36)

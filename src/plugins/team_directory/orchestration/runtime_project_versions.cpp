@@ -81,13 +81,14 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
             if(latest && wait.isEmpty() && (state==0 || state==1))wait=state==0?QStringLiteral("等待启动或流程放行"):QStringLiteral("排队或等待前置任务");
             auto row=QJsonObject{{"id",task["id"]},{"workflow",workflow},{"title",jobNames.value(workflow).isEmpty()?task["title"]:QJsonValue(jobNames.value(workflow)+" · "+task["title"].toString())},{"state",state},{"phase",p},{"current",latest?1:0},{"approval",approval},{"wait",wait},{"updatedAt",task["updatedAt"]},{"run",task["run"]},{"createdAt",task["createdAt"]},{"document",state==4 && !task["result"].toString().isEmpty()?1:0}};
             const auto snapshot=task["executionSnapshot"].toObject();row["role"]=names.value(snapshot["position"].toString());row["member"]=names.value(snapshot["member"].toString());row["adapter"]=snapshot["adapter"];row["model"]=snapshot["model"];
-            orderedRows.append(row);
             if(task["updatedAt"].toString()>updated)updated=task["updatedAt"].toString();
-            if(!latest)continue;
+            if(!latest){orderedRows.append(row);continue;}
             auto stage=stages[p].toObject();stage["total"]=stage["total"].toInt()+1;++total;
             const bool rejected=task["kind"]==2 && state==4 && task["reviewDecision"]==2;
             bool invalidVerification=false;
             if(state==4 && task["plan"].toObject()["key"]=="validation") {QString error;invalidVerification=orchestration::requirementVerdict(task["result"].toString(),false,&error)["decision"]!=1;}
+            // 复用汇总判定，避免已结束但未通过的任务被卡片误报为成功。
+            row["rework"]=(rejected || invalidVerification)?1:0;orderedRows.append(row);
             if(state==2 || state==3){++active;stage["running"]=stage["running"].toInt()+1;}
             else if(state==4 && !rejected && !invalidVerification && approval==0){++complete;stage["complete"]=stage["complete"].toInt()+1;}
             else if(state==5 || state==7 || state==8 || rejected || invalidVerification){++failed;stage["failed"]=stage["failed"].toInt()+1;}

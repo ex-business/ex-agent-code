@@ -92,7 +92,7 @@ ColumnLayout {
                 delegate: Design.DialogAction { required property int index; required property string modelData; quiet: true; text: Design.UiText.get(modelData); onClicked: pane.selectedStage=index }
             }
         }
-        Design.ProjectTaskResult { Layout.fillWidth: true; controller: pane.controller; identity: pane.stage.id || ""; source: pane.stage.plan?.key !== "analysis" && (pane.stage.result || "").trim().startsWith("{") ? "```json\n" + pane.stage.result + "\n```" : pane.stage.result || "" }
+        Design.ProjectTaskResult { Layout.fillWidth: true; controller: pane.controller; identity: pane.stage.id || ""; source: pane.stage.result || "" }
         Design.DialogAction {
             visible: !!pane.stage.id; quiet: true; text: Design.UiText.get("查看阶段执行")
             onClicked: executionDetails.show(pane.stage.workflow)

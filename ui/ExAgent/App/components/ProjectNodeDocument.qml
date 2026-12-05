@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import ExAgent.App as Design
+import "NodeDocumentPresentation.js" as Presentation
 // 每次只阅读一份执行成果；原文保持可查，批注固定到任务和内容摘要。
 Design.WorkbenchDialog {
     id: dialog
@@ -12,35 +13,29 @@ Design.WorkbenchDialog {
     property var document: ({})
     property string failure: ""
     property bool raw: false
-    readonly property string displaySource: {
-        const source=document.source || ""
-        if(raw)return source
-        try {
-            const json=JSON.parse(source)
-            if(typeof json.summary === "string")return json.summary
-            if(Array.isArray(json.tasks))return json.tasks.map(t => "## " + t.title + "\n\n" + t.prompt).join("\n\n")
-        }catch(error){}
-        return source
-    }
+    property bool filesExpanded: false
+    property bool notesExpanded: false
+    readonly property string displaySource: raw ? (document.source || "") : Presentation.format(document.source || "", text => Design.UiText.get(text))
+    signal executionRequested(string task)
     function present(release,task) {
-        releaseId=release;taskId=task;raw=false;quote.clear();comment.text="";failure=""
+        releaseId=release;taskId=task;raw=false;filesExpanded=false;notesExpanded=false;quote.clear();comment.text="";failure=""
         document=controller.teamRuntime.projectVersionDocument(release,task)
         if(document.id)open()
     }
     Connections {target: dialog.controller.teamRuntime; function onChanged(){ if(dialog.visible)dialog.document=dialog.controller.teamRuntime.projectVersionDocument(dialog.releaseId,dialog.taskId) }}
-    title: Design.UiText.get("节点文档") + " · " + (document.title || "")
+    title: document.title || Design.UiText.get("节点文档")
     sizeClass: Design.WorkbenchDialog.Tool
     anchors.centerIn: Overlay.overlay
     contentItem: ScrollView {
         id: body;contentWidth: availableWidth;clip: true
         ColumnLayout {
             width: body.availableWidth;spacing: 14
-            Flow {
+            RowLayout {
                 Layout.fillWidth: true;spacing: 8
-                Design.DialogAction { text: Design.UiText.get(dialog.raw ? "排版阅读" : "查看原文");quiet: true;onClicked: dialog.raw=!dialog.raw }
-                Design.DialogAction { text: Design.UiText.get("复制文档");quiet: true;onClicked: dialog.controller.copyText(dialog.document.source || "") }
+                Label {Layout.fillWidth:true;text:Design.UiText.get("节点成果");color:Design.Theme.muted;font.pixelSize:12}
+                Design.IconButton {iconName:"copy";tooltip:Design.UiText.get("复制文档");onClicked:dialog.controller.copyText(dialog.document.source || "")}
+                Design.IconButton {id:options;iconName:"dots";tooltip:Design.UiText.get("文档操作");onClicked:documentMenu.popup(options,0,options.height)}
             }
-            Label { Layout.fillWidth: true;wrapMode: Text.Wrap;text: Design.UiText.get("批注绑定此执行成果；不会自动发给 Agent 或放行审批。");color: Design.Theme.secondary }
             Design.ProjectTaskResult { visible: !dialog.raw; Layout.fillWidth: true;controller: dialog.controller;identity: dialog.taskId + ":" + dialog.document.digest + ":" + dialog.raw;source: dialog.displaySource }
             TextArea {
                 visible: dialog.raw; Layout.fillWidth: true; readOnly: true; selectByMouse: true
@@ -48,16 +43,27 @@ Design.WorkbenchDialog {
                 color: Design.Theme.text; font.family: Design.Theme.monoFont
                 background: Rectangle {color: Design.Theme.surface;radius: Design.Theme.controlRadius}
             }
-            Label {text: Design.UiText.get("独立交付文件"); color: Design.Theme.text; font.bold: true}
+            Rectangle {Layout.fillWidth:true;implicitHeight:1;color:Design.Theme.border}
+            Flow {
+                Layout.fillWidth:true;spacing:8
+                Design.DialogAction {quiet:true;text:Design.UiText.format("交付文件 %1",[(dialog.document.outputs?.items || []).length]);onClicked:dialog.filesExpanded=!dialog.filesExpanded}
+                Design.DialogAction {quiet:true;text:Design.UiText.format("批注 %1",[(dialog.document.annotations || []).length]);onClicked:dialog.notesExpanded=!dialog.notesExpanded}
+            }
+            ColumnLayout {
+                visible:dialog.filesExpanded;Layout.fillWidth:true;spacing:8
             Repeater {
                 model: dialog.document.outputs?.items || []
                 delegate: Design.DialogAction {
                     required property var modelData
-                    Layout.fillWidth: true; text: Design.UiText.get(modelData.title) + " · " + modelData.file
+                    quiet:true; text: Design.UiText.get(modelData.title) + " · " + modelData.file
                     onClicked: Qt.openUrlExternally(modelData.url)
                 }
             }
+            }
             Label { visible: !!dialog.document.outputs?.missing?.length; Layout.fillWidth: true; wrapMode: Text.Wrap; text: Design.UiText.get("部分引用文件不存在或不在授权目录，未作为交付产物收集。"); color: Design.Theme.warning }
+            ColumnLayout {
+                visible:dialog.notesExpanded;Layout.fillWidth:true;spacing:12
+                Label {Layout.fillWidth:true;wrapMode:Text.Wrap;text:Design.UiText.get("批注绑定此执行成果；不会自动发给 Agent 或放行审批。");color:Design.Theme.secondary;font.pixelSize:12}
             Rectangle { Layout.fillWidth: true;implicitHeight: 1;color: Design.Theme.border }
             Label { text: Design.UiText.get("文档批注");color: Design.Theme.text;font.bold: true }
             Repeater {
@@ -81,7 +87,13 @@ Design.WorkbenchDialog {
                 }
             }
             Label { visible: !!dialog.failure;Layout.fillWidth: true;wrapMode: Text.Wrap;text: Design.UiText.error(dialog.failure);color: Design.Theme.warning }
+            }
         }
+    }
+    Design.ContextMenu {
+        id:documentMenu
+        Design.ContextMenuItem {text:Design.UiText.get(dialog.raw?"排版阅读":"查看原文");onTriggered:dialog.raw=!dialog.raw}
+        Design.ContextMenuItem {text:Design.UiText.get("查看执行");onTriggered:{dialog.close();dialog.executionRequested(dialog.taskId)}}
     }
     footer: Design.WorkbenchDialogActions {primaryText: Design.UiText.get("完成");onPrimaryRequested: dialog.close();onCancelled: dialog.close()}
 }

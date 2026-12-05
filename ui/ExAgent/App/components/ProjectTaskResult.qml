@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import ExAgent.Chat
 import ExAgent.App as Design
+import "NodeDocumentPresentation.js" as Presentation
 
 // 复用工作区的后台 Markdown 准备与聊天正文/代码组件，不另造富文本引擎。
 ColumnLayout {
@@ -13,7 +14,7 @@ ColumnLayout {
     property string identity: ""
     WorkspaceMarkdownModel {
         id: prepared
-        source: result.source
+        source: Presentation.format(result.source, text => Design.UiText.get(text))
         active: result.visible && !!result.source
         filePath: "task-result:" + result.identity
         rootPath: ""
