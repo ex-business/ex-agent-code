@@ -10,6 +10,8 @@ import ExAgent.App as Design
 ScrollView {
     id: root
     required property ChatController controller
+    signal employeeRequested(string member,string project,string task)
+    function inspectEmployeeTask(workflow,task){showRequirements=true;taskPane.inspectVersionExecution(workflow,task)}
     signal filesRequested()
     signal teamRequested(bool projectOnly)
     signal newProjectRequested()
@@ -117,6 +119,7 @@ ScrollView {
             projectTitle:root.project.title || "";versionName:versionBoard.selected.name || ""
             releaseId:root.selectedNode.release || "";taskId:root.selectedNode.id || ""
             attempts:(versionBoard.selected.tasks || []).filter(t=>t.phase===root.selectedNode.phase && t.title===root.selectedNode.title).map((t,index)=>Object.assign({},t,{label:Design.UiText.format("第 %1 次执行",[index+1])+" · "+Qt.formatDateTime(new Date(t.createdAt),"MM-dd hh:mm")}))
+            onEmployeeRequested:(member,project,task)=>root.employeeRequested(member,project,task)
             onAttemptRequested:task=>root.selectedNode=Object.assign({},root.selectedNode,{id:task})
             onBackRequested:root.selectedNode=({})
             onExecutionRequested:(workflow,task)=>{root.selectedNode=({});root.showRequirements=true;taskPane.inspectVersionExecution(workflow,task)}

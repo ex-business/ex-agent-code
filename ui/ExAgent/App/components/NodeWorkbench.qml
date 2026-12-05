@@ -16,6 +16,7 @@ ColumnLayout {
     property real viewportHeight:800
     readonly property var record:details.task || ({})
     signal attemptRequested(string task)
+    signal employeeRequested(string member,string project,string task)
     signal backRequested()
     signal executionRequested(string workflow,string task)
     function refresh(){if(!visible || !taskId)return;const next=controller.teamRuntime.projectNodeDetails(releaseId,taskId);if(JSON.stringify(details)!==JSON.stringify(next))details=next}
@@ -36,7 +37,10 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth:true;spacing:8
             Label {Layout.fillWidth:true;text:root.record.title || "";textFormat:Text.PlainText;wrapMode:Text.Wrap;color:Design.Theme.text;font.pixelSize:24;font.weight:Font.DemiBold}
-            Label {text:(root.record.member || root.record.role || Design.UiText.get("未分配"))+" · "+Design.UiText.get(root.record.approval?"待审批":root.record.rework===1?"需返工":["待开始","排队中","正在启动","执行中","已完成","失败","已取消","结果待核对","已阻塞"][root.record.state] || "");color:root.record.rework===1 || [5,7,8].includes(root.record.state)?Design.Theme.danger:root.record.approval?Design.Theme.warning:Design.Theme.secondary}
+            RowLayout {
+                Design.DialogAction {quiet:true;text:root.record.member || root.record.role || Design.UiText.get("未分配");enabled:!!root.record.memberId;onClicked:root.employeeRequested(root.record.memberId,root.record.project,root.taskId)}
+                Label {text:" · "+Design.UiText.get(root.record.approval?"待审批":root.record.rework===1?"需返工":["待开始","排队中","正在启动","执行中","已完成","失败","已取消","结果待核对","已阻塞"][root.record.state] || "");color:root.record.rework===1 || [5,7,8].includes(root.record.state)?Design.Theme.danger:root.record.approval?Design.Theme.warning:Design.Theme.secondary}
+            }
         }
         Design.DialogAction {text:Design.UiText.get(root.record.approval?"处理审批":"查看执行");primary:root.record.approval===1;onClicked:root.executionRequested(root.record.workflow,root.taskId)}
     }

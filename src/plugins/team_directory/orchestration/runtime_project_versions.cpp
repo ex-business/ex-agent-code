@@ -46,6 +46,7 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
     for(const auto &v:m_data["projectTasks"].toArray()){const auto o=v.toObject();if(o["project"]==project)logicalTasks[o["requirement"].toString()+":"+QString::number(o["requirementVersion"].toInt())].append(o);}
     const auto config=QJsonObject::fromVariantMap(m_directory.data());QHash<QString,QString> names;
     for(const auto &collection:{"positions","members"})for(const auto &v:config[collection].toArray()){const auto o=v.toObject();names.insert(o["id"].toString(),o["name"].toString());}
+    QHash<QString,QString> assignmentMembers;for(const auto &v:config["assignments"].toArray()){const auto a=v.toObject();assignmentMembers.insert(a["id"].toString(),a["memberId"].toString());}
     QVariantList out;
     for(const auto &value:m_versionData["releases"].toArray()) {
         auto release=value.toObject();if(release["project"]!=project)continue;
@@ -81,6 +82,8 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
             if(latest && wait.isEmpty() && (state==0 || state==1))wait=state==0?QStringLiteral("等待启动或流程放行"):QStringLiteral("排队或等待前置任务");
             auto row=QJsonObject{{"id",task["id"]},{"workflow",workflow},{"title",jobNames.value(workflow).isEmpty()?task["title"]:QJsonValue(jobNames.value(workflow)+" · "+task["title"].toString())},{"state",state},{"phase",p},{"current",latest?1:0},{"approval",approval},{"wait",wait},{"updatedAt",task["updatedAt"]},{"run",task["run"]},{"createdAt",task["createdAt"]},{"document",state==4 && !task["result"].toString().isEmpty()?1:0}};
             const auto snapshot=task["executionSnapshot"].toObject();row["role"]=names.value(snapshot["position"].toString());row["member"]=names.value(snapshot["member"].toString());row["adapter"]=snapshot["adapter"];row["model"]=snapshot["model"];
+            const auto memberId=snapshot["member"].toString().isEmpty() && (state==0 || state==1)?assignmentMembers.value(bindings.value(task["binding"].toString())["assignment"].toString()):snapshot["member"].toString();
+            row["memberId"]=memberId;row["project"]=task["project"];if(row["member"].toString().isEmpty())row["member"]=names.value(memberId);
             if(task["updatedAt"].toString()>updated)updated=task["updatedAt"].toString();
             const bool rejected=task["kind"]==2 && state==4 && task["reviewDecision"]==2;
             bool invalidVerification=false;
@@ -131,10 +134,12 @@ QVariantMap TeamRuntime::projectVersionDocument(const QString &release,const QSt
 void TeamRuntime::publishProjectDocuments() {
     if(!writable() || m_outputWatcher.isRunning() || m_outputWatcher.property("retryAfter").toLongLong()>QDateTime::currentMSecsSinceEpoch())return;
     const auto signature=QString::number(m_data["revision"].toInt())+":"+digest(m_versionData);
-    if(m_outputQueue.isEmpty() && signature!=m_outputRevision && !m_versionData["releases"].toArray().isEmpty()) {
+    if(m_outputQueue.isEmpty() && signature!=m_outputRevision) {
         QSet<QString> projects,ids;
         for(const auto &v:m_versionData["releases"].toArray())projects.insert(v.toObject()["project"].toString());
         for(const auto &project:projects)for(const auto &v:projectVersionBoard(project))for(const auto &t:v.toMap()["tasks"].toList())if(t.toMap()["document"].toInt()==1)ids.insert(t.toMap()["id"].toString());
+        // 员工成果不依赖交付版本；仍通过下方原有artifact.read边界收集真实文件。
+        for(const auto &v:m_data["tasks"].toArray()){const auto task=v.toObject();if(task["state"]==4 && !task["result"].toString().isEmpty())ids.insert(task["id"].toString());}
         bool more=false;
         for(const auto &id:ids){
             const auto task=find(m_data,"tasks",id),binding=find(m_data,"bindings",task["binding"].toString());

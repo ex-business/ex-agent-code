@@ -42,8 +42,8 @@ Design.WorkbenchWindow {
         onApprovalRequested: token => agentApproval.present(token)
         onTeamTargetRequested: row => {
             window.showTeams(false)
-            if (row.member) teamWorkspace.beginRecord(3,row.member)
-            else teamWorkspace.begin(row.team)
+            if (row.member) teamWorkbench.openEmployee(row.member,row.project || "",row.task || "")
+            else teamWorkbench.filterTeam(row.team)
         }
     }
     Design.AgentApprovalDialog { id: agentApproval; controller: window.controller }
@@ -304,7 +304,7 @@ Design.WorkbenchWindow {
             onConnectionsRequested: anchor => connectionsMenu.popup(anchor, anchor.width + 6, 0)
             onSettingsRequested: anchor => settingsPage.begin(0)
         }
-        Design.TeamWorkbench {
+        Design.EmployeeWorkbench {
             id: teamWorkbench
             visible: window.teamMode
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -314,7 +314,8 @@ Design.WorkbenchWindow {
             onAgentsRequested: anchor => agentCenterMenu.popup(anchor, 0, anchor.height)
             onBotsRequested: botDialog.begin()
             onSupervisionRequested: supervisionDialog.begin()
-            onProjectRequested: project => window.showProject(project, "")
+            onProjectRequested: project => window.revealConversation()
+            onProjectTaskRequested:(project,workflow,task)=>{window.showProject(project,"");projectWorkbench.inspectEmployeeTask(workflow,task)}
         }
         Design.DockSurface {
             id: dock
@@ -386,6 +387,7 @@ Design.WorkbenchWindow {
                             onFilesRequested: window.revealFiles()
                             onNewProjectRequested: sidebar.createProject()
                             onTeamRequested: projectOnly => window.showTeams(projectOnly)
+                            onEmployeeRequested:(member,project,task)=>{window.showTeams(false);teamWorkbench.openEmployee(member,project,task)}
                         }
                         Design.ChatOverview {
                             visible: !!window.controller.currentSessionId || window.controller.previewMode

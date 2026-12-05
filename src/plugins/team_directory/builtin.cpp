@@ -131,6 +131,9 @@ void install_team_directory(control::Host &host) {
         runtime->reload();if(!runtime->versionError().isEmpty())*error=runtime->versionError();
         return QJsonObject{{"items",QJsonArray::fromVariantList(runtime->projectVersionBoard(p["project"].toString()))}};
     });
+    host.add("teams.employee-overview", {"project","team"}, [runtime](const QJsonObject &p, QString *){return QJsonObject{{"items",QJsonArray::fromVariantList(runtime->employeeOverview(p["project"].toString(),p["team"].toString()))}};});
+    host.add("teams.employee-tasks", {"member","project","before"}, [runtime](const QJsonObject &p, QString *error){const auto result=runtime->employeeTasks(p["member"].toString(),p["project"].toString(),p["before"].toString());if(result.contains("error"))*error=result["error"].toString();return QJsonObject::fromVariantMap(result);});
+    host.add("teams.employee-details", {"member","task","after"}, [runtime](const QJsonObject &p, QString *error){const auto result=runtime->employeeTaskDetails(p["member"].toString(),p["task"].toString(),p["after"].toString());if(result.contains("error"))*error=result["error"].toString();return QJsonObject::fromVariantMap(result);});
     host.add("teams.node-details", {"release","task","after"}, [runtime](const QJsonObject &p, QString *error) {
         const auto result=runtime->projectNodeDetails(p["release"].toString(),p["task"].toString(),p["after"].toString());
         if(result.contains("error"))*error=result.value("error").toString();
