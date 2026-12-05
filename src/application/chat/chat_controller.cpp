@@ -252,6 +252,25 @@ QJsonObject ChatController::conversationSnapshot(const QString &id, const QStrin
     }
     *error = QStringLiteral("会话不存在。"); return {};
 }
+QJsonObject ChatController::conversationRunSnapshot(const QString &id,const QString &run,const QString &after,QString *error) const {
+    // 只发布指定执行的真实消息；下轮输入不属于当前节点，不按时间猜测归属。
+    for(const auto &session:m_sessions)if(session.id==id) {
+        qsizetype marker=-1;
+        for(qsizetype i=0;i<session.messages.size();++i)if(session.messages[i].id==run && session.messages[i].role==MessageRole::Notice && session.messages[i].activity.value("serviceId")=="codex-agent"){marker=i;break;}
+        if(marker<0)break;
+        qsizetype first=marker>0 && session.messages[marker-1].role==MessageRole::User?marker-1:marker,end=session.messages.size();
+        for(qsizetype i=marker+1;i<end;++i)if(session.messages[i].role==MessageRole::Notice && session.messages[i].activity.value("serviceId")=="codex-agent") {end=i>first && session.messages[i-1].role==MessageRole::User?i-1:i;break;}
+        if(!after.isEmpty()) {bool found=false;for(qsizetype i=first;i<end;++i)if(session.messages[i].id==after){first=i+1;found=true;break;}if(!found){*error=QStringLiteral("讨论位置已变化，请重新加载。");return {};}}
+        QJsonArray rows;qsizetype bytes=0,next=first;
+        for(;next<end && rows.size()<20;++next){const auto &message=session.messages[next];auto row=sharedRow(message,int(next));
+            // 单条超长内容保留明确截断提示，完整消息仍可在原执行会话查看。
+            auto preview=message.content.left(65536);if(preview.size()<message.content.size() && !preview.isEmpty() && preview.back().isHighSurrogate() && message.content[preview.size()].isLowSurrogate())preview.chop(1);
+            row["text"]=preview;row["truncated"]=message.content.size()>preview.size()?1:0;
+            row.remove("attachments");row["title"]=message.title.left(512);const auto size=QJsonDocument(row).toJson(QJsonDocument::Compact).size();if(!rows.isEmpty() && bytes+size>512*1024)break;bytes+=size;rows.append(row);}
+        return {{"items",rows},{"next",next<end && !rows.isEmpty()?rows.last().toObject()["id"]:QJsonValue()}, {"session",id},{"run",run}};
+    }
+    *error=QStringLiteral("此执行暂无可读取的会话记录。");return {};
+}
 QJsonObject ChatController::conversationInfo(const QString &id,QString *error) const {
     for(const auto &session:m_sessions)if(session.id==id)return {{"session",id},{"title",session.title.left(512)},
         {"running",m_agent.activeSession(id)?1:0},{"count",int(session.messages.size())}};

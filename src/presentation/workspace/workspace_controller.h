@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE void approveExit() { m_exitApproved=true; }
     QString language() const;
     QString error() const { return m_error; }
+    Q_INVOKABLE void bindReadOnlyFolder(const QString &path);
     Q_INVOKABLE void bindFolder(const QString &path, bool preview);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void previewWorkspaceFile(const QString &relative);

@@ -51,6 +51,12 @@ void WorkspaceController::openLink(const QString &link,const QString &baseFile) 
     else if (url.scheme()=="https" || url.scheme()=="http") QDesktopServices::openUrl(url);
     else fail(QStringLiteral("此链接类型不允许打开。"));
 }
+void WorkspaceController::bindReadOnlyFolder(const QString &path) {
+    // 节点产物使用独立只读根，不复用历史样例的仓库根目录选择规则。
+    const QFileInfo directory(path);const auto canonical=directory.canonicalFilePath();
+    if(canonical.isEmpty() || !directory.isDir() || directory.isSymLink()){fail(QStringLiteral("产物目录不可读取。"));return;}
+    m_previewRoot=canonical;bindFolder(canonical,true);
+}
 void WorkspaceController::bindFolder(const QString &path, bool preview)
 {
     if (preview && m_previewRoot.isEmpty()) {

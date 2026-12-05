@@ -49,7 +49,7 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
     QVariantList out;
     for(const auto &value:m_versionData["releases"].toArray()) {
         auto release=value.toObject();if(release["project"]!=project)continue;
-        QJsonArray refs,rows,gates;QList<QJsonObject> orderedRows;QHash<QString,int> flowControls;QHash<QString,QString> jobNames;QSet<QString> current,all;int phase=7,accepted=0,blocked=0,paused=0,cancelled=0,missing=0;
+        QJsonArray refs,rows,gates;QList<QJsonObject> orderedRows;QHash<QString,int> flowControls,reviewThresholds;QHash<QString,QString> jobNames;QSet<QString> current,all;int phase=7,accepted=0,blocked=0,paused=0,cancelled=0,missing=0;
         QString updated=release["updatedAt"].toString();
         for(const auto &v:release["requirements"].toArray()) {
             auto ref=v.toObject();const auto parent=requirements.value(ref["id"].toString());const auto versions=parent["versions"].toArray();
@@ -63,7 +63,7 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
                     gates.append(QJsonObject{{"requirement",ref["id"]},{"revision",ref["revision"]},{"phase",p==6?6:4},{"title",p==6?QStringLiteral("等待需求验收"):QStringLiteral("等待开发放行")}});
                 if(flow["state"]==4)++accepted;if(flow["state"]==5)++blocked;if(flow["state"]==2)++paused;if(flow["state"]==3)++cancelled;
                 for(const auto &w:orchestration::requirementFlowWorkflows(flow))flowControls.insert(w.toString(),flow["state"].toInt());
-                const auto planning=flow["planning"].toArray();for(const auto &w:planning)all.insert(w.toString());if(!planning.isEmpty())current.insert(planning.last().toString());
+                const auto planning=flow["planning"].toArray();for(const auto &w:planning){all.insert(w.toString());reviewThresholds.insert(w.toString(),flow["minScore"].toInt());}if(!planning.isEmpty())current.insert(planning.last().toString());
                 for(const auto &j:flow["jobs"].toArray()){const auto attempts=j.toObject()["attempts"].toArray();for(const auto &w:attempts){all.insert(w.toString());jobNames.insert(w.toString(),j.toObject()["title"].toString());}if(!attempts.isEmpty())current.insert(attempts.last().toString());}
             } else {++missing;ref["phase"]=0;}
             for(const auto &v:logicalTasks.value(refKey(ref))){const auto logical=v.toObject();if(logical["project"]==project && logical["requirement"]==ref["id"] && logical["requirementVersion"]==ref["revision"]) {for(const auto &w:logical["workflows"].toArray()){all.insert(w.toString());jobNames.insert(w.toString(),logical["name"].toString());}current.insert(logical["current"].toString());}}
@@ -82,13 +82,20 @@ QVariantList TeamRuntime::projectVersionBoard(const QString &project) const {
             auto row=QJsonObject{{"id",task["id"]},{"workflow",workflow},{"title",jobNames.value(workflow).isEmpty()?task["title"]:QJsonValue(jobNames.value(workflow)+" · "+task["title"].toString())},{"state",state},{"phase",p},{"current",latest?1:0},{"approval",approval},{"wait",wait},{"updatedAt",task["updatedAt"]},{"run",task["run"]},{"createdAt",task["createdAt"]},{"document",state==4 && !task["result"].toString().isEmpty()?1:0}};
             const auto snapshot=task["executionSnapshot"].toObject();row["role"]=names.value(snapshot["position"].toString());row["member"]=names.value(snapshot["member"].toString());row["adapter"]=snapshot["adapter"];row["model"]=snapshot["model"];
             if(task["updatedAt"].toString()>updated)updated=task["updatedAt"].toString();
-            if(!latest){orderedRows.append(row);continue;}
-            auto stage=stages[p].toObject();stage["total"]=stage["total"].toInt()+1;++total;
             const bool rejected=task["kind"]==2 && state==4 && task["reviewDecision"]==2;
             bool invalidVerification=false;
             if(state==4 && task["plan"].toObject()["key"]=="validation") {QString error;invalidVerification=orchestration::requirementVerdict(task["result"].toString(),false,&error)["decision"]!=1;}
             // 复用汇总判定，避免已结束但未通过的任务被卡片误报为成功。
-            row["rework"]=(rejected || invalidVerification)?1:0;orderedRows.append(row);
+            bool needsRework=rejected || invalidVerification;
+            if(state==4 && task["plan"].toObject()["key"]=="review" && reviewThresholds.contains(workflow)) {
+                QString error;const auto verdict=orchestration::requirementVerdict(task["result"].toString(),true,&error);
+                // 需求评审可由评分协议自动返工，不一定写入人工reviewDecision。
+                needsRework=needsRework || verdict.isEmpty() || verdict["decision"]!=1 || verdict["score"].toInt()<reviewThresholds.value(workflow);
+            }
+            row["rework"]=needsRework?1:0;orderedRows.append(row);
+            // 历史轮次保留返工结论，但不重复参与当前版本的进度计数。
+            if(!latest)continue;
+            auto stage=stages[p].toObject();stage["total"]=stage["total"].toInt()+1;++total;
             if(state==2 || state==3){++active;stage["running"]=stage["running"].toInt()+1;}
             else if(state==4 && !rejected && !invalidVerification && approval==0){++complete;stage["complete"]=stage["complete"].toInt()+1;}
             else if(state==5 || state==7 || state==8 || rejected || invalidVerification){++failed;stage["failed"]=stage["failed"].toInt()+1;}

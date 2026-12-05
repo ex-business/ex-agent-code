@@ -42,6 +42,7 @@ class TeamRuntime final : public QObject {
     Q_INVOKABLE QString saveProjectVersion(const QVariantMap &record);
     Q_INVOKABLE bool annotateProjectDocument(const QVariantMap &record);
     Q_INVOKABLE QVariantList projectVersionBoard(const QString &project) const;
+    Q_INVOKABLE QVariantMap projectNodeDetails(const QString &release,const QString &task,const QString &after = {}) const;
     Q_INVOKABLE QVariantMap projectVersionDocument(const QString &release, const QString &task) const;
     Q_INVOKABLE void reload();
     Q_INVOKABLE QString bind(const QVariantMap &request);

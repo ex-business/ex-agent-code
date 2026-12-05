@@ -5,6 +5,7 @@ list(APPEND EX_BUILTIN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/project_version.h"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/project_version.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/runtime_project_versions.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/orchestration/runtime_node_workbench.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/requirement_flow.h"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/requirement_flow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/orchestration/runtime_requirement_flow.cpp"

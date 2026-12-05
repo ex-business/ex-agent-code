@@ -41,9 +41,9 @@ ColumnLayout {
             selectedId=current?.id || choices[0]?.id || ""
         }
     }
+    signal nodeRequested(string release,var record)
     function openCard(record) {
-        // 已有成果优先阅读独立文档；执行入口作为文档的次要操作。
-        if(record.document===1)document.present(selectedId,record.id)
+        if(record.gate===0)nodeRequested(selectedId,record)
         else {inspect.taskId=record.id;inspect.open()}
     }
     function openExecution(record) {
