@@ -123,6 +123,22 @@ void install_team_directory(control::Host &host) {
         runtime->reload();const auto details=runtime->requirementFlowDetails(p["id"].toString());
         if(details.isEmpty())*error=runtime->error().isEmpty()?QStringLiteral("需求流程不存在。"):runtime->error();return QJsonObject::fromVariantMap(details);
     });
+    host.add("teams.version-save", {"record"}, [runtime](const QJsonObject &p, QString *error) {
+        const auto id=runtime->saveProjectVersion(p["record"].toObject().toVariantMap());
+        if(id.isEmpty())*error=runtime->versionError();return QJsonObject{{"id",id}};
+    });
+    host.add("teams.version-board", {"project"}, [runtime](const QJsonObject &p, QString *error) {
+        runtime->reload();if(!runtime->versionError().isEmpty())*error=runtime->versionError();
+        return QJsonObject{{"items",QJsonArray::fromVariantList(runtime->projectVersionBoard(p["project"].toString()))}};
+    });
+    host.add("teams.version-document", {"release","task"}, [runtime](const QJsonObject &p, QString *error) {
+        runtime->reload();const auto doc=runtime->projectVersionDocument(p["release"].toString(),p["task"].toString());
+        if(doc.isEmpty())*error=QStringLiteral("节点文档不存在或尚未完成。");return QJsonObject::fromVariantMap(doc);
+    });
+    host.add("teams.version-annotate", {"record"}, [runtime](const QJsonObject &p, QString *error) {
+        const bool ok=runtime->annotateProjectDocument(p["record"].toObject().toVariantMap());
+        if(!ok)*error=runtime->versionError();return QJsonObject{{"ok",ok}};
+    });
     host.add("teams.requirement-save", {"record"}, [runtime](const QJsonObject &p, QString *error) {
         const auto id = runtime->saveRequirement(p["record"].toObject().toVariantMap());
         if (id.isEmpty()) *error = runtime->error();

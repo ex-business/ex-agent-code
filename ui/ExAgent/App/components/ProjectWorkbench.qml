@@ -25,8 +25,10 @@ ScrollView {
     property alias selectedWorkflow: taskPane.selectedWorkflow
     property alias selectedRequirement: taskPane.selectedRequirement
     readonly property bool taskActive: (!!taskPane.selectedWorkflow || !!taskPane.selectedRequirement) && !root.gallery && !root.group
+    readonly property bool detailActive: taskActive || (!!versionBoard.selectedId && !showRequirements)
     TeamDirectory { id: taskDirectory; projects: root.controller.projects }
     onVisibleChanged: if (visible) taskDirectory.reload()
+    property bool showRequirements: false
     property bool showConversations: false
     property int conversationLimit: 30
     onConversationsChanged: conversationLimit = 30
@@ -52,10 +54,10 @@ ScrollView {
     }
     clip: true; contentWidth: availableWidth
     ColumnLayout {
-        width: Math.max(0, Math.min(root.taskActive ? 920 : 1100, root.availableWidth - 36)); x: Math.max(18, (root.availableWidth - width) / 2); spacing: 18
+        width: Math.max(0, Math.min(root.detailActive ? 920 : 1100, root.availableWidth - 36)); x: Math.max(18, (root.availableWidth - width) / 2); spacing: 18
         Item { implicitHeight: 6 }
         GridLayout {
-            visible: !root.taskActive; Layout.fillWidth: true; columns: root.availableWidth < 700 ? 1 : 2; columnSpacing: 18; rowSpacing: 12
+            visible: !root.detailActive; Layout.fillWidth: true; columns: root.availableWidth < 700 ? 1 : 2; columnSpacing: 18; rowSpacing: 12
             Design.WorkbenchPageHeader { Layout.fillWidth: true; heading: root.gallery ? Design.UiText.get("项目") : (root.project.title || "") }
             Flow {
                 Layout.alignment: root.availableWidth < 700 ? Qt.AlignLeft : Qt.AlignRight; spacing: 8
@@ -93,10 +95,21 @@ ScrollView {
             actionEnabled: !!projectSearch.text.trim() || root.controller.projects.writable
             onActionRequested: { if(projectSearch.text.trim())projectSearch.clear(); else if(root.group)root.addWorkspace(); else root.newProjectRequested() }
         }
-        Label { visible: !root.taskActive && !root.gallery && !!root.controller.workspacePath; Layout.fillWidth: true; text: Design.UiText.get("工作目录") + " · " + root.controller.workspacePath; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Design.Theme.secondary }
-        Design.ProjectTaskPane { id: taskPane; visible: !root.gallery && !root.group; Layout.fillWidth: true; controller: root.controller; configuration: taskDirectory.data; onConfigureRequested: root.teamRequested(true) }
+        Label { visible: !root.detailActive && !root.gallery && !!root.controller.workspacePath; Layout.fillWidth: true; text: Design.UiText.get("工作目录") + " · " + root.controller.workspacePath; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Design.Theme.secondary }
+        Flow {
+            visible: !root.gallery && !root.group && !root.taskActive; Layout.fillWidth: true; spacing: 8
+            Design.DialogAction { text: Design.UiText.get("版本看板"); primary: !root.showRequirements; quiet: root.showRequirements; onClicked: root.showRequirements=false }
+            Design.DialogAction { text: Design.UiText.get("项目需求"); primary: root.showRequirements; quiet: !root.showRequirements; onClicked: root.showRequirements=true }
+        }
+        Design.ProjectVersionBoard {
+            id: versionBoard; visible: !root.gallery && !root.group && !root.showRequirements && !root.taskActive; Layout.fillWidth: true; controller: root.controller
+            onRequirementsRequested: root.showRequirements=true
+            onRequirementRequested: (requirement,revision) => {root.showRequirements=true;taskPane.selectedRequirement=requirement;taskPane.selectedRequirementRevision=revision}
+            onExecutionRequested: (workflow,task) => {root.showRequirements=true;taskPane.inspectVersionExecution(workflow,task)}
+        }
+        Design.ProjectTaskPane { id: taskPane; visible: !root.gallery && !root.group && (root.showRequirements || root.taskActive); Layout.fillWidth: true; controller: root.controller; configuration: taskDirectory.data; onConfigureRequested: root.teamRequested(true) }
         RowLayout {
-            visible: !root.taskActive && ((!root.gallery && !root.group) || root.workspaces.length > 0); Layout.fillWidth: true; spacing: 12
+            visible: !root.detailActive && ((!root.gallery && !root.group) || root.workspaces.length > 0); Layout.fillWidth: true; spacing: 12
             Label { text: Design.UiText.get(root.gallery ? "未归档工作区" : "工作目录与工作树") + " · " + root.workspaces.length; color: Design.Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Repeater {
                 model: !root.group && root.controller.currentWorkspaceId ? root.controller.projects.taskProviders : []
@@ -108,7 +121,7 @@ ScrollView {
             }
         }
         Repeater {
-            model: root.taskActive ? [] : root.workspaces
+            model: root.detailActive ? [] : root.workspaces
             delegate: Design.ProjectEntryCard {
                 required property var modelData
                 Layout.fillWidth: true; implicitHeight: 72
@@ -119,25 +132,25 @@ ScrollView {
             }
         }
         Design.WorkbenchEmptyState {
-            visible: !root.taskActive && !root.gallery && !root.group && !root.workspaces.length; Layout.fillWidth: true; iconName: "branch"
+            visible: !root.detailActive && !root.gallery && !root.group && !root.workspaces.length; Layout.fillWidth: true; iconName: "branch"
             heading: Design.UiText.get("还没有工作目录")
             description: Design.UiText.get("添加目录后，可浏览文件或创建独立任务工作树。")
             actionText: Design.UiText.get(root.group ? "文件夹工作区…" : "添加工作区目录"); actionEnabled: root.controller.projects.writable
             onActionRequested: root.addWorkspace()
         }
-        Rectangle { visible: !root.taskActive && ((!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations); Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border; Layout.topMargin: 6 }
+        Rectangle { visible: !root.detailActive && ((!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations); Layout.fillWidth: true; implicitHeight: 1; color: Design.Theme.border; Layout.topMargin: 6 }
         RowLayout {
-            visible: !root.taskActive && ((!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations); Layout.fillWidth: true
+            visible: !root.detailActive && ((!root.gallery && !root.group) || root.conversations.length > 0 || root.showConversations); Layout.fillWidth: true
             Label { text: Design.UiText.get(root.gallery ? "未归档会话" : "其他项目会话") + " · " + root.conversations.length; color: Design.Theme.secondary; Layout.fillWidth: true; elide: Text.ElideRight }
             Design.DialogAction { text: Design.UiText.get(root.showConversations ? "收起记录" : "展开记录"); quiet: true; onClicked: root.showConversations = !root.showConversations }
         }
         Flow {
-            visible: !root.taskActive && root.showConversations; Layout.fillWidth: true; spacing: 6
+            visible: !root.detailActive && root.showConversations; Layout.fillWidth: true; spacing: 6
             Design.DialogAction { text: Design.UiText.get("新建项目会话"); enabled: root.controller.projects.writable && (!root.group || !!root.controller.currentWorkspaceId); onClicked: root.controller.newGroupSession(root.controller.currentProjectId,root.controller.currentWorkspaceId) }
             Design.DialogAction { visible: !!root.controller.currentWorkspaceId; text: Design.UiText.get("全部项目会话"); onClicked: { root.controller.openProject(root.controller.currentProjectId); root.showConversations=true } }
         }
         Repeater {
-            model: !root.taskActive && root.showConversations ? root.conversations.slice(0,root.conversationLimit) : []
+            model: !root.detailActive && root.showConversations ? root.conversations.slice(0,root.conversationLimit) : []
             delegate: Design.ProjectEntryCard {
                 required property var modelData
                 Layout.fillWidth: true; title: modelData.title
@@ -145,8 +158,8 @@ ScrollView {
                 onClicked: root.controller.selectSession(modelData.session)
             }
         }
-        Design.DialogAction { visible: !root.taskActive && root.showConversations && root.conversationLimit < root.conversations.length; text: Design.UiText.get("显示更多会话"); onClicked: root.conversationLimit += 30 }
-        Label { visible: !root.taskActive && root.showConversations && !root.conversations.length; text: Design.UiText.get("此项目还没有会话，按需新建，不会自动生成聊天。"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
+        Design.DialogAction { visible: !root.detailActive && root.showConversations && root.conversationLimit < root.conversations.length; text: Design.UiText.get("显示更多会话"); onClicked: root.conversationLimit += 30 }
+        Label { visible: !root.detailActive && root.showConversations && !root.conversations.length; text: Design.UiText.get("此项目还没有会话，按需新建，不会自动生成聊天。"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Design.Theme.secondary }
         Item { implicitHeight: 10 }
     }
 }

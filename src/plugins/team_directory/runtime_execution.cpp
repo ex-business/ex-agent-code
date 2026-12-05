@@ -1,6 +1,7 @@
 #include "plugins/network_workers/protocol.h"
 #include "runtime_helpers.h"
 #include "team_runtime.h"
+#include "orchestration/node_document_format.h"
 #include "orchestration/workflow_control.h"
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -50,6 +51,7 @@ QString TeamRuntime::preparePrompt(const QJsonObject &task, const LocalAssignmen
                                     "%4，工作区 %5。不得借用其他团队或任职权限。\n\n用户任务\n%6")
                          .arg(ctx.execution.teamId, ctx.execution.positionId, ctx.execution.memberId,
                               ctx.projectId, ctx.workspaceId, task["prompt"].toString());
+    prompt += orchestration::nodeDocumentFormat();
     const auto definitions = QJsonObject::fromVariantMap(m_directory.data());
     const auto position = find(definitions, "positions", ctx.execution.positionId);
     prompt += QStringLiteral("\n\n任职：%1\n职责（不扩大工具权限）：\n%2")
@@ -263,6 +265,7 @@ void TeamRuntime::pump() {
     reconcile();
     if (!m_error.isEmpty())
         return;
+    publishProjectDocuments();
     stopCancelledWorkflows();
     if (!m_error.isEmpty()) return;
     pumpRequirementFlows();

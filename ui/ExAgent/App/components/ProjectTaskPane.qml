@@ -14,6 +14,7 @@ ColumnLayout {
     property string selectedWorkflow: ""
     property string selectedStep: ""
     property alias selectedRequirement: requirementsPane.selectedRequirement
+    property alias selectedRequirementRevision: requirementsPane.selectedRevision
     property string failure: ""
     property string cancellingWorkflow: ""
     property int limit: 20
@@ -29,6 +30,14 @@ ColumnLayout {
     readonly property var choices: Tasks.choices(runtimeData, configuration, controller.currentProjectId, controller.projects.rows)
     onGroupsChanged: if (selectedWorkflow && !groups.some(g => g.id === selectedWorkflow)) { selectedWorkflow = ""; selectedStep = "" }
     function inspect(id) { selectedWorkflow = id; selectedStep = ""; const group = groups.find(g => g.id === id); requirementsPane.selectedRequirement = group?.requirement || "" }
+    function inspectVersionExecution(workflow,task) {
+        const planning=(runtimeData.requirementFlows || []).find(f => (f.planning || []).includes(workflow))
+        if(planning) {
+            selectedWorkflow="";selectedStep=""
+            requirementsPane.selectedRequirement=planning.requirement
+            requirementsPane.selectedRevision=planning.revision
+        } else {inspect(workflow);selectedStep=task}
+    }
     function act(operation, workflow) { if (!runtime.workflowAction(workflow || selected.id, operation)) failure = runtime.error; else failure = "" }
     readonly property var waitingReview: (selected.tasks || []).find(t => t.kind === 2 && t.state === 4 && t.reviewDecision === 0) || ({})
     readonly property bool blockingError: (selected.errors || []).some(t => t.workflow === selected.id) && (summary.state === 4 || summary.state === 6)

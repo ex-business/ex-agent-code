@@ -13,7 +13,7 @@
 namespace exagent::teams {
 using namespace runtime_detail;
 TeamRuntime::TeamRuntime(control::Host &host)
-    : QObject(&host), m_host(host), m_directory(this), m_store(rootPath()),
+    : QObject(&host), m_host(host), m_directory(this), m_store(rootPath()), m_versions(rootPath()),
       m_owner(rootPath() + "/owner.lock") {
     m_directory.setProjects(host.chat.projects());
     // 一个本地实例只由一个写宿主调度；进程重启先对账，不能因内存租约消失就重跑。
@@ -25,6 +25,18 @@ TeamRuntime::TeamRuntime(control::Host &host)
         "micro-team", this, [this](const ChatSession &s, int channel, QString &prompt, QString *error) {
             return input(s, channel, prompt, error);
         });
+    connect(&m_outputWatcher, &QFutureWatcher<QString>::finished, this, [this] {
+        const auto error=m_outputWatcher.result();
+        if(!error.isEmpty()) {
+            m_versionError=error;
+            m_outputSeen.remove(m_outputWatcher.property("outputKey").toString());
+            m_outputRevision.clear();
+            // 磁盘或锁忙只延后产物收集，不重跑Agent；避免每秒重复重试。
+            m_outputWatcher.setProperty("retryAfter",QDateTime::currentMSecsSinceEpoch()+5000);
+        }
+        emit changed();
+        publishProjectDocuments();
+    });
     connect(&m_timer, &QTimer::timeout, this, [this] { pump(); });
     m_timer.setInterval(1000);
     m_timer.start();
@@ -34,7 +46,11 @@ TeamRuntime::TeamRuntime(control::Host &host)
 void TeamRuntime::reload() {
     QString error;
     const auto data = m_store.read(&error);
-    if (data != m_data || error != m_error) {
+    QString versionError;
+    const auto versions = m_versions.read(&versionError);
+    if (data != m_data || error != m_error || versions != m_versionData || versionError != m_versionError) {
+        m_versionData = versions;
+        m_versionError = versionError;
         m_data = data;
         m_error = error;
         emit changed();

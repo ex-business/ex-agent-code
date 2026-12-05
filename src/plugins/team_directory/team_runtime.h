@@ -2,8 +2,11 @@
 #include "assignment_resolver.h"
 #include "plugins/workbench_control/control_host.h"
 #include "runtime_repository.h"
+#include "orchestration/project_version.h"
 #include "team_directory.h"
 #include <QHash>
+#include <QFutureWatcher>
+#include <QSet>
 #include <QLockFile>
 #include <QTimer>
 namespace exagent::teams {
@@ -22,6 +25,7 @@ class TeamRuntime final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap data READ data NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QString versionError READ versionError NOTIFY changed)
     Q_PROPERTY(bool writable READ writable NOTIFY changed)
   public:
     explicit TeamRuntime(control::Host &host);
@@ -34,6 +38,11 @@ class TeamRuntime final : public QObject {
     bool writable() const {
         return m_owner.isLocked() && m_host.chat.projects()->writable();
     }
+    QString versionError() const { return m_versionError; }
+    Q_INVOKABLE QString saveProjectVersion(const QVariantMap &record);
+    Q_INVOKABLE bool annotateProjectDocument(const QVariantMap &record);
+    Q_INVOKABLE QVariantList projectVersionBoard(const QString &project) const;
+    Q_INVOKABLE QVariantMap projectVersionDocument(const QString &release, const QString &task) const;
     Q_INVOKABLE void reload();
     Q_INVOKABLE QString bind(const QVariantMap &request);
     Q_INVOKABLE bool bindingAction(const QString &binding, int state);
@@ -62,6 +71,11 @@ class TeamRuntime final : public QObject {
     void changed();
 
   private:
+    void publishProjectDocuments();
+    QString m_outputRevision;
+    QFutureWatcher<QString> m_outputWatcher;
+    QList<QPair<QJsonObject,QString>> m_outputQueue;
+    QSet<QString> m_outputSeen;
     void pumpRequirementFlows();
     bool queuePlan(QJsonObject &root,const QString &workflow,QString *error);
     bool addRequirementPlanning(QJsonObject &root,QJsonObject &flow,const QString &feedback,QString *error);
@@ -85,6 +99,9 @@ class TeamRuntime final : public QObject {
     control::Host &m_host;
     TeamDirectory m_directory;
     RuntimeRepository m_store;
+    orchestration::ProjectVersionRepository m_versions;
+    QJsonObject m_versionData;
+    QString m_versionError;
     QLockFile m_owner;
     QJsonObject m_data;
     QString m_error;
